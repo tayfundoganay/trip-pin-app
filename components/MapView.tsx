@@ -9,6 +9,11 @@ import type { Pin, TripPlan } from "@/lib/types";
 // OpenFreeMap: ücretsiz, API anahtarı gerektirmeyen OSM tabanlı vektör harita.
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+if (typeof window !== "undefined") {
+  maplibregl.setWorkerUrl(new URL(`${BASE_PATH}/maplibre-gl-worker.mjs`, window.location.href).href);
+}
+
 export const DAY_COLORS = ["#e4572e", "#2e86ab", "#7b2cbf", "#2a9d8f", "#f4a261", "#d62828", "#3a86ff"];
 
 export interface FocusTarget {
@@ -66,6 +71,7 @@ export default function MapView({ pins, plan, focus, selectedPinId, onMapClick, 
       const el = document.createElement("button");
       el.type = "button";
       el.className = `pin-marker ${pin.status}${pin.id === selectedPinId ? " selected" : ""}`;
+      el.appendChild(document.createElement("span"));
       el.title = pin.name;
       el.setAttribute("aria-label", pin.name);
       el.addEventListener("click", (ev) => {
