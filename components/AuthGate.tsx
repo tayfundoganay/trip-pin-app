@@ -11,9 +11,21 @@ export default function AuthGate() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [recovery, setRecovery] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!supabase) return;
+    // E-postadaki bağlantı geçersizse Supabase adrese #error=... ekleyerek geri döner.
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const errCode = hash.get("error_code") ?? hash.get("error");
+    if (errCode) {
+      setLinkError(
+        errCode === "otp_expired"
+          ? "Bu e-posta bağlantısının süresi dolmuş ya da daha önce kullanılmış. Hesabın zaten doğrulandıysa doğrudan giriş yapabilirsin; değilse giriş yapmayı dene, doğrulama e-postasını yeniden gönderebilirsin."
+          : "E-posta bağlantısı açılamadı. Giriş yapmayı dene ya da yeni bir bağlantı iste.",
+      );
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setReady(true);
@@ -29,7 +41,7 @@ export default function AuthGate() {
   if (!supabase) return <TripPinApp user={null} />;
   if (!ready) return <div className="auth-page muted">Yükleniyor…</div>;
   if (recovery) return <AuthScreen recovery onDone={() => setRecovery(false)} />;
-  if (!session) return <AuthScreen />;
+  if (!session) return <AuthScreen initialError={linkError} />;
   return (
     <TripPinApp
       key={session.user.id}
