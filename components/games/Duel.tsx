@@ -4,17 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import {
   buildRound,
-  countryNameTr,
   difficultyInfo,
-  modeName,
+  gameInfo,
+  isCorrect,
+  questionLimitMs,
   questionPoints,
   questionPool,
+  regionName,
   type Difficulty,
-  type FlagQuestion,
-  type QuizMode,
-} from "@/lib/flagQuiz";
+  type GameId,
+  type Question,
+  type RegionMode,
+} from "@/lib/games/engine";
 import { appUrl, supabase } from "@/lib/supabase";
-import FlagQuestionView, { TIMEOUT, useCountdown } from "./FlagQuestion";
+import { answerFeedback, opponentSummary } from "./feedback";
+import { preloadRound } from "./Quiz";
+import QuestionView, { TIMEOUT, useCountdown } from "./QuestionView";
 
 /** Oda kodları: karışması kolay harf/rakamlar (0/O, 1/I) yok. */
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -27,6 +32,8 @@ export const duelLink = (code: string) => `${appUrl()}?duel=${code}`;
 
 /** Cevaplar açıklandıktan sonra sonraki soruya geçmeden önce beklenen süre. */
 const REVEAL_MS = 2500;
+/** Haritada bul sorularında iki tahmini görmek için daha uzun beklenir. */
+const MAP_REVEAL_MS = 4500;
 /** Rakibin cevabı gecikirse oyun sahibinin bekleyeceği ek süre. */
 const GRACE_MS = 3000;
 
@@ -41,11 +48,15 @@ interface Answer {
   points: number;
 }
 
-interface Round {
-  seq: number;
-  questions: FlagQuestion[];
+interface Settings {
+  game: GameId;
   difficulty: Difficulty;
-  mode: QuizMode;
+  mode: RegionMode;
+}
+
+interface Round extends Settings {
+  seq: number;
+  questions: Question[];
 }
 
 type Status = "connecting" | "lobby" | "playing" | "done" | "full" | "error";
@@ -54,8 +65,10 @@ interface Props {
   code: string;
   isHost: boolean;
   me: Player;
-  mode: QuizMode;
-  difficulty: Difficulty;
+  /** Oda sahibinin seçtiği oyun ve ayarlar; davetle katılan taraf bunları oda sahibinden öğrenir. */
+  game?: GameId;
+  mode?: RegionMode;
+  difficulty?: Difficulty;
   onExit: () => void;
 }
 
@@ -63,15 +76,17 @@ interface PresenceMeta {
   name: string;
   joinedAt: number;
   host: boolean;
+  /** Oda sahibinin ayarları (lobide karşı tarafa gösterilir). */
+  settings?: Settings;
 }
 
 const total = (a: Record<number, Answer>) => Object.values(a).reduce((s, x) => s + x.points, 0);
-const correctCount = (a: Record<number, Answer>, qs: FlagQuestion[]) =>
-  Object.entries(a).filter(([i, x]) => qs[Number(i)]?.code === x.choice).length;
+const correctCount = (a: Record<number, Answer>, qs: Question[]) =>
+  Object.entries(a).filter(([i, x]) => qs[Number(i)] && isCorrect(qs[Number(i)], x.choice)).length;
 
-export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }: Props) {
+export default function Duel({ code, isHost, me, game = "flags", mode = "all", difficulty = "normal", onExit }: Props) {
   const [status, setStatus] = useState<Status>("connecting");
-  const [opponent, setOpponent] = useState<(Player & { host: boolean }) | null>(null);
+  const [opponent, setOpponent] = useState<(Player & { host: boolean; settings?: Settings }) | null>(null);
   const [opponentLeft, setOpponentLeft] = useState(false);
   const [round, setRound] = useState<Round | null>(null);
   const [cur, setCur] = useState({ index: 0, startedAt: 0 });
@@ -82,12 +97,18 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
   const channel = useRef<RealtimeChannel | null>(null);
   const roundRef = useRef<Round | null>(null);
   roundRef.current = round;
+  const draft = useRef<string | null>(null);
+  const onDraft = useCallback((c: string | null) => {
+    draft.current = c;
+  }, []);
 
   const send = useCallback((event: string, payload: Record<string, unknown>) => {
     channel.current?.send({ type: "broadcast", event, payload });
   }, []);
 
   const applyStart = useCallback((r: Round) => {
+    preloadRound(r.questions);
+    draft.current = null;
     setRound(r);
     setMine({});
     setTheirs({});
@@ -100,14 +121,19 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
     const r = roundRef.current;
     if (!r || r.seq !== seq) return;
     if (index >= r.questions.length) setStatus("done");
-    else setCur((c) => (c.index === index ? c : { index, startedAt: performance.now() }));
+    else
+      setCur((c) => {
+        if (c.index === index) return c;
+        draft.current = null;
+        return { index, startedAt: performance.now() };
+      });
   }, []);
 
   // Kanal: presence ile kimin odada olduğu, broadcast ile oyun olayları.
   useEffect(() => {
     const db = supabase;
     if (!db) return;
-    const ch = db.channel(`flag-duel-${code}`, { config: { presence: { key: me.id }, broadcast: { self: false } } });
+    const ch = db.channel(`quiz-duel-${code}`, { config: { presence: { key: me.id }, broadcast: { self: false } } });
     channel.current = ch;
     let joinedAt = Date.now();
     let hadOpponent = false;
@@ -127,7 +153,7 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
       if (opp) {
         hadOpponent = true;
         setOpponentLeft(false);
-        setOpponent({ id: opp.id, name: opp.name, host: opp.host });
+        setOpponent({ id: opp.id, name: opp.name, host: opp.host, settings: opp.settings });
       } else if (hadOpponent) {
         setOpponentLeft(true);
       }
@@ -143,7 +169,12 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
     ch.subscribe(async (st) => {
       if (st === "SUBSCRIBED") {
         joinedAt = Date.now();
-        await ch.track({ name: me.name, joinedAt, host: isHost } satisfies PresenceMeta);
+        await ch.track({
+          name: me.name,
+          joinedAt,
+          host: isHost,
+          ...(isHost ? { settings: { game, mode, difficulty } } : {}),
+        } satisfies PresenceMeta);
       } else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") {
         setStatus((s) => (s === "connecting" ? "error" : s));
       }
@@ -152,17 +183,17 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
       channel.current = null;
       db.removeChannel(ch);
     };
-  }, [code, me.id, me.name, isHost, applyStart, applyNext]);
+  }, [code, me.id, me.name, isHost, game, mode, difficulty, applyStart, applyNext]);
 
   const startRound = useCallback(() => {
-    const pool = questionPool(mode, []);
-    const r: Round = { seq: (roundRef.current?.seq ?? 0) + 1, questions: buildRound(pool, difficulty), difficulty, mode };
+    const pool = questionPool(game, mode, []);
+    const r: Round = { seq: (roundRef.current?.seq ?? 0) + 1, questions: buildRound(game, pool, difficulty), game, difficulty, mode };
     send("start", r as unknown as Record<string, unknown>);
     applyStart(r);
-  }, [mode, difficulty, send, applyStart]);
+  }, [game, mode, difficulty, send, applyStart]);
 
   const q = round && status === "playing" ? round.questions[cur.index] : null;
-  const limitMs = difficultyInfo(round?.difficulty ?? difficulty).seconds * 1000;
+  const limitMs = q && round ? questionLimitMs(q, round.difficulty) : difficultyInfo(difficulty).seconds * 1000;
   const myAnswer = mine[cur.index];
   const theirAnswer = theirs[cur.index];
   const reveal = !!myAnswer && !!theirAnswer;
@@ -176,17 +207,18 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
       if (!r || m[cur.index]) return;
       const question = r.questions[cur.index];
       let streak = 1;
-      for (let i = cur.index - 1; i >= 0 && m[i]?.choice === r.questions[i].code; i--) streak++;
+      for (let i = cur.index - 1; i >= 0 && m[i] && isCorrect(r.questions[i], m[i].choice); i--) streak++;
       const ms = Math.round(performance.now() - cur.startedAt);
-      const answer: Answer = { choice, ms, points: questionPoints(choice === question.code, ms, limitMs, streak) };
+      const lim = questionLimitMs(question, r.difficulty);
+      const answer: Answer = { choice, ms, points: questionPoints(question, choice, ms, lim, isCorrect(question, choice) ? streak : 0) };
       mineRef.current = { ...m, [cur.index]: answer };
       setMine(mineRef.current);
       send("answer", { seq: r.seq, index: cur.index, answer });
     },
-    [cur, limitMs, send],
+    [cur, send],
   );
 
-  const remaining = useCountdown(status === "playing" && !myAnswer, cur.startedAt, limitMs, () => pick(TIMEOUT));
+  const remaining = useCountdown(status === "playing" && !myAnswer, cur.startedAt, limitMs, () => pick(draft.current ?? TIMEOUT));
 
   // Oyun sahibi: rakibin cevabı gecikirse süreyi doldurmuş sayar.
   useEffect(() => {
@@ -204,7 +236,7 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
     const t = window.setTimeout(() => {
       send("next", { seq: round.seq, index: cur.index + 1 });
       applyNext(round.seq, cur.index + 1);
-    }, REVEAL_MS);
+    }, round.questions[cur.index]?.type === "map" ? MAP_REVEAL_MS : REVEAL_MS);
     return () => window.clearTimeout(t);
   }, [isHost, reveal, round, cur.index, send, applyNext]);
 
@@ -216,8 +248,11 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
   const myTotal = total(mine);
   const theirTotal = total(theirs);
   const oppName = opponent?.name ?? "Rakip";
-  const roundInfo = round ?? { mode, difficulty };
-  const settings = `${modeName(roundInfo.mode)} · ${difficultyInfo(roundInfo.difficulty).label}`;
+  // Davetle katılan taraf ayarları oda sahibinden öğrenir.
+  const roundInfo: Settings = round ?? (isHost ? { game, mode, difficulty } : (opponent?.settings ?? { game, mode, difficulty }));
+  const info = gameInfo(roundInfo.game);
+  const settings = `${info.title} · ${regionName(roundInfo.mode)} · ${difficultyInfo(roundInfo.difficulty).label}`;
+  const knowSettings = isHost || !!round || !!opponent?.settings;
 
   const scoreboard = (
     <div className="duel-score">
@@ -248,7 +283,7 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
     const link = duelLink(code);
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Bayrak düellosu", text: `Bayrak bilmecede düelloya var mısın? Oda kodu: ${code}`, url: link });
+        await navigator.share({ title: `${info.title} düellosu`, text: `${info.title} oyununda düelloya var mısın? Oda kodu: ${code}`, url: link });
         return;
       } catch {
         // paylaşım iptal edildi: panoya kopyala
@@ -279,7 +314,7 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
     return (
       <div className="panel game">
         {head("← Odadan çık")}
-        <h2 className="game-title">⚔️ Bayrak düellosu</h2>
+        <h2 className="game-title">⚔️ {knowSettings ? `${info.title} düellosu` : "Düello"}</h2>
         <div className="duel-code">
           <span className="muted">Oda kodu</span>
           <strong>{code}</strong>
@@ -295,7 +330,7 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
           </li>
         </ul>
         <p className="muted game-intro">
-          {settings}. İkiniz de aynı soruları aynı anda görürsünüz; doğru ve hızlı olan daha çok puan alır.
+          {knowSettings ? `${settings}. ` : ""}İkiniz de aynı soruları aynı anda görürsünüz; doğru ve hızlı olan daha çok puan alır.
         </p>
         {isHost ? (
           <button type="button" className="primary" onClick={startRound} disabled={!ready}>
@@ -347,14 +382,14 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
   if (!q || !round) return null;
   let footer = null;
   if (reveal) {
-    const mineRight = myAnswer.choice === q.code;
+    const fb = answerFeedback(q, myAnswer.choice, myAnswer.points);
     footer = (
-      <div className={`game-feedback${mineRight ? " right" : " wrong"}`}>
+      <div className={`game-feedback${fb.right ? " right" : " wrong"}`}>
         <span>
-          {mineRight ? `Doğru! +${myAnswer.points}` : myAnswer.choice === TIMEOUT ? `Süre doldu. Cevap: ${countryNameTr(q.code)}` : `Cevap: ${countryNameTr(q.code)}`}
+          {fb.text}
           <br />
           <small>
-            {oppName}: {theirAnswer.choice === q.code ? `doğru, +${theirAnswer.points}` : theirAnswer.choice === TIMEOUT ? "süre doldu" : "yanlış"}
+            {oppName}: {opponentSummary(q, theirAnswer.choice, theirAnswer.points)}
           </small>
         </span>
       </div>
@@ -366,7 +401,7 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
   }
 
   return (
-    <FlagQuestionView
+    <QuestionView
       q={q}
       index={cur.index}
       total={round.questions.length}
@@ -377,6 +412,7 @@ export default function FlagDuel({ code, isHost, me, mode, difficulty, onExit }:
       opponentPick={theirAnswer?.choice}
       opponentName={oppName}
       onPick={pick}
+      onDraft={onDraft}
       head={
         <>
           {head("← Çık")}

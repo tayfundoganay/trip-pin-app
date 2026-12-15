@@ -13,7 +13,7 @@ import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import type { FocusTarget } from "./MapView";
 import PinsPanel from "./PinsPanel";
 import PlanPanel from "./PlanPanel";
-import { useDuelInvite } from "./games/FlagDuel";
+import { useDuelInvite } from "./games/Duel";
 import GamesPanel from "./games/GamesPanel";
 import StatsPanel from "./StatsPanel";
 import TripsPanel, { type TripView } from "./TripsPanel";
@@ -340,7 +340,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               }}
             />
           )}
-          {tab === "stats" && <StatsPanel pins={pins} trips={trips.filter((t) => t.kind !== "dream")} />}
+          {tab === "stats" && <StatsPanel pins={pins} trips={trips.filter((t) => t.kind !== "dream")} userId={user?.id ?? null} />}
           {tab === "games" && <GamesPanel visitedCountries={visitedCountries} user={user} inviteCode={inviteCode} onInviteHandled={clearInvite} />}
           {tab === "plan" && (
             <PlanPanel

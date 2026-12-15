@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { GameId } from "@/lib/games/engine";
 import { fetchLeaderboard, type Period, type ScoreRow } from "@/lib/leaderboard";
 
 interface Props {
+  game: GameId;
   board: string;
   myId: string;
   /** Değişince tablo yeniden yüklenir (ör. yeni skor gönderildiğinde). */
@@ -13,7 +15,7 @@ interface Props {
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
-export default function Leaderboard({ board, myId, refreshKey = 0, limit = 10 }: Props) {
+export default function Leaderboard({ game, board, myId, refreshKey = 0, limit = 10 }: Props) {
   const [period, setPeriod] = useState<Period>("week");
   const [rows, setRows] = useState<ScoreRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +24,7 @@ export default function Leaderboard({ board, myId, refreshKey = 0, limit = 10 }:
     let cancelled = false;
     setRows(null);
     setError(null);
-    fetchLeaderboard(board, period).then((r) => {
+    fetchLeaderboard(game, board, period).then((r) => {
       if (cancelled) return;
       setRows(r.rows);
       setError(r.error);
@@ -30,7 +32,7 @@ export default function Leaderboard({ board, myId, refreshKey = 0, limit = 10 }:
     return () => {
       cancelled = true;
     };
-  }, [board, period, refreshKey]);
+  }, [game, board, period, refreshKey]);
 
   const myIndex = rows?.findIndex((r) => r.user_id === myId) ?? -1;
   const shown = rows?.slice(0, limit) ?? [];
