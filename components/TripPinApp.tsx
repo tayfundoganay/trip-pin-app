@@ -8,9 +8,14 @@ import { newId, useLocalStorage } from "@/lib/storage";
 import { COUNTRIES } from "@/lib/countries";
 import type { ReadyTrip } from "@/lib/readyTrips";
 import { READY_TRIPS } from "@/lib/readyTrips";
+import { useRates } from "@/lib/money";
+import { removePhotos } from "@/lib/photos";
+import { legMode, orderTripPins, routeSummary } from "@/lib/route";
+import { acceptInvite, cleanupTripSharing, useSharedTrips, useUrlParam } from "@/lib/sharing";
 import { visitedCountryCodes } from "@/lib/stats";
 import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
-import type { FocusTarget } from "./MapView";
+import LayerControl from "./LayerControl";
+import { DEFAULT_LAYERS, type FocusTarget, type MapLayers, type RouteLine } from "./MapView";
 import PinsPanel from "./PinsPanel";
 import PlanPanel from "./PlanPanel";
 import { useDuelInvite } from "./games/Duel";
@@ -59,7 +64,17 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const setPins = user ? cloudPins.setItems : setLocalPins;
   const savedPlans = user ? cloudPlans.items : localPlans;
   const setSavedPlans = user ? cloudPlans.setItems : setLocalPlans;
-  const cloudError = cloudPins.error ?? cloudPlans.error ?? cloudTrips.error;
+  // Başkalarının benimle birlikte düzenlemek için paylaştığı seyahatler.
+  const shared = useSharedTrips(user?.id ?? null);
+  const sharedTripIds = useMemo(() => new Set(shared.ownerOf.keys()), [shared.ownerOf]);
+  const allTrips = useMemo(() => [...trips, ...shared.trips], [trips, shared.trips]);
+  const allPins = useMemo(() => [...pins, ...shared.pins], [pins, shared.pins]);
+  const sharedNames = shared.ownerNames;
+  const cloudError = cloudPins.error ?? cloudPlans.error ?? cloudTrips.error ?? shared.error;
+  const [layers, setLayers] = useLocalStorage<MapLayers>("tripPin.mapLayers.v1", DEFAULT_LAYERS);
+  const [displayCurrency, setDisplayCurrency] = useLocalStorage<string>("tripPin.displayCurrency.v1", "TRY");
+  const rates = useRates();
+  const [notice, setNotice] = useState<string | null>(null);
   const [importHidden, setImportHidden] = useState(false);
   const canImport =
     !!user &&
@@ -100,18 +115,69 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const [tripView, setTripView] = useState<TripView>("done");
   const [readyPreviewId, setReadyPreviewId] = useState<string | null>(null);
   const readyPreview = READY_TRIPS.find((r) => r.id === readyPreviewId)?.plan ?? null;
-  const activeTrip = trips.find((t) => t.id === tripFilter) ?? null;
+  const activeTrip = allTrips.find((t) => t.id === tripFilter) ?? null;
   const tripId = activeTrip?.id;
+  const isSharedTrip = (id?: string) => !!id && sharedTripIds.has(id);
+  /** Pin bir ortak seyahate aitse onun listesine, değilse kendi listeme yaz. */
+  const setPinsOf = (tid?: string) => (isSharedTrip(tid) ? shared.setPins : setPins);
 
   const setTripFilter = (id: string | null) => {
     setTripFilterState(id);
-    const t = trips.find((x) => x.id === id);
+    const t = allTrips.find((x) => x.id === id);
     if (t) setTripView(t.kind === "dream" ? "dream" : "done");
-    if (id && pins.some((p) => p.tripId === id)) setFitKey(Date.now());
+    if (id && allPins.some((p) => p.tripId === id)) setFitKey(Date.now());
   };
 
-  const visiblePins = useMemo(() => (tripId ? pins.filter((p) => p.tripId === tripId) : pins), [pins, tripId]);
+  const visiblePins = useMemo(() => (tripId ? allPins.filter((p) => p.tripId === tripId) : pins), [allPins, pins, tripId]);
   const visitedCountries = useMemo(() => [...visitedCountryCodes(pins)], [pins]);
+  const wishCountries = useMemo(
+    () => [...new Set(pins.filter((p) => p.status === "wishlist" && p.countryCode).map((p) => p.countryCode!))],
+    [pins],
+  );
+
+  // Açık seyahatin rota çizgisi ve durak numaraları.
+  const { route, routeOrder } = useMemo(() => {
+    if (!activeTrip || (tab !== "trips" && tab !== "pins") || (tab === "trips" && tripView === "ready"))
+      return { route: null, routeOrder: undefined };
+    const ordered = orderTripPins(activeTrip, allPins);
+    if (ordered.length < 2) return { route: null, routeOrder: undefined };
+    const sum = routeSummary(ordered, activeTrip.travelMode);
+    const line: RouteLine = {
+      coords: ordered.map((p) => [p.lng, p.lat]),
+      flights: sum.legs.map((l) => legMode(l.km, activeTrip.travelMode) === "flight"),
+    };
+    return { route: line, routeOrder: new Map(ordered.map((p, i) => [p.id, i + 1])) };
+  }, [activeTrip, allPins, tab, tripView]);
+
+  // Birlikte düzenleme daveti (?join=...): giriş yapınca seyahate katıl.
+  const [joinToken, clearJoin] = useUrlParam("join");
+  const reloadShared = shared.reload;
+  useEffect(() => {
+    if (!joinToken || !user) return;
+    clearJoin();
+    acceptInvite(joinToken)
+      .then((r) => {
+        if (!r) {
+          setNotice("Bu davet bağlantısı artık geçerli değil. Seyahatin sahibinden yeni bir bağlantı iste.");
+          return;
+        }
+        setTab("trips");
+        if (r.own) {
+          setNotice("Bu senin kendi seyahatinin davet bağlantısı.");
+          setTripFilterState(r.trip_id);
+          return;
+        }
+        reloadShared();
+        setTripFilterState(r.trip_id);
+        setNotice("Seyahate katıldın. Artık birlikte düzenleyebilirsiniz.");
+      })
+      .catch(() => setNotice("Davete katılınamadı. Biraz sonra tekrar dene."));
+  }, [joinToken, user, clearJoin, reloadShared]);
+  // Katılınan ortak seyahat yüklenince doğru görünüme geç.
+  useEffect(() => {
+    const t = shared.trips.find((x) => x.id === tripFilter);
+    if (t) setTripView(t.kind === "dream" ? "dream" : "done");
+  }, [shared.trips, tripFilter]);
 
   const createTrip = () => {
     const dream = tripView === "dream";
@@ -126,10 +192,16 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     setTripFilterState(trip.id);
   };
   const updateTrip = (id: string, patch: Partial<Trip>) =>
-    setTrips((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+    (isSharedTrip(id) ? shared.setTrips : setTrips)((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   const deleteTrip = (id: string) => {
+    if (isSharedTrip(id)) return;
     setTrips((ts) => ts.filter((t) => t.id !== id));
     setPins((ps) => ps.map((p) => (p.tripId === id ? { ...p, tripId: undefined } : p)));
+    if (tripFilter === id) setTripFilterState(null);
+    if (user) cleanupTripSharing(id, user.id).catch(() => {});
+  };
+  const leaveTrip = async (id: string) => {
+    await shared.leave(id).catch(() => setNotice("Seyahatten ayrılınamadı, tekrar dene."));
     if (tripFilter === id) setTripFilterState(null);
   };
   const completeTrip = (id: string) => {
@@ -187,12 +259,12 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         tripId,
         createdAt: new Date().toISOString(),
       };
-      setPins((ps) => [...ps, pin]);
+      setPinsOf(tripId)((ps) => [...ps, pin]);
       setSelectedPinId(pin.id);
       setTab("pins");
       flyTo(r.lat, r.lng);
     },
-    [setPins, tripId],
+    [setPins, shared.setPins, sharedTripIds, tripId],
   );
 
   const handleMapClick = useCallback(
@@ -208,12 +280,13 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         tripId,
         createdAt: new Date().toISOString(),
       };
-      setPins((ps) => [...ps, pin]);
+      const set = setPinsOf(tripId);
+      set((ps) => [...ps, pin]);
       setSelectedPinId(id);
       if (tab === "pins") setSheetOpen(true);
       const info = await reverseGeocode(lat, lng);
       if (info) {
-        setPins((ps) =>
+        set((ps) =>
           ps.map((p) =>
             p.id === id && p.name === "Yeni yer"
               ? { ...p, name: info.name, nameEn: info.nameEn, country: info.country, countryCode: info.countryCode }
@@ -222,20 +295,23 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         );
       }
     },
-    [tab, setPins, tripId, activeTrip?.kind],
+    [tab, setPins, shared.setPins, sharedTripIds, tripId, activeTrip?.kind],
   );
 
+  const pinSetterFor = (id: string) => (shared.pins.some((p) => p.id === id) ? shared.setPins : setPins);
   const updatePin = (id: string, patch: Partial<Pin>) =>
-    setPins((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+    pinSetterFor(id)((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
 
   const deletePin = (id: string) => {
-    setPins((ps) => ps.filter((p) => p.id !== id));
+    const pin = allPins.find((p) => p.id === id);
+    pinSetterFor(id)((ps) => ps.filter((p) => p.id !== id));
     setSelectedPinId(null);
+    if (pin?.photos?.length) removePhotos(pin.photos).catch(() => {});
   };
 
   const selectPin = (id: string | null) => {
     setSelectedPinId(id);
-    const p = pins.find((x) => x.id === id);
+    const p = allPins.find((x) => x.id === id);
     if (p) flyTo(p.lat, p.lng);
   };
 
@@ -281,7 +357,13 @@ export default function TripPinApp({ user, onSignOut }: Props) {
       {cloudError && (
         <div className="banner error-banner" role="alert">
           <span>{cloudError}</span>
-          <button type="button" onClick={() => { cloudPins.clearError(); cloudPlans.clearError(); cloudTrips.clearError(); }}>Kapat</button>
+          <button type="button" onClick={() => { cloudPins.clearError(); cloudPlans.clearError(); cloudTrips.clearError(); shared.clearError(); }}>Kapat</button>
+        </div>
+      )}
+      {notice && (
+        <div className="banner" role="status">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice(null)}>Tamam</button>
         </div>
       )}
       {canImport && (
@@ -303,8 +385,10 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           </button>
           {tab === "pins" && (
             <PinsPanel
-              pins={pins}
-              trips={trips}
+              pins={isSharedTrip(tripId) ? shared.pins : pins}
+              trips={allTrips}
+              sharedTripIds={sharedTripIds}
+              photoOwner={(p) => (user ? (shared.ownerOf.get(p.tripId ?? "") ?? user.id) : null)}
               tripFilter={tripId ?? null}
               onTripFilter={setTripFilter}
               selectedId={selectedPinId}
@@ -325,8 +409,14 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               readyPreviewId={readyPreviewId}
               onReadyPreview={setReadyPreviewId}
               onAddReady={addReadyTrip}
-              trips={trips}
-              pins={pins}
+              trips={allTrips}
+              pins={allPins}
+              sharedWithMe={sharedNames}
+              onLeave={leaveTrip}
+              owner={user ? { id: user.id, name: user.displayName || user.email.split("@")[0] } : null}
+              rates={rates}
+              displayCurrency={displayCurrency}
+              onDisplayCurrency={setDisplayCurrency}
               openTripId={tripId ?? null}
               onOpen={setTripFilter}
               onCreate={createTrip}
@@ -355,8 +445,14 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           )}
         </aside>
         <section className="map-wrap">
+          <LayerControl layers={layers} onChange={setLayers} />
           <MapView
             pins={tab === "plan" || tab === "stats" || tab === "games" ? pins : tab === "trips" && tripView === "ready" ? [] : visiblePins}
+            heatPins={pins}
+            layers={layers}
+            wishCountries={wishCountries}
+            route={route}
+            routeOrder={routeOrder}
             visitedCountries={visitedCountries}
             fitKey={fitKey}
             plan={tab === "plan" ? activePlan : tab === "trips" && tripView === "ready" ? readyPreview : null}

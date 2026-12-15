@@ -4,6 +4,7 @@ import * as maplibregl from "maplibre-gl";
 import type { Map as MLMap, Marker, MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
+import type { Feature, FeatureCollection } from "geojson";
 import type { Pin, TripPlan } from "@/lib/types";
 
 // OpenFreeMap: ücretsiz, API anahtarı gerektirmeyen OSM tabanlı vektör harita.
@@ -41,6 +42,26 @@ function localizeLabels(map: MLMap) {
 
 export const DAY_COLORS = ["#e4572e", "#2e86ab", "#7b2cbf", "#2a9d8f", "#f4a261", "#d62828", "#3a86ff"];
 
+export type PinLayer = "all" | "visited" | "wishlist" | "none";
+
+export interface MapLayers {
+  /** Gezilen ülkeleri boya. */
+  visitedCountries: boolean;
+  /** Yalnızca "gitmek istiyorum" pini olan ülkeleri ayrı renkle boya. */
+  wishCountries: boolean;
+  /** Gezilen yerlerin ısı haritası. */
+  heatmap: boolean;
+  pins: PinLayer;
+}
+
+export const DEFAULT_LAYERS: MapLayers = { visitedCountries: true, wishCountries: true, heatmap: false, pins: "all" };
+
+/** Seyahat rotası: sıralı noktalar ve her bacağın uçuş olup olmadığı. */
+export interface RouteLine {
+  coords: [number, number][];
+  flights: boolean[];
+}
+
 export interface FocusTarget {
   lat: number;
   lng: number;
@@ -52,6 +73,15 @@ interface Props {
   pins: Pin[];
   /** Gezilen ülkelerin ISO kodları; haritada boyanır. */
   visitedCountries: string[];
+  /** Yalnızca gitmek istenen ülkeler. */
+  wishCountries?: string[];
+  layers?: MapLayers;
+  /** Isı haritasında kullanılacak pinler (varsayılan: gösterilen pinler). */
+  heatPins?: Pin[];
+  /** Açık seyahatin rotası. */
+  route?: RouteLine | null;
+  /** Pin id → rota sırası (işaretçide numara gösterilir). */
+  routeOrder?: Map<string, number>;
   /** Değiştiğinde harita görünen pinlere sığdırılır. */
   fitKey: number;
   plan: TripPlan | null;
@@ -61,7 +91,21 @@ interface Props {
   onPinClick: (id: string) => void;
 }
 
-export default function MapView({ pins, visitedCountries, fitKey, plan, focus, selectedPinId, onMapClick, onPinClick }: Props) {
+export default function MapView({
+  pins,
+  visitedCountries,
+  wishCountries = [],
+  layers = DEFAULT_LAYERS,
+  heatPins,
+  route = null,
+  routeOrder,
+  fitKey,
+  plan,
+  focus,
+  selectedPinId,
+  onMapClick,
+  onPinClick,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const pinMarkersRef = useRef<Marker[]>([]);
@@ -70,6 +114,15 @@ export default function MapView({ pins, visitedCountries, fitKey, plan, focus, s
   const pinClickRef = useRef(onPinClick);
   const countriesRef = useRef(visitedCountries);
   countriesRef.current = visitedCountries;
+  const wishRef = useRef(wishCountries);
+  wishRef.current = wishCountries;
+  const layersRef = useRef(layers);
+  layersRef.current = layers;
+  const heatSource = heatPins ?? pins;
+  const heatPinsRef = useRef(heatSource);
+  heatPinsRef.current = heatSource;
+  const routeRef = useRef(route);
+  routeRef.current = route;
   clickRef.current = onMapClick;
   pinClickRef.current = onPinClick;
 
@@ -87,7 +140,9 @@ export default function MapView({ pins, visitedCountries, fitKey, plan, focus, s
     map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), "top-right");
     map.on("style.load", () => {
       localizeLabels(map);
-      addCountryLayer(map, countriesRef.current);
+      addCountryLayer(map, countriesRef.current, wishRef.current, layersRef.current);
+      addHeatLayer(map, heatPinsRef.current, layersRef.current.heatmap);
+      drawRoute(map, routeRef.current);
     });
     map.on("click", (e: MapMouseEvent) => clickRef.current(e.lngLat.lat, e.lngLat.lng));
     mapRef.current = map;
@@ -102,11 +157,19 @@ export default function MapView({ pins, visitedCountries, fitKey, plan, focus, s
     const map = mapRef.current;
     if (!map) return;
     pinMarkersRef.current.forEach((m) => m.remove());
-    pinMarkersRef.current = pins.map((pin) => {
+    const shown = pins.filter((p) => layers.pins === "all" || p.status === layers.pins || p.id === selectedPinId);
+    pinMarkersRef.current = shown.map((pin) => {
       const el = document.createElement("button");
       el.type = "button";
       el.className = `pin-marker ${pin.status}${pin.id === selectedPinId ? " selected" : ""}`;
-      el.appendChild(document.createElement("span"));
+      const head = document.createElement("span");
+      const n = routeOrder?.get(pin.id);
+      if (n) {
+        const i = document.createElement("i");
+        i.textContent = String(n);
+        head.appendChild(i);
+      }
+      el.appendChild(head);
       el.title = pin.name;
       el.setAttribute("aria-label", pin.name);
       el.addEventListener("click", (ev) => {
@@ -115,16 +178,38 @@ export default function MapView({ pins, visitedCountries, fitKey, plan, focus, s
       });
       return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([pin.lng, pin.lat]).addTo(map);
     });
-  }, [pins, selectedPinId]);
+  }, [pins, selectedPinId, layers.pins, routeOrder]);
 
-  // Gezilen ülkelerin boyanması.
+  // Ülke boyama ve ısı haritası.
   useEffect(() => {
     const map = mapRef.current;
     if (map?.getLayer(COUNTRY_FILL)) {
       map.setFilter(COUNTRY_FILL, countryFilter(visitedCountries));
       map.setFilter(COUNTRY_LINE, countryFilter(visitedCountries));
+      const wish = wishCountries.filter((c) => !visitedCountries.includes(c));
+      map.setFilter(WISH_FILL, countryFilter(wish));
+      map.setFilter(WISH_LINE, countryFilter(wish));
+      const vis = (on: boolean) => (on ? "visible" : "none");
+      map.setLayoutProperty(COUNTRY_FILL, "visibility", vis(layers.visitedCountries));
+      map.setLayoutProperty(COUNTRY_LINE, "visibility", vis(layers.visitedCountries));
+      map.setLayoutProperty(WISH_FILL, "visibility", vis(layers.wishCountries));
+      map.setLayoutProperty(WISH_LINE, "visibility", vis(layers.wishCountries));
     }
-  }, [visitedCountries]);
+  }, [visitedCountries, wishCountries, layers.visitedCountries, layers.wishCountries]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const src = map?.getSource(HEAT_SOURCE) as maplibregl.GeoJSONSource | undefined;
+    if (!map || !src) return;
+    src.setData(heatData(heatSource));
+    map.setLayoutProperty(HEAT_LAYER, "visibility", layers.heatmap ? "visible" : "none");
+  }, [heatSource, layers.heatmap]);
+
+  // Açık seyahatin rota çizgisi.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map?.isStyleLoaded()) drawRoute(map, route);
+  }, [route]);
 
   // Görünen pinlere sığdır (ör. bir seyahat açıldığında).
   useEffect(() => {
@@ -200,13 +285,89 @@ export default function MapView({ pins, visitedCountries, fitKey, plan, focus, s
 const COUNTRY_SOURCE = "visited-countries";
 const COUNTRY_FILL = "visited-countries-fill";
 const COUNTRY_LINE = "visited-countries-line";
+const WISH_FILL = "wish-countries-fill";
+const WISH_LINE = "wish-countries-line";
+const HEAT_SOURCE = "visited-heat";
+const HEAT_LAYER = "visited-heat";
+const ROUTE_SOURCE = "trip-route";
+const ROUTE_LAND = "trip-route-land";
+const ROUTE_AIR = "trip-route-air";
+
+function heatData(pins: Pin[]): FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: pins
+      .filter((p) => p.status === "visited")
+      .map((p) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })),
+  };
+}
+
+// Gezilen yerlerin yoğunluğu: uzaktan bölgeler, yakınlaştıkça şehirler.
+function addHeatLayer(map: MLMap, pins: Pin[], visible: boolean) {
+  if (map.getSource(HEAT_SOURCE)) return;
+  map.addSource(HEAT_SOURCE, { type: "geojson", data: heatData(pins) });
+  map.addLayer({
+    id: HEAT_LAYER,
+    type: "heatmap",
+    source: HEAT_SOURCE,
+    layout: { visibility: visible ? "visible" : "none" },
+    paint: {
+      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 14, 6, 26, 12, 40],
+      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 0.8, 10, 2],
+      "heatmap-opacity": 0.75,
+      "heatmap-color": [
+        "interpolate",
+        ["linear"],
+        ["heatmap-density"],
+        0, "rgba(255,237,160,0)",
+        0.2, "#fed976",
+        0.45, "#fd8d3c",
+        0.7, "#e4572e",
+        1, "#9d0208",
+      ],
+    },
+  });
+}
+
+function drawRoute(map: MLMap, route: RouteLine | null) {
+  const features: Feature[] = [];
+  if (route) {
+    for (let i = 1; i < route.coords.length; i++) {
+      features.push({
+        type: "Feature",
+        properties: { air: route.flights[i - 1] ? 1 : 0 },
+        geometry: { type: "LineString", coordinates: [route.coords[i - 1], route.coords[i]] },
+      });
+    }
+  }
+  const data: FeatureCollection = { type: "FeatureCollection", features };
+  const src = map.getSource(ROUTE_SOURCE) as maplibregl.GeoJSONSource | undefined;
+  if (src) {
+    src.setData(data);
+    return;
+  }
+  map.addSource(ROUTE_SOURCE, { type: "geojson", data });
+  const base = { type: "line" as const, source: ROUTE_SOURCE, layout: { "line-cap": "round" as const, "line-join": "round" as const } };
+  map.addLayer({
+    ...base,
+    id: ROUTE_LAND,
+    filter: ["==", ["get", "air"], 0],
+    paint: { "line-color": "#14213d", "line-width": 3.5, "line-opacity": 0.75 },
+  });
+  map.addLayer({
+    ...base,
+    id: ROUTE_AIR,
+    filter: ["==", ["get", "air"], 1],
+    paint: { "line-color": "#14213d", "line-width": 2.5, "line-opacity": 0.6, "line-dasharray": [2, 2] },
+  });
+}
 
 function countryFilter(codes: string[]): maplibregl.FilterSpecification {
   return ["in", ["get", "c"], ["literal", codes]];
 }
 
 // Ülke sınırları: Natural Earth (kamu malı), public/data/countries.geojson.
-function addCountryLayer(map: MLMap, codes: string[]) {
+function addCountryLayer(map: MLMap, codes: string[], wish: string[], layers: MapLayers) {
   if (map.getSource(COUNTRY_SOURCE)) return;
   map.addSource(COUNTRY_SOURCE, {
     type: "geojson",
@@ -234,6 +395,32 @@ function addCountryLayer(map: MLMap, codes: string[]) {
     },
     firstSymbol,
   );
+  const wishOnly = wish.filter((c) => !codes.includes(c));
+  map.addLayer(
+    {
+      id: WISH_FILL,
+      type: "fill",
+      source: COUNTRY_SOURCE,
+      filter: countryFilter(wishOnly),
+      paint: { "fill-color": "#2e86ab", "fill-opacity": 0.13 },
+    },
+    firstSymbol,
+  );
+  map.addLayer(
+    {
+      id: WISH_LINE,
+      type: "line",
+      source: COUNTRY_SOURCE,
+      filter: countryFilter(wishOnly),
+      paint: { "line-color": "#2e86ab", "line-opacity": 0.55, "line-width": 1, "line-dasharray": [2, 2] },
+    },
+    firstSymbol,
+  );
+  const vis = (on: boolean) => (on ? "visible" : "none");
+  map.setLayoutProperty(COUNTRY_FILL, "visibility", vis(layers.visitedCountries));
+  map.setLayoutProperty(COUNTRY_LINE, "visibility", vis(layers.visitedCountries));
+  map.setLayoutProperty(WISH_FILL, "visibility", vis(layers.wishCountries));
+  map.setLayoutProperty(WISH_LINE, "visibility", vis(layers.wishCountries));
 }
 
 function escapeHtml(s: string) {
