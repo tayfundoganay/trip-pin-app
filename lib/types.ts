@@ -3,6 +3,8 @@ export type PinStatus = "visited" | "wishlist";
 export interface Pin {
   id: string;
   name: string;
+  /** İngilizce ad (Türkçe adla farklıysa). */
+  nameEn?: string;
   lat: number;
   lng: number;
   status: PinStatus;

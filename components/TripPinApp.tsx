@@ -67,6 +67,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
       const pin: Pin = {
         id: newId(),
         name: r.name,
+        nameEn: r.nameEn,
         lat: r.lat,
         lng: r.lng,
         status,
@@ -102,7 +103,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         setPins((ps) =>
           ps.map((p) =>
             p.id === id && p.name === "Yeni yer"
-              ? { ...p, name: info.name, country: info.country, countryCode: info.countryCode }
+              ? { ...p, name: info.name, nameEn: info.nameEn, country: info.country, countryCode: info.countryCode }
               : p,
           ),
         );

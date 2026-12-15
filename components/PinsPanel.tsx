@@ -78,6 +78,7 @@ export default function PinsPanel({ pins, selectedId, onAdd, onSelect, onUpdate,
                 <span className={`dot ${p.status}`} />
                 <span className="pin-name">
                   {p.name}
+                  {p.nameEn && <small className="name-en"> ({p.nameEn})</small>}
                   {p.country && <small className="muted"> · {p.country}</small>}
                 </span>
                 {p.visitedOn && <small className="muted">{p.visitedOn}</small>}
@@ -86,7 +87,7 @@ export default function PinsPanel({ pins, selectedId, onAdd, onSelect, onUpdate,
                 <div className="pin-edit">
                   <label>
                     Ad
-                    <input value={p.name} onChange={(e) => onUpdate(p.id, { name: e.target.value })} />
+                    <input value={p.name} onChange={(e) => onUpdate(p.id, { name: e.target.value, nameEn: undefined })} />
                   </label>
                   <label>
                     Durum
