@@ -83,6 +83,7 @@ input, select, textarea { font: inherit; }
 }
 .pin-row:hover { background: var(--bg); }
 .pin-name { flex: 1; }
+.name-en { font-weight: 400; color: var(--muted, #6b7280); font-size: .85em; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .dot.visited { background: var(--visited); }
 .dot.wishlist { background: var(--wishlist); }

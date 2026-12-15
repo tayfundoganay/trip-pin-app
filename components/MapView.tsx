@@ -14,6 +14,31 @@ if (typeof window !== "undefined") {
   maplibregl.setWorkerUrl(new URL(`${BASE_PATH}/maplibre-gl-worker.mjs`, window.location.href).href);
 }
 
+// Harita etiketleri: yerel dil yerine Türkçe ad, altında (farklıysa) küçük İngilizce ad.
+// Türkçe ad yoksa İngilizce, o da yoksa Latin harfli/yerel ad kullanılır.
+const NAME_TR = ["coalesce", ["get", "name:tr"], ["get", "name:en"], ["get", "name_en"], ["get", "name:latin"], ["get", "name"]];
+const NAME_EN = ["coalesce", ["get", "name:en"], ["get", "name_en"]];
+// Bölge, şehir, ülke, su ve havalimanı etiketlerinde iki dil birlikte gösterilir.
+const BILINGUAL_SOURCE_LAYERS = new Set(["place", "water_name", "aerodrome_label"]);
+
+function localizeLabels(map: MLMap) {
+  for (const layer of map.getStyle().layers ?? []) {
+    if (layer.type !== "symbol") continue;
+    const field = map.getLayoutProperty(layer.id, "text-field");
+    if (!field || !JSON.stringify(field).includes('"name')) continue; // yol numarası kalkanlarını atla
+    const bilingual = "source-layer" in layer && BILINGUAL_SOURCE_LAYERS.has(layer["source-layer"] ?? "");
+    const value = bilingual
+      ? [
+          "case",
+          ["all", ["to-boolean", NAME_EN], ["!=", NAME_EN, NAME_TR]],
+          ["format", NAME_TR, {}, "\n", {}, NAME_EN, { "font-scale": 0.8 }],
+          NAME_TR,
+        ]
+      : NAME_TR;
+    map.setLayoutProperty(layer.id, "text-field", value as maplibregl.ExpressionSpecification);
+  }
+}
+
 export const DAY_COLORS = ["#e4572e", "#2e86ab", "#7b2cbf", "#2a9d8f", "#f4a261", "#d62828", "#3a86ff"];
 
 export interface FocusTarget {
@@ -54,6 +79,7 @@ export default function MapView({ pins, plan, focus, selectedPinId, onMapClick, 
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right");
     map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), "top-right");
+    map.on("style.load", () => localizeLabels(map));
     map.on("click", (e: MapMouseEvent) => clickRef.current(e.lngLat.lat, e.lngLat.lng));
     mapRef.current = map;
     return () => {
