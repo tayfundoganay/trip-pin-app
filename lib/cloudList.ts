@@ -10,7 +10,7 @@ type Row<T> = { id: string; data: T };
  * Değişiklikler önce ekranda uygulanır, ardından sırayla sunucuya yazılır:
  * referansı değişen/yeni öğeler upsert edilir, listeden çıkanlar silinir.
  */
-export function useCloudList<T extends { id: string }>(table: "pins" | "plans", userId: string | null) {
+export function useCloudList<T extends { id: string }>(table: "pins" | "plans" | "trips", userId: string | null) {
   const [items, setItems] = useState<T[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);

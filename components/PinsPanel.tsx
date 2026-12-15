@@ -2,11 +2,15 @@
 
 import { useMemo, useState } from "react";
 import type { GeoResult } from "@/lib/geocode";
-import type { Pin, PinStatus } from "@/lib/types";
+import type { Pin, PinStatus, Trip } from "@/lib/types";
 import PlaceSearch from "./PlaceSearch";
 
 interface Props {
   pins: Pin[];
+  trips: Trip[];
+  /** Seçili seyahat; yalnızca onun pinleri listelenir. */
+  tripFilter: string | null;
+  onTripFilter: (id: string | null) => void;
   selectedId: string | null;
   onAdd: (r: GeoResult, status: PinStatus) => void;
   onSelect: (id: string | null) => void;
@@ -16,7 +20,7 @@ interface Props {
 
 type Filter = "all" | PinStatus;
 
-export default function PinsPanel({ pins, selectedId, onAdd, onSelect, onUpdate, onDelete }: Props) {
+export default function PinsPanel({ pins, trips, tripFilter, onTripFilter, selectedId, onAdd, onSelect, onUpdate, onDelete }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [newStatus, setNewStatus] = useState<PinStatus>("visited");
 
@@ -28,6 +32,7 @@ export default function PinsPanel({ pins, selectedId, onAdd, onSelect, onUpdate,
 
   const shown = pins
     .filter((p) => filter === "all" || p.status === filter)
+    .filter((p) => !tripFilter || p.tripId === tripFilter)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
@@ -68,6 +73,20 @@ export default function PinsPanel({ pins, selectedId, onAdd, onSelect, onUpdate,
         ))}
       </div>
 
+      {trips.length > 0 && (
+        <label className="trip-filter">
+          <span>Seyahat</span>
+          <select value={tripFilter ?? ""} onChange={(e) => onTripFilter(e.target.value || null)}>
+            <option value="">Tüm pinler</option>
+            {trips.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title || "Adsız seyahat"}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       {shown.length === 0 ? (
         <p className="empty">Henüz pin yok. Bir yer ara ya da haritaya tıkla.</p>
       ) : (
@@ -107,6 +126,19 @@ export default function PinsPanel({ pins, selectedId, onAdd, onSelect, onUpdate,
                         value={p.visitedOn ?? ""}
                         onChange={(e) => onUpdate(p.id, { visitedOn: e.target.value || undefined })}
                       />
+                    </label>
+                  )}
+                  {trips.length > 0 && (
+                    <label>
+                      Seyahat
+                      <select value={p.tripId ?? ""} onChange={(e) => onUpdate(p.id, { tripId: e.target.value || undefined })}>
+                        <option value="">Seyahate bağlı değil</option>
+                        {trips.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.title || "Adsız seyahat"}
+                          </option>
+                        ))}
+                      </select>
                     </label>
                   )}
                   <label>

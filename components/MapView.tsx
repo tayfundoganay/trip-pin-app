@@ -50,6 +50,10 @@ export interface FocusTarget {
 
 interface Props {
   pins: Pin[];
+  /** Gezilen ülkelerin ISO kodları; haritada boyanır. */
+  visitedCountries: string[];
+  /** Değiştiğinde harita görünen pinlere sığdırılır. */
+  fitKey: number;
   plan: TripPlan | null;
   focus: FocusTarget | null;
   selectedPinId: string | null;
@@ -57,13 +61,15 @@ interface Props {
   onPinClick: (id: string) => void;
 }
 
-export default function MapView({ pins, plan, focus, selectedPinId, onMapClick, onPinClick }: Props) {
+export default function MapView({ pins, visitedCountries, fitKey, plan, focus, selectedPinId, onMapClick, onPinClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const pinMarkersRef = useRef<Marker[]>([]);
   const planMarkersRef = useRef<Marker[]>([]);
   const clickRef = useRef(onMapClick);
   const pinClickRef = useRef(onPinClick);
+  const countriesRef = useRef(visitedCountries);
+  countriesRef.current = visitedCountries;
   clickRef.current = onMapClick;
   pinClickRef.current = onPinClick;
 
@@ -79,7 +85,10 @@ export default function MapView({ pins, plan, focus, selectedPinId, onMapClick, 
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right");
     map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), "top-right");
-    map.on("style.load", () => localizeLabels(map));
+    map.on("style.load", () => {
+      localizeLabels(map);
+      addCountryLayer(map, countriesRef.current);
+    });
     map.on("click", (e: MapMouseEvent) => clickRef.current(e.lngLat.lat, e.lngLat.lng));
     mapRef.current = map;
     return () => {
@@ -107,6 +116,24 @@ export default function MapView({ pins, plan, focus, selectedPinId, onMapClick, 
       return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([pin.lng, pin.lat]).addTo(map);
     });
   }, [pins, selectedPinId]);
+
+  // Gezilen ülkelerin boyanması.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map?.getLayer(COUNTRY_FILL)) {
+      map.setFilter(COUNTRY_FILL, countryFilter(visitedCountries));
+      map.setFilter(COUNTRY_LINE, countryFilter(visitedCountries));
+    }
+  }, [visitedCountries]);
+
+  // Görünen pinlere sığdır (ör. bir seyahat açıldığında).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !fitKey || pins.length === 0) return;
+    const bounds = new maplibregl.LngLatBounds();
+    pins.forEach((p) => bounds.extend([p.lng, p.lat]));
+    map.fitBounds(bounds, { padding: 80, maxZoom: 10, duration: 800 });
+  }, [fitKey]);
 
   // Yapay zeka planının rotası.
   useEffect(() => {
@@ -168,6 +195,45 @@ export default function MapView({ pins, plan, focus, selectedPinId, onMapClick, 
   }, [focus]);
 
   return <div ref={containerRef} className="map" />;
+}
+
+const COUNTRY_SOURCE = "visited-countries";
+const COUNTRY_FILL = "visited-countries-fill";
+const COUNTRY_LINE = "visited-countries-line";
+
+function countryFilter(codes: string[]): maplibregl.FilterSpecification {
+  return ["in", ["get", "c"], ["literal", codes]];
+}
+
+// Ülke sınırları: Natural Earth (kamu malı), public/data/countries.geojson.
+function addCountryLayer(map: MLMap, codes: string[]) {
+  if (map.getSource(COUNTRY_SOURCE)) return;
+  map.addSource(COUNTRY_SOURCE, {
+    type: "geojson",
+    data: new URL(`${BASE_PATH}/data/countries.geojson`, window.location.href).href,
+  });
+  // Etiketlerin altına, ilk yazı katmanından önce ekle.
+  const firstSymbol = map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
+  map.addLayer(
+    {
+      id: COUNTRY_FILL,
+      type: "fill",
+      source: COUNTRY_SOURCE,
+      filter: countryFilter(codes),
+      paint: { "fill-color": "#e4572e", "fill-opacity": 0.18 },
+    },
+    firstSymbol,
+  );
+  map.addLayer(
+    {
+      id: COUNTRY_LINE,
+      type: "line",
+      source: COUNTRY_SOURCE,
+      filter: countryFilter(codes),
+      paint: { "line-color": "#e4572e", "line-opacity": 0.5, "line-width": 1 },
+    },
+    firstSymbol,
+  );
 }
 
 function escapeHtml(s: string) {
