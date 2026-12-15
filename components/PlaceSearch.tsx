@@ -62,7 +62,10 @@ export default function PlaceSearch({ placeholder = "Şehir, ülke veya yer ara�
                   setResults([]);
                 }}
               >
-                <strong>{r.name}</strong>
+                <strong>
+                  {r.name}
+                  {r.nameEn && <small className="name-en"> · {r.nameEn}</small>}
+                </strong>
                 <span className="muted">{r.displayName}</span>
               </button>
             </li>
