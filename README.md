@@ -10,6 +10,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
   bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir
 - **Hayalimdeki seyahatler:** gitmek istediğin seyahatler ayrı listede (planlanan tarih, bütçe, gidilecek yerler);
   gidince "Bu seyahate gittim" ile gerçekleşmiş seyahate çevrilir, bağlı yerler "Gittim" olur
+- **Hazır rotalar:** 10 hazır seyahat kartı (İstanbul, Kapadokya, Ege, Roma, Paris, Barselona, Amsterdam, Prag, Londra, Tokyo–Kyoto);
+  gün gün duraklar haritada önizlenir, tek dokunuşla hayallere eklenir (`lib/readyTrips.ts`)
 - **Kıta istatistikleri:** kıta → ülke → şehir şeklinde açılır kapanır liste, ülke başına gezilen şehir sayısı; gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),
   gezilen ülkeler haritada boyanır (ülke sınırları: Natural Earth, kıta eşlemesi: mledoze/countries)
 - **Rota planlama arayüzü:** varış noktası, gün, tempo ve ilgi alanları formu; gelen plan haritada gün gün renkli rota olarak çizilir, planlar kaydedilebilir, duraklar pin olarak eklenebilir

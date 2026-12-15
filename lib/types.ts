@@ -23,6 +23,8 @@ export interface Trip {
   title: string;
   /** "dream": henüz yapılmamış, hayal edilen/planlanan seyahat. Boşsa gerçekleşmiş seyahat. */
   kind?: "dream";
+  /** Hazır rotadan eklendiyse o rotanın id'si (lib/readyTrips.ts). */
+  templateId?: string;
   startDate?: string; // YYYY-MM-DD
   endDate?: string; // YYYY-MM-DD
   notes?: string;

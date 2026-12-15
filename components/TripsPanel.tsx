@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { countryName } from "@/lib/stats";
+import type { ReadyTrip } from "@/lib/readyTrips";
 import type { Pin, Trip } from "@/lib/types";
+import ReadyTrips from "./ReadyTrips";
 
 const CURRENCIES = ["TRY", "EUR", "USD", "GBP"];
 
-export type TripView = "done" | "dream";
+export type TripView = "done" | "dream" | "ready";
 
 interface Props {
   view: TripView;
@@ -22,6 +24,10 @@ interface Props {
   onLinkPin: (pinId: string, tripId: string | undefined) => void;
   /** Hayal seyahatini gerçekleşmiş seyahate çevirir. */
   onComplete: (id: string) => void;
+  /** Haritada önizlenen hazır rota. */
+  readyPreviewId: string | null;
+  onReadyPreview: (id: string | null) => void;
+  onAddReady: (rt: ReadyTrip) => void;
   onSelectPin: (id: string) => void;
 }
 
@@ -46,7 +52,7 @@ function formatMoney(amount: number, currency = "TRY") {
   }
 }
 
-export default function TripsPanel({ view, onView, trips: allTrips, pins, openTripId, onOpen, onCreate, onUpdate, onDelete, onLinkPin, onComplete, onSelectPin }: Props) {
+export default function TripsPanel({ view, onView, trips: allTrips, pins, openTripId, onOpen, onCreate, onUpdate, onDelete, onLinkPin, onComplete, onSelectPin, readyPreviewId, onReadyPreview, onAddReady }: Props) {
   const [linkPick, setLinkPick] = useState("");
   const dream = view === "dream";
   const trips = useMemo(() => allTrips.filter((t) => (t.kind === "dream") === dream), [allTrips, dream]);
@@ -75,6 +81,11 @@ export default function TripsPanel({ view, onView, trips: allTrips, pins, openTr
     return { byCur, dayCount, placeCount };
   }, [trips, pinsByTrip]);
 
+  const addedReady = useMemo(
+    () => new Map(allTrips.filter((t) => t.templateId).map((t) => [t.templateId!, t.id])),
+    [allTrips],
+  );
+
   const remove = (t: Trip) => {
     const n = pinsByTrip.get(t.id)?.length ?? 0;
     const msg = n
@@ -86,13 +97,30 @@ export default function TripsPanel({ view, onView, trips: allTrips, pins, openTr
   return (
     <div className="panel">
       <div className="segmented trip-view" role="tablist" aria-label="Seyahat türü">
-        <button type="button" role="tab" aria-selected={!dream} className={!dream ? "on" : ""} onClick={() => onView("done")}>
+        <button type="button" role="tab" aria-selected={view === "done"} className={view === "done" ? "on" : ""} onClick={() => onView("done")}>
           Gittiklerim
         </button>
         <button type="button" role="tab" aria-selected={dream} className={dream ? "on" : ""} onClick={() => onView("dream")}>
           ✨ Hayalimdekiler
         </button>
+        <button type="button" role="tab" aria-selected={view === "ready"} className={view === "ready" ? "on" : ""} onClick={() => onView("ready")}>
+          🧭 Hazır rotalar
+        </button>
       </div>
+
+      {view === "ready" ? (
+        <ReadyTrips
+          added={addedReady}
+          previewId={readyPreviewId}
+          onPreview={onReadyPreview}
+          onAdd={onAddReady}
+          onOpenTrip={(id) => {
+            onView("dream");
+            onOpen(id);
+          }}
+        />
+      ) : (
+        <>
 
       <div className="stats">
         <div>
@@ -271,6 +299,8 @@ export default function TripsPanel({ view, onView, trips: allTrips, pins, openTr
             );
           })}
         </ul>
+      )}
+        </>
       )}
     </div>
   );

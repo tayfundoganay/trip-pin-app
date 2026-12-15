@@ -5,6 +5,9 @@ import { useCallback, useMemo, useState } from "react";
 import { useCloudList } from "@/lib/cloudList";
 import { reverseGeocode, type GeoResult } from "@/lib/geocode";
 import { newId, useLocalStorage } from "@/lib/storage";
+import { COUNTRIES } from "@/lib/countries";
+import type { ReadyTrip } from "@/lib/readyTrips";
+import { READY_TRIPS } from "@/lib/readyTrips";
 import { visitedCountryCodes } from "@/lib/stats";
 import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import type { FocusTarget } from "./MapView";
@@ -85,6 +88,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const [tripFilter, setTripFilterState] = useState<string | null>(null);
   const [fitKey, setFitKey] = useState(0);
   const [tripView, setTripView] = useState<TripView>("done");
+  const [readyPreviewId, setReadyPreviewId] = useState<string | null>(null);
+  const readyPreview = READY_TRIPS.find((r) => r.id === readyPreviewId)?.plan ?? null;
   const activeTrip = trips.find((t) => t.id === tripFilter) ?? null;
   const tripId = activeTrip?.id;
 
@@ -121,6 +126,37 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     setTrips((ts) => ts.map((t) => (t.id === id ? { ...t, kind: undefined } : t)));
     setPins((ps) => ps.map((p) => (p.tripId === id ? { ...p, status: "visited" } : p)));
     setTripView("done");
+  };
+  // Hazır rotayı hayal seyahati olarak ekler; durakları "gitmek istiyorum" pinleri olarak bağlar.
+  const addReadyTrip = (rt: ReadyTrip) => {
+    const id = newId();
+    const now = new Date().toISOString();
+    setTrips((ts) => [
+      ...ts,
+      { id, title: rt.plan.title, kind: "dream", templateId: rt.id, notes: rt.plan.summary, currency: "TRY", createdAt: now },
+    ]);
+    const country = COUNTRIES[rt.countryCode]?.[0];
+    setPins((ps) => [
+      ...ps,
+      ...rt.plan.days.flatMap((d) =>
+        d.stops.map((s) => ({
+          id: newId(),
+          name: s.name,
+          lat: s.lat,
+          lng: s.lng,
+          status: "wishlist" as const,
+          country,
+          countryCode: rt.countryCode,
+          note: `${d.day}. gün (${s.time_of_day}): ${s.description}`,
+          tripId: id,
+          createdAt: now,
+        })),
+      ),
+    ]);
+    setReadyPreviewId(null);
+    setTripView("dream");
+    setTripFilterState(id);
+    setFitKey(Date.now());
   };
   const linkPin = (pinId: string, tid: string | undefined) =>
     setPins((ps) => ps.map((p) => (p.id === pinId ? { ...p, tripId: tid } : p)));
@@ -274,7 +310,11 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onView={(v) => {
                 setTripView(v);
                 setTripFilterState(null);
+                setReadyPreviewId(null);
               }}
+              readyPreviewId={readyPreviewId}
+              onReadyPreview={setReadyPreviewId}
+              onAddReady={addReadyTrip}
               trips={trips}
               pins={pins}
               openTripId={tripId ?? null}
@@ -305,10 +345,10 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         </aside>
         <section className="map-wrap">
           <MapView
-            pins={tab === "plan" || tab === "stats" ? pins : visiblePins}
+            pins={tab === "plan" || tab === "stats" ? pins : tab === "trips" && tripView === "ready" ? [] : visiblePins}
             visitedCountries={visitedCountries}
             fitKey={fitKey}
-            plan={tab === "plan" ? activePlan : null}
+            plan={tab === "plan" ? activePlan : tab === "trips" && tripView === "ready" ? readyPreview : null}
             focus={focus}
             selectedPinId={selectedPinId}
             onMapClick={handleMapClick}
