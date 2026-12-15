@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCloudList } from "@/lib/cloudList";
 import { reverseGeocode, type GeoResult } from "@/lib/geocode";
 import { newId, useLocalStorage } from "@/lib/storage";
@@ -13,6 +13,7 @@ import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import type { FocusTarget } from "./MapView";
 import PinsPanel from "./PinsPanel";
 import PlanPanel from "./PlanPanel";
+import { useDuelInvite } from "./games/FlagDuel";
 import GamesPanel from "./games/GamesPanel";
 import StatsPanel from "./StatsPanel";
 import TripsPanel, { type TripView } from "./TripsPanel";
@@ -35,6 +36,8 @@ const TABS: { id: Tab; label: string; short: string }[] = [
 export interface AppUser {
   id: string;
   email: string;
+  /** Oyunlarda görünen ad. */
+  displayName?: string;
 }
 
 interface Props {
@@ -82,6 +85,11 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     setLocalTrips([]);
   };
   const [tab, setTab] = useState<Tab>("pins");
+  // Düello davet bağlantısı (?duel=KOD) ile açıldıysa Oyunlar sekmesine geç.
+  const [inviteCode, clearInvite] = useDuelInvite();
+  useEffect(() => {
+    if (inviteCode) setTab("games");
+  }, [inviteCode]);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [activePlan, setActivePlan] = useState<TripPlan | null>(null);
   const [focus, setFocus] = useState<FocusTarget | null>(null);
@@ -333,7 +341,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
             />
           )}
           {tab === "stats" && <StatsPanel pins={pins} trips={trips.filter((t) => t.kind !== "dream")} />}
-          {tab === "games" && <GamesPanel visitedCountries={visitedCountries} />}
+          {tab === "games" && <GamesPanel visitedCountries={visitedCountries} user={user} inviteCode={inviteCode} onInviteHandled={clearInvite} />}
           {tab === "plan" && (
             <PlanPanel
               pins={pins}

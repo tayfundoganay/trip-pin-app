@@ -44,17 +44,50 @@ export function questionPool(mode: QuizMode, visited: Iterable<string>): string[
   return QUIZ_CODES.filter((c) => COUNTRIES[c][1] === mode);
 }
 
+export type Difficulty = "kolay" | "normal" | "zor";
+
+export const DIFFICULTIES: { id: Difficulty; label: string; seconds: number; hint: string }[] = [
+  { id: "kolay", label: "Kolay", seconds: 20, hint: "Şıklar farklı kıtalardan, soru başına 20 sn" },
+  { id: "normal", label: "Normal", seconds: 15, hint: "Şıklar aynı kıtadan, soru başına 15 sn" },
+  { id: "zor", label: "Zor", seconds: 8, hint: "Şıklar aynı kıtadan, soru başına 8 sn" },
+];
+
+export const difficultyInfo = (d: Difficulty) => DIFFICULTIES.find((x) => x.id === d) ?? DIFFICULTIES[1];
+
+/** Doğru cevabın taban puanı; hız ve seri bonusu bunun üstüne eklenir. */
+const BASE_POINTS = 100;
+const SPEED_POINTS = 50;
+const STREAK_STEP = 10;
+const STREAK_MAX = 50;
+/** Bir turda alınabilecek en yüksek puan (10 soru × 200). */
+export const MAX_ROUND_POINTS = QUESTIONS_PER_ROUND * (BASE_POINTS + SPEED_POINTS + STREAK_MAX);
+
 /**
- * Bir tur soru üretir. Yanlış şıklar mümkünse aynı kıtadan seçilir
- * (bayraklar komşu ülkelerde birbirine daha çok benzediği için oyun daha keyifli olur).
+ * Bir sorunun puanı: doğruysa 100, ne kadar hızlıysa o kadar (en çok +50) hız bonusu,
+ * üst üste doğrularda her seri adımı için +10 (en çok +50). Yanlış ya da süre biterse 0.
  */
-export function buildRound(pool: string[], count = QUESTIONS_PER_ROUND): FlagQuestion[] {
+export function questionPoints(correct: boolean, elapsedMs: number, limitMs: number, streak: number) {
+  if (!correct) return 0;
+  const speed = Math.round(SPEED_POINTS * Math.max(0, 1 - elapsedMs / limitMs));
+  const bonus = Math.min(STREAK_MAX, Math.max(0, streak - 1) * STREAK_STEP);
+  return BASE_POINTS + speed + bonus;
+}
+
+/**
+ * Bir tur soru üretir. Normal ve zorda yanlış şıklar mümkünse aynı kıtadan seçilir
+ * (bayraklar komşu ülkelerde birbirine daha çok benzediği için oyun daha keyifli olur);
+ * kolayda farklı kıtalardan seçilir.
+ */
+export function buildRound(pool: string[], difficulty: Difficulty = "normal", count = QUESTIONS_PER_ROUND): FlagQuestion[] {
   const answers = shuffle(pool).slice(0, Math.min(count, pool.length));
   return answers.map((code) => {
     const continent = COUNTRIES[code][1];
     const same = shuffle(QUIZ_CODES.filter((c) => c !== code && COUNTRIES[c][1] === continent));
     const rest = shuffle(QUIZ_CODES.filter((c) => c !== code && COUNTRIES[c][1] !== continent));
-    const wrong = [...same, ...rest].slice(0, OPTION_COUNT - 1);
+    const wrong = (difficulty === "kolay" ? [...rest, ...same] : [...same, ...rest]).slice(0, OPTION_COUNT - 1);
     return { code, options: shuffle([code, ...wrong]) };
   });
 }
+
+export const modeName = (m: QuizMode) =>
+  m === "all" ? "Tüm dünya" : m === "visited" ? "Gezdiğin ülkeler" : (CONTINENTS.find((c) => c.code === m)?.name ?? m);
