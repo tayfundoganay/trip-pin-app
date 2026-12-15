@@ -137,11 +137,49 @@ button.primary:disabled { opacity: .7; cursor: progress; }
 }
 .maplibregl-popup-content p { margin: 6px 0 0; font-size: .85rem; }
 
+
+/* Hesap */
+.account { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: .85rem; }
+.account-email { opacity: .85; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account button { border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff; padding: 5px 12px; border-radius: 999px; font-size: .85rem; }
+.account button:hover { background: rgba(255,255,255,.12); }
+
+.banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px;
+  background: #eef6fb; color: #1e4e66; font-size: .88rem; border-bottom: 1px solid #d6e9f3; z-index: 3;
+}
+.banner span { flex: 1 1 260px; }
+.banner button { border: 1px solid var(--line); background: #fff; padding: 5px 12px; border-radius: 8px; font-size: .85rem; }
+.banner button.primary { width: auto; padding: 5px 14px; border: 0; background: var(--accent); color: #fff; }
+.banner button.danger { padding: 5px 12px; border-radius: 8px; }
+.error-banner { background: #fff5f5; color: #b91c1c; border-color: #fecaca; }
+
+.auth-page {
+  min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
+  background: linear-gradient(160deg, var(--ink) 0%, #23395d 55%, #2e86ab 100%);
+}
+.auth-page.muted { color: #fff; }
+.auth-card {
+  width: 100%; max-width: 380px; background: var(--panel); border-radius: 18px; padding: 28px 24px;
+  box-shadow: 0 20px 50px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 14px;
+}
+.auth-brand { font-weight: 800; font-size: 1.5rem; text-align: center; }
+.auth-tagline { margin: -6px 0 4px; text-align: center; font-size: .9rem; }
+.auth-title { margin: 0; font-size: 1.15rem; }
+.auth-form { display: flex; flex-direction: column; gap: 12px; }
+.auth-form label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--muted); }
+.auth-form input { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--ink); }
+.auth-form input:focus { outline: 2px solid var(--wishlist); outline-offset: -1px; }
+.auth-card .segmented { margin: 0; }
+.auth-card button.link { align-self: center; font-size: .88rem; color: var(--muted); }
+
 /* Mobil: alttan açılan panel */
 @media (max-width: 760px) {
   .topbar { padding: 8px 12px; }
   .brand { font-size: 1rem; }
   .tabs button { padding: 5px 10px; font-size: .88rem; }
+  .account-email { display: none; }
+  .brand .brand-text { display: none; }
   .layout { display: block; }
   .map-wrap { position: absolute; inset: 0; }
   .sidebar {
