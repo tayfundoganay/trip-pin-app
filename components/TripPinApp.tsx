@@ -11,7 +11,7 @@ import type { FocusTarget } from "./MapView";
 import PinsPanel from "./PinsPanel";
 import PlanPanel from "./PlanPanel";
 import StatsPanel from "./StatsPanel";
-import TripsPanel from "./TripsPanel";
+import TripsPanel, { type TripView } from "./TripsPanel";
 
 const MapView = dynamic(() => import("./MapView"), {
   ssr: false,
@@ -84,11 +84,14 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   /** Seçili seyahat: haritada ve pin listesinde yalnızca onun pinleri gösterilir. */
   const [tripFilter, setTripFilterState] = useState<string | null>(null);
   const [fitKey, setFitKey] = useState(0);
+  const [tripView, setTripView] = useState<TripView>("done");
   const activeTrip = trips.find((t) => t.id === tripFilter) ?? null;
   const tripId = activeTrip?.id;
 
   const setTripFilter = (id: string | null) => {
     setTripFilterState(id);
+    const t = trips.find((x) => x.id === id);
+    if (t) setTripView(t.kind === "dream" ? "dream" : "done");
     if (id && pins.some((p) => p.tripId === id)) setFitKey(Date.now());
   };
 
@@ -96,7 +99,14 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const visitedCountries = useMemo(() => [...visitedCountryCodes(pins)], [pins]);
 
   const createTrip = () => {
-    const trip: Trip = { id: newId(), title: "Yeni seyahat", currency: "TRY", createdAt: new Date().toISOString() };
+    const dream = tripView === "dream";
+    const trip: Trip = {
+      id: newId(),
+      title: dream ? "Hayalimdeki seyahat" : "Yeni seyahat",
+      currency: "TRY",
+      ...(dream ? { kind: "dream" as const } : {}),
+      createdAt: new Date().toISOString(),
+    };
     setTrips((ts) => [...ts, trip]);
     setTripFilterState(trip.id);
   };
@@ -106,6 +116,11 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     setTrips((ts) => ts.filter((t) => t.id !== id));
     setPins((ps) => ps.map((p) => (p.tripId === id ? { ...p, tripId: undefined } : p)));
     if (tripFilter === id) setTripFilterState(null);
+  };
+  const completeTrip = (id: string) => {
+    setTrips((ts) => ts.map((t) => (t.id === id ? { ...t, kind: undefined } : t)));
+    setPins((ps) => ps.map((p) => (p.tripId === id ? { ...p, status: "visited" } : p)));
+    setTripView("done");
   };
   const linkPin = (pinId: string, tid: string | undefined) =>
     setPins((ps) => ps.map((p) => (p.id === pinId ? { ...p, tripId: tid } : p)));
@@ -143,7 +158,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         name: "Yeni yer",
         lat,
         lng,
-        status: "visited",
+        status: activeTrip?.kind === "dream" ? "wishlist" : "visited",
         tripId,
         createdAt: new Date().toISOString(),
       };
@@ -161,7 +176,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         );
       }
     },
-    [tab, setPins, tripId],
+    [tab, setPins, tripId, activeTrip?.kind],
   );
 
   const updatePin = (id: string, patch: Partial<Pin>) =>
@@ -255,6 +270,11 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           )}
           {tab === "trips" && (
             <TripsPanel
+              view={tripView}
+              onView={(v) => {
+                setTripView(v);
+                setTripFilterState(null);
+              }}
               trips={trips}
               pins={pins}
               openTripId={tripId ?? null}
@@ -263,13 +283,14 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onUpdate={updateTrip}
               onDelete={deleteTrip}
               onLinkPin={linkPin}
+              onComplete={completeTrip}
               onSelectPin={(id) => {
                 setTab("pins");
                 selectPin(id);
               }}
             />
           )}
-          {tab === "stats" && <StatsPanel pins={pins} trips={trips} />}
+          {tab === "stats" && <StatsPanel pins={pins} trips={trips.filter((t) => t.kind !== "dream")} />}
           {tab === "plan" && (
             <PlanPanel
               pins={pins}

@@ -21,6 +21,8 @@ export interface Pin {
 export interface Trip {
   id: string;
   title: string;
+  /** "dream": henüz yapılmamış, hayal edilen/planlanan seyahat. Boşsa gerçekleşmiş seyahat. */
+  kind?: "dream";
   startDate?: string; // YYYY-MM-DD
   endDate?: string; // YYYY-MM-DD
   notes?: string;
