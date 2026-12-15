@@ -33,7 +33,11 @@ export default function AuthGate() {
   return (
     <TripPinApp
       key={session.user.id}
-      user={{ id: session.user.id, email: session.user.email ?? "" }}
+      user={{
+        id: session.user.id,
+        email: session.user.email ?? "",
+        displayName: (session.user.user_metadata?.display_name as string | undefined) ?? undefined,
+      }}
       onSignOut={() => supabase?.auth.signOut()}
     />
   );

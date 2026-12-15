@@ -29,6 +29,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 1. [supabase.com](https://supabase.com) üzerinde ücretsiz bir proje oluştur.
 2. **SQL Editor → New query** bölümüne [`supabase/schema.sql`](supabase/schema.sql) dosyasının içeriğini yapıştırıp **Run** de.
    Bu, `pins`, `plans` ve `trips` tablolarını oluşturur; her kullanıcı yalnızca kendi satırlarını görebilir (Row Level Security).
+   Oyunların liderlik tablosu için `quiz_scores` tablosu da oluşur: giriş yapan herkes okuyabilir, herkes yalnızca kendi adına skor ekler.
+   Canlı düello Supabase Realtime (broadcast + presence) kullanır; tablo veya ek ayar gerekmez.
    Mevcut bir kuruluma yalnızca yeni tabloları eklemek için [`supabase/migrations/`](supabase/migrations) içindeki dosyaları çalıştırman yeterli.
 3. **Authentication → URL Configuration** bölümünde:
    - **Site URL:** `https://<kullanıcı>.github.io/trip-pin-app/`

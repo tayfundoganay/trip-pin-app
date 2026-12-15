@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { AppUser } from "../TripPinApp";
 import FlagQuiz from "./FlagQuiz";
 
 type GameId = "flags" | "map";
@@ -15,22 +16,39 @@ interface GameInfo {
 
 /** Yeni bir oyun eklemek için buraya bir satır ve aşağıdaki seçime bir dal eklemek yeterli. */
 const GAMES: GameInfo[] = [
-  { id: "flags", icon: "🏳️", title: "Bayrak bilmece", description: "Bayrağı gör, dört şıktan ülkeyi bul." },
+  { id: "flags", icon: "🏳️", title: "Bayrak bilmece", description: "Bayrağı gör, dört şıktan ülkeyi bul. Tek başına ya da arkadaşınla düello." },
   { id: "map", icon: "🎯", title: "Haritada bul", description: "Şehri haritada işaretle, ne kadar yaklaştığını gör.", soon: true },
 ];
 
 interface Props {
   visitedCountries: string[];
+  user: AppUser | null;
+  /** Davet bağlantısından gelen düello oda kodu. */
+  inviteCode?: string | null;
+  onInviteHandled?: () => void;
 }
 
-export default function GamesPanel({ visitedCountries }: Props) {
+export default function GamesPanel({ visitedCountries, user, inviteCode, onInviteHandled }: Props) {
   const [game, setGame] = useState<GameId | null>(null);
 
-  if (game === "flags") return <FlagQuiz visitedCountries={visitedCountries} onExit={() => setGame(null)} />;
+  useEffect(() => {
+    if (inviteCode) setGame("flags");
+  }, [inviteCode]);
+
+  if (game === "flags")
+    return (
+      <FlagQuiz
+        visitedCountries={visitedCountries}
+        user={user}
+        inviteCode={inviteCode}
+        onInviteHandled={onInviteHandled}
+        onExit={() => setGame(null)}
+      />
+    );
 
   return (
     <div className="panel">
-      <p className="muted game-intro">Seyahat bilgini test et. Skorların bu cihazda saklanır.</p>
+      <p className="muted game-intro">Seyahat bilgini test et, arkadaşlarınla yarış.</p>
       <ul className="game-list">
         {GAMES.map((g) => (
           <li key={g.id}>
