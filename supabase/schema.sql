@@ -34,3 +34,8 @@ create policy "plans: kendi satırları" on public.plans
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+-- Yeni Supabase projelerinde tablolar Data API'ye otomatik açılmayabilir:
+-- giriş yapmış kullanıcılara erişim izni ver (hangi satırları görebilecekleri yukarıdaki RLS kurallarıyla sınırlı).
+grant select, insert, update, delete on public.pins to authenticated;
+grant select, insert, update, delete on public.plans to authenticated;
