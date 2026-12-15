@@ -17,17 +17,22 @@ export function useCloudList<T extends { id: string }>(table: "pins" | "plans" |
   const synced = useRef<Map<string, T> | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
-    synced.current = null;
-    setItems([]);
-    setLoaded(false);
+    if (!reloadKey) {
+      synced.current = null;
+      setItems([]);
+      setLoaded(false);
+    }
     setError(null);
     if (!supabase || !userId) return;
+    const db = supabase;
     let cancelled = false;
-    supabase
-      .from(table)
-      .select("id, data")
-      .order("created_at", { ascending: true })
+    // Bekleyen yazmalar bittikten sonra oku; yalnızca kullanıcının kendi satırları
+    // (birlikte düzenlenen seyahatlerin satırları ayrı yüklenir, bkz. sharedTrips.ts).
+    queue.current
+      .then(() => db.from(table).select("id, data").eq("user_id", userId).order("created_at", { ascending: true }))
       .then(({ data, error: err }) => {
         if (cancelled) return;
         if (err) {
@@ -42,7 +47,20 @@ export function useCloudList<T extends { id: string }>(table: "pins" | "plans" |
     return () => {
       cancelled = true;
     };
-  }, [table, userId]);
+  }, [table, userId, reloadKey]);
+
+  // Sekmeye uzun süre sonra dönüldüğünde yeniden yükle: birlikte düzenlenen seyahatlerde
+  // diğer kişinin değişiklikleri böylece görünür.
+  useEffect(() => {
+    if (!userId) return;
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 30_000) setReloadKey(Date.now());
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [userId]);
 
   useEffect(() => {
     const prev = synced.current;

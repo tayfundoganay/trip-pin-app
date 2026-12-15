@@ -88,3 +88,5 @@ create policy "quiz_scores: kendi adına ekler" on public.quiz_scores
   with check ((select auth.uid()) = user_id);
 
 grant select, insert on public.quiz_scores to authenticated;
+
+-- Pin fotoğrafları (Storage) ve seyahat paylaşımı için migrations/005_photos_sharing.sql dosyasını da çalıştır.

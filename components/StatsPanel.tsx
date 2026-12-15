@@ -5,6 +5,7 @@ import type { Continent } from "@/lib/countries";
 import { continentStats, WORLD_COUNTRY_COUNT, type CountryStat } from "@/lib/stats";
 import type { Pin, Trip } from "@/lib/types";
 import TravelExtras from "./TravelExtras";
+import YearSummary from "./YearSummary";
 
 interface Props {
   pins: Pin[];
@@ -58,6 +59,8 @@ export default function StatsPanel({ pins, trips, userId }: Props) {
           <span>seyahat</span>
         </div>
       </div>
+
+      <YearSummary pins={pins} trips={trips} />
 
       <ul className="continent-list">
         {stats

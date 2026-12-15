@@ -14,8 +14,45 @@ export interface Pin {
   visitedOn?: string; // YYYY-MM-DD
   /** Bağlı olduğu seyahat (Trip.id). */
   tripId?: string;
+  /** Pine eklenen fotoğraflar (Supabase Storage, sıkıştırılmış JPEG). */
+  photos?: PinPhoto[];
   createdAt: string;
 }
+
+export interface PinPhoto {
+  id: string;
+  /** Storage yolu: "<sahip>/<pin>/<id>.jpg" */
+  path: string;
+  /** Küçük önizleme yolu. */
+  thumb: string;
+  w: number;
+  h: number;
+}
+
+/** Bütçe ve harcamalarda kullanılabilen para birimleri. */
+export type Currency = "TRY" | "USD" | "EUR";
+
+export type ExpenseCategory = "transport" | "stay" | "food" | "activity" | "shopping" | "other";
+
+export interface Expense {
+  id: string;
+  title: string;
+  amount: number;
+  currency: string;
+  category: ExpenseCategory;
+  date?: string; // YYYY-MM-DD
+}
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+  /** "pack": bavul listesi, "todo": yapılacaklar. */
+  list: "pack" | "todo";
+}
+
+/** Rota süresi tahmininde kullanılan ulaşım şekli. "auto": mesafeye göre seçilir. */
+export type TravelMode = "auto" | "car" | "transit" | "walk" | "flight";
 
 /** Seyahat günlüğündeki bir seyahat. */
 export interface Trip {
@@ -28,9 +65,19 @@ export interface Trip {
   startDate?: string; // YYYY-MM-DD
   endDate?: string; // YYYY-MM-DD
   notes?: string;
-  /** Toplam harcama. */
+  /** Eski sürümden kalan toplam tutar (gerçekleşmişte harcama, hayalde bütçe). Yeni kayıtlarda budget/expenses kullanılır. */
   expense?: number;
   currency?: string;
+  /** Planlanan bütçe. */
+  budget?: number;
+  budgetCurrency?: string;
+  /** Harcama kalemleri. */
+  expenses?: Expense[];
+  /** Bavul ve yapılacaklar listesi. */
+  checklist?: ChecklistItem[];
+  travelMode?: TravelMode;
+  /** Rota sırası (pin id'leri). Boşsa tarihe göre sıralanır. */
+  pinOrder?: string[];
   createdAt: string;
 }
 

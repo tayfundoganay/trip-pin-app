@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { GeoResult } from "@/lib/geocode";
 import type { Pin, PinStatus, Trip } from "@/lib/types";
+import PinPhotos from "./PinPhotos";
 import PlaceSearch from "./PlaceSearch";
 
 interface Props {
@@ -16,11 +17,27 @@ interface Props {
   onSelect: (id: string | null) => void;
   onUpdate: (id: string, patch: Partial<Pin>) => void;
   onDelete: (id: string) => void;
+  /** Fotoğraf klasörünün sahibi (giriş yapılmamışsa null: fotoğraf eklenemez). */
+  photoOwner: (pin: Pin) => string | null;
+  /** Başkasının benimle paylaştığı seyahatler: onların pinlerinin seyahati değiştirilemez, kendi pinlerim onlara taşınmaz. */
+  sharedTripIds: Set<string>;
 }
 
 type Filter = "all" | PinStatus;
 
-export default function PinsPanel({ pins, trips, tripFilter, onTripFilter, selectedId, onAdd, onSelect, onUpdate, onDelete }: Props) {
+export default function PinsPanel({
+  pins,
+  trips,
+  tripFilter,
+  onTripFilter,
+  selectedId,
+  onAdd,
+  onSelect,
+  onUpdate,
+  onDelete,
+  photoOwner,
+  sharedTripIds,
+}: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [newStatus, setNewStatus] = useState<PinStatus>("visited");
 
@@ -129,17 +146,19 @@ export default function PinsPanel({ pins, trips, tripFilter, onTripFilter, selec
                       />
                     </label>
                   )}
-                  {trips.length > 0 && (
+                  {trips.length > 0 && !sharedTripIds.has(p.tripId ?? "") && (
                     <label>
                       Seyahat
                       <select value={p.tripId ?? ""} onChange={(e) => onUpdate(p.id, { tripId: e.target.value || undefined })}>
                         <option value="">Seyahate bağlı değil</option>
-                        {trips.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.kind === "dream" ? "✨ " : ""}
-                            {t.title || "Adsız seyahat"}
-                          </option>
-                        ))}
+                        {trips
+                          .filter((t) => !sharedTripIds.has(t.id))
+                          .map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.kind === "dream" ? "✨ " : ""}
+                              {t.title || "Adsız seyahat"}
+                            </option>
+                          ))}
                       </select>
                     </label>
                   )}
@@ -152,7 +171,23 @@ export default function PinsPanel({ pins, trips, tripFilter, onTripFilter, selec
                       onChange={(e) => onUpdate(p.id, { note: e.target.value })}
                     />
                   </label>
-                  <button type="button" className="danger" onClick={() => onDelete(p.id)}>
+                  <div className="photo-field">
+                    <span className="label">Fotoğraflar</span>
+                    {photoOwner(p) ? (
+                      <PinPhotos
+                        photos={p.photos ?? []}
+                        upload={{ ownerId: photoOwner(p)!, pinId: p.id }}
+                        onChange={(photos) => onUpdate(p.id, { photos })}
+                      />
+                    ) : (
+                      <small className="muted">Fotoğraf eklemek için hesabınla giriş yapmalısın.</small>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => (!p.photos?.length || window.confirm("Pin ve fotoğrafları silinsin mi?")) && onDelete(p.id)}
+                  >
                     Pini sil
                   </button>
                 </div>

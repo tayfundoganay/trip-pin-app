@@ -8,6 +8,20 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 - **Pinler:** "Gittim" / "Gitmek istiyorum" pinleri, yer arama (Nominatim) veya haritaya tıklayarak ekleme, tarih ve not
 - **Seyahat günlüğü:** her seyahat ayrı kayıt (başlık, tarih aralığı, günlük notu, harcama). Pinler seyahate bağlanır;
   bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir
+- **Seyahat bölümleri:** açılan seyahatte Bilgi, Günlük, Rota, Bütçe, Liste ve Paylaş sekmeleri
+  - **Günlük (zaman çizelgesi):** yerler gün gün, notları ve fotoğraflarıyla
+  - **Rota:** duraklar sırayla haritada çizgiyle bağlanır (numaralı pinler, uçuşlar kesikli), toplam km ve tahmini yol süresi;
+    sıra tarihe göre gelir, ok tuşlarıyla değiştirilebilir; ulaşım otomatik (mesafeye göre), araba, toplu taşıma, yürüyüş veya uçak
+  - **Bütçe:** planlanan bütçe ve kategorili harcama kalemleri; TL, USD ve EUR karışık girilebilir, toplamlar seçilen para biriminde
+    güncel kurla gösterilir (Frankfurter: Avrupa Merkez Bankası/TCMB kurları, anahtarsız; kurlar 12 saat önbellekte tutulur)
+  - **Liste:** bavul listesi ve yapılacaklar, önerilen maddelerle
+  - **Paylaş:** giriş gerektirmeyen salt okunur bağlantı (bütçe ve listeler paylaşılmaz) ve birlikte düzenleme daveti
+    (açan kişi giriş yapınca seyahate ortak olur; sahibi ortakları çıkarabilir, bağlantıyı kapatabilir)
+- **Fotoğraflar:** pinlere fotoğraf eklenir (pin başına 8). Yüklemeden önce tarayıcıda 1600 px / ~250 KB'a küçültülür,
+  360 px önizleme ayrıca saklanır; EXIF (konum) bilgisi atılır. Supabase Storage'da özel kovada tutulur
+- **Harita katmanları:** gezilen ülkeler, yalnızca "gitmek istiyorum" pini olan ülkeler (mavi, kesikli), gezilen yerlerin ısı haritası
+  ve pin süzme (tümü / gittiklerim / gitmek istediklerim / gizle); seçim tarayıcıda hatırlanır
+- **Yıllık özet:** İstatistik sekmesinde yıl yıl ülke, şehir, km, seyahat ve gün sayısı; paylaşılabilir 1080×1350 kart (PNG)
 - **Hayalimdeki seyahatler:** gitmek istediğin seyahatler ayrı listede (planlanan tarih, bütçe, gidilecek yerler);
   gidince "Bu seyahate gittim" ile gerçekleşmiş seyahate çevrilir, bağlı yerler "Gittim" olur
 - **Hazır rotalar:** 10 hazır seyahat kartı (İstanbul, Kapadokya, Ege, Roma, Paris, Barselona, Amsterdam, Prag, Londra, Tokyo–Kyoto);
@@ -37,6 +51,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
    Bu, `pins`, `plans` ve `trips` tablolarını oluşturur; her kullanıcı yalnızca kendi satırlarını görebilir (Row Level Security).
    Oyunların liderlik tablosu için `quiz_scores` tablosu da oluşur: giriş yapan herkes okuyabilir, herkes yalnızca kendi adına skor ekler.
    Canlı düello Supabase Realtime (broadcast + presence) kullanır; tablo veya ek ayar gerekmez.
+   Fotoğraflar ve seyahat paylaşımı için [`supabase/migrations/005_photos_sharing.sql`](supabase/migrations/005_photos_sharing.sql) dosyasını da çalıştır
+   (paylaşım tabloları, ortaklar için RLS kuralları, `trip-photos` Storage kovası ve kuralları).
    Mevcut bir kuruluma yalnızca yeni tabloları eklemek için [`supabase/migrations/`](supabase/migrations) içindeki dosyaları çalıştırman yeterli.
 3. **Authentication → URL Configuration** bölümünde:
    - **Site URL:** `https://<kullanıcı>.github.io/trip-pin-app/`
