@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Continent } from "@/lib/countries";
-import { continentStats, visitedCountryCodes, WORLD_COUNTRY_COUNT } from "@/lib/stats";
+import { continentStats, WORLD_COUNTRY_COUNT, type CountryStat } from "@/lib/stats";
 import type { Pin, Trip } from "@/lib/types";
 
 interface Props {
@@ -10,15 +10,22 @@ interface Props {
   trips: Trip[];
 }
 
+function toggle<T>(set: Set<T>, v: T) {
+  const n = new Set(set);
+  if (n.has(v)) n.delete(v);
+  else n.add(v);
+  return n;
+}
+
 const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
 
 export default function StatsPanel({ pins, trips }: Props) {
-  const [open, setOpen] = useState<Continent | null>(null);
-  const visited = useMemo(() => visitedCountryCodes(pins), [pins]);
-  const stats = useMemo(() => continentStats(visited), [visited]);
+  const [open, setOpen] = useState<Set<Continent>>(new Set());
+  const [openCountries, setOpenCountries] = useState<Set<string>>(new Set());
+  const stats = useMemo(() => continentStats(pins), [pins]);
+  const cityCount = stats.reduce((s, c) => s + c.placeCount, 0);
   const countryCount = stats.reduce((s, c) => s + c.countries.length, 0);
   const continentCount = stats.filter((c) => c.countries.length + c.territories.length > 0).length;
-  const places = pins.filter((p) => p.status === "visited").length;
 
   return (
     <div className="panel">
@@ -40,8 +47,8 @@ export default function StatsPanel({ pins, trips }: Props) {
           <span>kıta</span>
         </div>
         <div>
-          <strong>{places}</strong>
-          <span>gezilen yer</span>
+          <strong>{cityCount}</strong>
+          <span>şehir</span>
         </div>
         <div>
           <strong>{trips.length}</strong>
@@ -53,38 +60,61 @@ export default function StatsPanel({ pins, trips }: Props) {
         {stats
           .filter((c) => c.total > 0 || c.territories.length > 0)
           .map((c) => {
-            const isOpen = open === c.code;
+            const isOpen = open.has(c.code);
             const any = c.countries.length + c.territories.length > 0;
+            const countryRow = (x: CountryStat, territory: boolean) => {
+              const cOpen = openCountries.has(x.code);
+              return (
+                <li key={x.code} className={territory ? "territory" : ""}>
+                  <button
+                    type="button"
+                    className="country-row"
+                    aria-expanded={cOpen}
+                    onClick={() => setOpenCountries((s) => toggle(s, x.code))}
+                    title={territory ? "Bağlı bölge, yüzdeye katılmaz" : undefined}
+                  >
+                    <span className="caret">{cOpen ? "▾" : "▸"}</span>
+                    <span className="country-name">{x.name}</span>
+                    <span className="muted">{x.places.length} şehir</span>
+                  </button>
+                  {cOpen && (
+                    <div className="country-chips">
+                      {x.places.map((n) => (
+                        <span key={n} className="chip">
+                          {n}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              );
+            };
             return (
               <li key={c.code}>
                 <button
                   type="button"
                   className="continent-row"
-                  onClick={() => setOpen(isOpen ? null : c.code)}
+                  onClick={() => setOpen((s) => toggle(s, c.code))}
                   aria-expanded={isOpen}
                   disabled={!any}
                 >
-                  <span className="continent-name">{c.name}</span>
+                  <span className="continent-name">
+                    {any && <span className="caret">{isOpen ? "▾" : "▸"}</span>}
+                    {c.name}
+                  </span>
                   <span className="muted">
-                    {c.countries.length} / {c.total} · %{pct(c.countries.length, c.total)}
+                    {c.countries.length} / {c.total} ülke · %{pct(c.countries.length, c.total)}
+                    {c.placeCount > 0 && ` · ${c.placeCount} şehir`}
                   </span>
                   <span className="bar">
                     <span style={{ width: `${pct(c.countries.length, c.total)}%` }} />
                   </span>
                 </button>
                 {isOpen && (
-                  <div className="country-chips">
-                    {c.countries.map((x) => (
-                      <span key={x.code} className="chip on">
-                        {x.name}
-                      </span>
-                    ))}
-                    {c.territories.map((x) => (
-                      <span key={x.code} className="chip" title="Bağlı bölge, yüzdeye katılmaz">
-                        {x.name}
-                      </span>
-                    ))}
-                  </div>
+                  <ul className="country-list">
+                    {c.countries.map((x) => countryRow(x, false))}
+                    {c.territories.map((x) => countryRow(x, true))}
+                  </ul>
                 )}
               </li>
             );
@@ -92,7 +122,7 @@ export default function StatsPanel({ pins, trips }: Props) {
       </ul>
       <p className="hint">
         Gezdiğin ülkeler haritada boyanır. Yüzdeler bağımsız ülkelere göre hesaplanır (dünyada {WORLD_COUNTRY_COUNT});
-        Grönland gibi bağlı bölgeler ayrıca listelenir. Türkiye Avrupa&apos;da sayılır.
+        Grönland gibi bağlı bölgeler ayrıca listelenir. Şehir sayısı, o ülkedeki farklı adlı “Gittim” pinlerinden gelir. Türkiye Avrupa&apos;da sayılır.
       </p>
     </div>
   );

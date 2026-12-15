@@ -6,7 +6,12 @@ import type { Pin, Trip } from "@/lib/types";
 
 const CURRENCIES = ["TRY", "EUR", "USD", "GBP"];
 
+export type TripView = "done" | "dream";
+
 interface Props {
+  view: TripView;
+  onView: (v: TripView) => void;
+  /** Tüm seyahatler; görünüme göre süzülür. */
   trips: Trip[];
   pins: Pin[];
   openTripId: string | null;
@@ -15,6 +20,8 @@ interface Props {
   onUpdate: (id: string, patch: Partial<Trip>) => void;
   onDelete: (id: string) => void;
   onLinkPin: (pinId: string, tripId: string | undefined) => void;
+  /** Hayal seyahatini gerçekleşmiş seyahate çevirir. */
+  onComplete: (id: string) => void;
   onSelectPin: (id: string) => void;
 }
 
@@ -39,13 +46,19 @@ function formatMoney(amount: number, currency = "TRY") {
   }
 }
 
-export default function TripsPanel({ trips, pins, openTripId, onOpen, onCreate, onUpdate, onDelete, onLinkPin, onSelectPin }: Props) {
+export default function TripsPanel({ view, onView, trips: allTrips, pins, openTripId, onOpen, onCreate, onUpdate, onDelete, onLinkPin, onComplete, onSelectPin }: Props) {
   const [linkPick, setLinkPick] = useState("");
+  const dream = view === "dream";
+  const trips = useMemo(() => allTrips.filter((t) => (t.kind === "dream") === dream), [allTrips, dream]);
 
   const sorted = useMemo(
     () =>
-      [...trips].sort((a, b) => (b.startDate ?? b.createdAt).localeCompare(a.startDate ?? a.createdAt)),
-    [trips],
+      [...trips].sort((a, b) =>
+        dream
+          ? (a.startDate ?? "9999").localeCompare(b.startDate ?? "9999") || a.createdAt.localeCompare(b.createdAt)
+          : (b.startDate ?? b.createdAt).localeCompare(a.startDate ?? a.createdAt),
+      ),
+    [trips, dream],
   );
 
   const pinsByTrip = useMemo(() => {
@@ -58,8 +71,9 @@ export default function TripsPanel({ trips, pins, openTripId, onOpen, onCreate, 
     const byCur = new Map<string, number>();
     for (const t of trips) if (t.expense) byCur.set(t.currency ?? "TRY", (byCur.get(t.currency ?? "TRY") ?? 0) + t.expense);
     const dayCount = trips.reduce((s, t) => s + (days(t) ?? 0), 0);
-    return { byCur, dayCount };
-  }, [trips]);
+    const placeCount = trips.reduce((s, t) => s + (pinsByTrip.get(t.id)?.length ?? 0), 0);
+    return { byCur, dayCount, placeCount };
+  }, [trips, pinsByTrip]);
 
   const remove = (t: Trip) => {
     const n = pinsByTrip.get(t.id)?.length ?? 0;
@@ -71,14 +85,23 @@ export default function TripsPanel({ trips, pins, openTripId, onOpen, onCreate, 
 
   return (
     <div className="panel">
+      <div className="segmented trip-view" role="tablist" aria-label="Seyahat türü">
+        <button type="button" role="tab" aria-selected={!dream} className={!dream ? "on" : ""} onClick={() => onView("done")}>
+          Gittiklerim
+        </button>
+        <button type="button" role="tab" aria-selected={dream} className={dream ? "on" : ""} onClick={() => onView("dream")}>
+          ✨ Hayalimdekiler
+        </button>
+      </div>
+
       <div className="stats">
         <div>
           <strong>{trips.length}</strong>
-          <span>seyahat</span>
+          <span>{dream ? "hayal seyahati" : "seyahat"}</span>
         </div>
         <div>
-          <strong>{totals.dayCount}</strong>
-          <span>gün yolda</span>
+          <strong>{dream ? totals.placeCount : totals.dayCount}</strong>
+          <span>{dream ? "gidilecek yer" : "gün yolda"}</span>
         </div>
         <div>
           <strong className="money">
@@ -86,17 +109,19 @@ export default function TripsPanel({ trips, pins, openTripId, onOpen, onCreate, 
               ? "–"
               : [...totals.byCur].map(([c, a]) => formatMoney(a, c)).join(" + ")}
           </strong>
-          <span>harcama</span>
+          <span>{dream ? "bütçe" : "harcama"}</span>
         </div>
       </div>
 
       <button type="button" className="primary" onClick={onCreate}>
-        + Yeni seyahat ekle
+        {dream ? "+ Yeni hayal seyahati ekle" : "+ Yeni seyahat ekle"}
       </button>
 
       {sorted.length === 0 ? (
         <p className="empty">
-          Henüz seyahat yok. Bir seyahat ekle, tarihlerini ve notlarını yaz, gezdiğin yerleri ona bağla.
+          {dream
+            ? "Henüz hayal seyahatin yok. Gitmek istediğin bir yolculuğu ekle, gezmek istediğin yerleri bağla; gidince tek tıkla gerçek seyahate çevir."
+            : "Henüz seyahat yok. Bir seyahat ekle, tarihlerini ve notlarını yaz, gezdiğin yerleri ona bağla."}
         </p>
       ) : (
         <ul className="trip-list">
@@ -106,11 +131,11 @@ export default function TripsPanel({ trips, pins, openTripId, onOpen, onCreate, 
             const open = t.id === openTripId;
             const unlinked = pins.filter((p) => p.tripId !== t.id);
             return (
-              <li key={t.id} className={open ? "selected" : ""}>
+              <li key={t.id} className={`${open ? "selected" : ""}${dream ? " dream" : ""}`}>
                 <button type="button" className="trip-row" onClick={() => onOpen(open ? null : t.id)}>
                   <span className="trip-title">{t.title || "Adsız seyahat"}</span>
                   <small className="muted">
-                    {formatRange(t)}
+                    {dream && !t.startDate && !t.endDate ? "Tarih belli değil" : formatRange(t)}
                     {days(t) ? ` · ${days(t)} gün` : ""}
                     {` · ${tripPins.length} yer`}
                     {t.expense ? ` · ${formatMoney(t.expense, t.currency)}` : ""}
@@ -120,13 +145,27 @@ export default function TripsPanel({ trips, pins, openTripId, onOpen, onCreate, 
                 {open && (
                   <div className="pin-edit">
                     <p className="notice">Haritada yalnızca bu seyahatin yerleri gösteriliyor.</p>
+                    {dream && (
+                      <button
+                        type="button"
+                        className="primary complete"
+                        onClick={() => {
+                          const ok = window.confirm(
+                            `"${t.title}" gerçekleşmiş seyahatlerine taşınsın mı? Bağlı ${tripPins.length} yer "Gittim" olarak işaretlenir.`,
+                          );
+                          if (ok) onComplete(t.id);
+                        }}
+                      >
+                        ✓ Bu seyahate gittim
+                      </button>
+                    )}
                     <label>
                       Başlık
                       <input value={t.title} onChange={(e) => onUpdate(t.id, { title: e.target.value })} />
                     </label>
                     <div className="row2">
                       <label>
-                        Başlangıç
+                        {dream ? "Planlanan başlangıç" : "Başlangıç"}
                         <input
                           type="date"
                           value={t.startDate ?? ""}
@@ -134,7 +173,7 @@ export default function TripsPanel({ trips, pins, openTripId, onOpen, onCreate, 
                         />
                       </label>
                       <label>
-                        Bitiş
+                        {dream ? "Planlanan bitiş" : "Bitiş"}
                         <input
                           type="date"
                           value={t.endDate ?? ""}
@@ -145,7 +184,7 @@ export default function TripsPanel({ trips, pins, openTripId, onOpen, onCreate, 
                     </div>
                     <div className="row2">
                       <label>
-                        Harcama
+                        {dream ? "Bütçe" : "Harcama"}
                         <input
                           type="number"
                           min={0}
@@ -165,17 +204,19 @@ export default function TripsPanel({ trips, pins, openTripId, onOpen, onCreate, 
                       </label>
                     </div>
                     <label>
-                      Seyahat günlüğü
+                      {dream ? "Planlar ve notlar" : "Seyahat günlüğü"}
                       <textarea
                         rows={5}
                         value={t.notes ?? ""}
-                        placeholder="Neler yaptın, neler yedin, kimlerle tanıştın…"
+                        placeholder={dream ? "Neler görmek, yemek, yapmak istiyorsun…" : "Neler yaptın, neler yedin, kimlerle tanıştın…"}
                         onChange={(e) => onUpdate(t.id, { notes: e.target.value })}
                       />
                     </label>
 
                     <div className="trip-pins">
-                      <span className="label">Gidilen yerler ({tripPins.length})</span>
+                      <span className="label">
+                        {dream ? "Gidilecek yerler" : "Gidilen yerler"} ({tripPins.length})
+                      </span>
                       {tripPins.length === 0 && (
                         <small className="muted">
                           Aşağıdan bir pin seç ya da bu seyahat açıkken haritaya tıklayarak yeni yer ekle.

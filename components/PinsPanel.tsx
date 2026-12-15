@@ -80,6 +80,7 @@ export default function PinsPanel({ pins, trips, tripFilter, onTripFilter, selec
             <option value="">Tüm pinler</option>
             {trips.map((t) => (
               <option key={t.id} value={t.id}>
+                {t.kind === "dream" ? "✨ " : ""}
                 {t.title || "Adsız seyahat"}
               </option>
             ))}
@@ -135,6 +136,7 @@ export default function PinsPanel({ pins, trips, tripFilter, onTripFilter, selec
                         <option value="">Seyahate bağlı değil</option>
                         {trips.map((t) => (
                           <option key={t.id} value={t.id}>
+                            {t.kind === "dream" ? "✨ " : ""}
                             {t.title || "Adsız seyahat"}
                           </option>
                         ))}

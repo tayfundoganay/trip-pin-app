@@ -251,3 +251,24 @@ button.primary:disabled { opacity: .7; cursor: progress; }
   .tabs { overflow-x: auto; }
   .tabs button { padding: 5px 9px; white-space: nowrap; }
 }
+
+/* Hayal seyahatleri */
+.trip-view { margin: 0; }
+.trip-list li.dream { border-style: dashed; border-color: #a9cfe0; }
+.trip-list li.dream.selected { background: #f1f8fb; }
+.trip-list li.dream .trip-title::before { content: "✨ "; }
+button.primary.complete { background: #2a9d8f; }
+
+/* Kıta → ülke → şehir */
+.caret { display: inline-block; width: 1em; color: var(--muted); font-size: .85em; }
+.country-list { list-style: none; margin: 0 0 6px; padding: 0 0 0 14px; display: flex; flex-direction: column; }
+.country-row {
+  width: 100%; display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 6px 10px;
+  border-radius: 8px; text-align: left; font-size: .92rem;
+}
+.country-row:hover { background: var(--bg); }
+.country-name { flex: 1; }
+.country-row .muted { font-size: .82rem; }
+.country-list li.territory .country-name { font-style: italic; }
+.country-list .country-chips { padding: 2px 10px 8px 28px; }
+.country-list .chip { font-size: .78rem; padding: 3px 9px; }
