@@ -8,12 +8,31 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 - **Pinler:** "Gittim" / "Gitmek istiyorum" pinleri, yer arama (Nominatim) veya haritaya tıklayarak ekleme, tarih ve not
 - **İstatistikler:** gezilen yer, ülke ve gidilecek yer sayıları
 - **Rota planlama arayüzü:** varış noktası, gün, tempo ve ilgi alanları formu; gelen plan haritada gün gün renkli rota olarak çizilir, planlar kaydedilebilir, duraklar pin olarak eklenebilir
-- Veriler şimdilik tarayıcıda (localStorage) saklanır
+- **Hesaplar:** e-posta ve şifre ile kayıt/giriş, şifre sıfırlama. Her kullanıcının pinleri ve planları kendi hesabında
+  (Supabase) saklanır ve her cihazdan erişilir. Giriş öncesi bu tarayıcıda eklenen veriler hesaba aktarılabilir.
+- Supabase ayarlanmamışsa uygulama giriş istemeden çalışır ve veriler tarayıcıda (localStorage) saklanır
 - Mobil uyumlu (alttan açılan panel)
 
 > Yapay zeka planlama servisi (backend) ayrı olarak kurulacak. Hazır olduğunda deponun
 > **Settings → Secrets and variables → Actions → Variables** bölümüne `PLAN_API_URL` değişkeni eklenir;
 > servis `POST` isteğine `{ plan: TripPlan }` döndürmelidir (`lib/types.ts`).
+
+## Hesaplar ve veritabanı (Supabase) kurulumu
+
+1. [supabase.com](https://supabase.com) üzerinde ücretsiz bir proje oluştur.
+2. **SQL Editor → New query** bölümüne [`supabase/schema.sql`](supabase/schema.sql) dosyasının içeriğini yapıştırıp **Run** de.
+   Bu, `pins` ve `plans` tablolarını oluşturur; her kullanıcı yalnızca kendi satırlarını görebilir (Row Level Security).
+3. **Authentication → URL Configuration** bölümünde:
+   - **Site URL:** `https://<kullanıcı>.github.io/trip-pin-app/`
+   - **Redirect URLs:** aynı adres ve yerel geliştirme için `http://localhost:3000/**`
+4. **Project Settings → API** bölümünden *Project URL* ve *publishable* (eski adıyla *anon public*) anahtarı al.
+   Bu anahtar tarayıcıda çalışmak üzere tasarlanmıştır, gizli değildir; verileri RLS kuralları korur.
+5. GitHub deposunda **Settings → Secrets and variables → Actions → Variables** bölümüne ekle:
+   `SUPABASE_URL` ve `SUPABASE_KEY`. Sonraki yayında giriş ekranı açılır.
+   Yerelde aynı değerleri `.env.local` dosyasına `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_KEY` olarak yaz.
+
+> Supabase'in ücretsiz e-posta gönderimi saatte birkaç e-postayla sınırlıdır. Çok kullanıcı olacaksa
+> **Authentication → Emails → SMTP Settings** ile kendi e-posta servisini bağla ya da e-posta doğrulamasını kapat.
 
 ## Geliştirme
 

@@ -30,6 +30,10 @@ jobs:
         env:
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
           NEXT_PUBLIC_PLAN_API_URL: ${{ vars.PLAN_API_URL }}
+          # Publishable anahtar herkese açık olacak şekilde tasarlanmıştır; veriler RLS ile korunur.
+          # Depo değişkenleri (SUPABASE_URL / SUPABASE_KEY) tanımlanırsa onlar kullanılır.
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://lvzivogiugpgwrthrvpu.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_KEY: ${{ vars.SUPABASE_KEY || 'sb_publishable_Mn97eoKbtj5yW9a9Dgpnfg_qn52LDq9' }}
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

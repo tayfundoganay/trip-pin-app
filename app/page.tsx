@@ -1,5 +1,5 @@
-import TripPinApp from "@/components/TripPinApp";
+import AuthGate from "@/components/AuthGate";
 
 export default function Page() {
-  return <TripPinApp />;
+  return <AuthGate />;
 }
