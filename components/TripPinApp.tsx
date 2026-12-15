@@ -13,6 +13,7 @@ import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import type { FocusTarget } from "./MapView";
 import PinsPanel from "./PinsPanel";
 import PlanPanel from "./PlanPanel";
+import GamesPanel from "./games/GamesPanel";
 import StatsPanel from "./StatsPanel";
 import TripsPanel, { type TripView } from "./TripsPanel";
 
@@ -21,13 +22,14 @@ const MapView = dynamic(() => import("./MapView"), {
   loading: () => <div className="map map-loading">Harita yükleniyor…</div>,
 });
 
-type Tab = "pins" | "trips" | "stats" | "plan";
+type Tab = "pins" | "trips" | "stats" | "plan" | "games";
 
 const TABS: { id: Tab; label: string; short: string }[] = [
   { id: "pins", label: "Pinlerim", short: "Pinler" },
   { id: "trips", label: "Seyahatlerim", short: "Seyahat" },
   { id: "stats", label: "İstatistik", short: "İstatistik" },
   { id: "plan", label: "Rota planla", short: "Rota" },
+  { id: "games", label: "Oyunlar", short: "Oyun" },
 ];
 
 export interface AppUser {
@@ -287,7 +289,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
       )}
 
       <main className="layout">
-        <aside className={`sidebar${sheetOpen ? " open" : ""}`}>
+        <aside className={`sidebar${sheetOpen ? " open" : ""}${tab === "games" ? " tall" : ""}`}>
           <button type="button" className="sheet-handle" onClick={() => setSheetOpen((o) => !o)} aria-label="Paneli aç/kapat">
             <span />
           </button>
@@ -331,6 +333,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
             />
           )}
           {tab === "stats" && <StatsPanel pins={pins} trips={trips.filter((t) => t.kind !== "dream")} />}
+          {tab === "games" && <GamesPanel visitedCountries={visitedCountries} />}
           {tab === "plan" && (
             <PlanPanel
               pins={pins}
@@ -345,7 +348,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         </aside>
         <section className="map-wrap">
           <MapView
-            pins={tab === "plan" || tab === "stats" ? pins : tab === "trips" && tripView === "ready" ? [] : visiblePins}
+            pins={tab === "plan" || tab === "stats" || tab === "games" ? pins : tab === "trips" && tripView === "ready" ? [] : visiblePins}
             visitedCountries={visitedCountries}
             fitKey={fitKey}
             plan={tab === "plan" ? activePlan : tab === "trips" && tripView === "ready" ? readyPreview : null}
