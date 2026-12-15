@@ -57,11 +57,12 @@ grant select, insert, update, delete on public.pins to authenticated;
 grant select, insert, update, delete on public.plans to authenticated;
 grant select, insert, update, delete on public.trips to authenticated;
 
--- Oyunlar: bayrak bilmece liderlik tablosu (bkz. migrations/003_quiz_scores.sql).
+-- Oyunlar: liderlik tablosu (bkz. migrations/003_quiz_scores.sql ve 004_more_games.sql).
 create table if not exists public.quiz_scores (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  game text not null default 'flags' check (game in ('flags')),
+  game text not null default 'flags' constraint quiz_scores_game_check
+    check (game in ('flags', 'food', 'famous', 'landmarks', 'capitals', 'currency', 'shapes', 'map', 'mixed')),
   -- "<mod>:<zorluk>", ör. "all:normal", "EU:zor"
   board text not null check (char_length(board) <= 32),
   display_name text not null check (char_length(display_name) between 2 and 24),

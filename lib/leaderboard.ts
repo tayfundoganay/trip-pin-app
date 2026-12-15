@@ -1,6 +1,6 @@
 "use client";
 
-import type { Difficulty, QuizMode } from "./flagQuiz";
+import type { Difficulty, GameId, RegionMode } from "./games/engine";
 import { supabase } from "./supabase";
 
 export interface ScoreRow {
@@ -15,8 +15,8 @@ export interface ScoreRow {
 export type Period = "week" | "all";
 
 /** Liderlik tablosunun anahtarı; "Gezdiğin ülkeler" herkes için farklı olduğu için sıralanmaz. */
-export const boardKey = (mode: QuizMode, difficulty: Difficulty) => `${mode}:${difficulty}`;
-export const isRankedMode = (mode: QuizMode) => mode !== "visited";
+export const boardKey = (mode: RegionMode, difficulty: Difficulty) => `${mode}:${difficulty}`;
+export const isRankedMode = (mode: RegionMode) => mode !== "visited";
 
 /** Bu haftanın başlangıcı (pazartesi 00:00, yerel saat). */
 export function weekStart(now = new Date()) {
@@ -28,13 +28,17 @@ export function weekStart(now = new Date()) {
 
 export const TABLE_MISSING =
   "Liderlik tablosu henüz kurulmamış. Supabase'de supabase/migrations/003_quiz_scores.sql dosyasını çalıştırmak gerekiyor.";
+export const GAMES_MISSING =
+  "Bu oyunun liderlik tablosu henüz açılmamış. Supabase'de supabase/migrations/004_more_games.sql dosyasını çalıştırmak gerekiyor.";
 
 function friendlyError(err: { code?: string; message?: string }) {
+  if (err.code === "23514" && /game/.test(err.message ?? "")) return GAMES_MISSING;
   if (err.code === "42P01" || err.code === "PGRST205" || /quiz_scores/.test(err.message ?? "")) return TABLE_MISSING;
   return "Liderlik tablosuna ulaşılamadı. İnternet bağlantını kontrol et.";
 }
 
 export async function submitScore(row: {
+  game: GameId;
   board: string;
   display_name: string;
   points: number;
@@ -43,12 +47,13 @@ export async function submitScore(row: {
   best_streak: number;
 }): Promise<string | null> {
   if (!supabase) return null;
-  const { error } = await supabase.from("quiz_scores").insert({ game: "flags", ...row });
+  const { error } = await supabase.from("quiz_scores").insert(row);
   return error ? friendlyError(error) : null;
 }
 
 /** Her oyuncunun en iyi skoru, yüksekten düşüğe (eşitlikte önce yapan önde). */
 export async function fetchLeaderboard(
+  game: GameId,
   board: string,
   period: Period,
 ): Promise<{ rows: ScoreRow[]; error: string | null }> {
@@ -56,7 +61,7 @@ export async function fetchLeaderboard(
   let q = supabase
     .from("quiz_scores")
     .select("user_id, display_name, points, correct, total, created_at")
-    .eq("game", "flags")
+    .eq("game", game)
     .eq("board", board)
     .order("points", { ascending: false })
     .order("created_at", { ascending: true })
@@ -82,3 +87,7 @@ export async function saveDisplayName(name: string): Promise<string | null> {
 }
 
 export const cleanName = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 24);
+
+/** Hesapta ad yoksa e-postanın baş kısmı. */
+export const defaultName = (u: { displayName?: string; email: string }) =>
+  cleanName(u.displayName || u.email.split("@")[0] || "Gezgin");

@@ -14,6 +14,12 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
   gün gün duraklar haritada önizlenir, tek dokunuşla hayallere eklenir (`lib/readyTrips.ts`)
 - **Kıta istatistikleri:** kıta → ülke → şehir şeklinde açılır kapanır liste, ülke başına gezilen şehir sayısı; gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),
   gezilen ülkeler haritada boyanır (ülke sınırları: Natural Earth, kıta eşlemesi: mledoze/countries)
+- **Oyunlar:** bayrak, mutfak, neyle meşhur (ve tersi), simge yapılar, başkentler, para ve dil, silüet, haritada bul (km sapmasına göre puan)
+  ve karışık mod. Hepsinde kıta/gezilen ülke filtresi, zorluk, seri bonusu, haftalık ve tüm zamanlar liderlik tablosu, oda koduyla canlı düello.
+  Oyunlar sekmesinin başında herkese aynı gelen "Günün sorusu" var. İçerik genel bilinen 67 ülkeyle sınırlı (`lib/games/facts.ts`);
+  yemek ve simge yapı fotoğrafları oyun sırasında Wikipedia'dan (Wikimedia Commons'taki serbest lisanslı ana görsel) yüklenir
+- **Rozetler ve mutfak listesi:** İstatistik sekmesinde gezilen ülke, kıta, şehir ve denenen yemek sayısına göre rozetler;
+  gezdiğin ülkelerin meşhur yemekleri için "Bu yemeği denedin mi?" listesi (hesapta saklanır)
 - **Rota planlama arayüzü:** varış noktası, gün, tempo ve ilgi alanları formu; gelen plan haritada gün gün renkli rota olarak çizilir, planlar kaydedilebilir, duraklar pin olarak eklenebilir
 - **Hesaplar:** e-posta ve şifre ile kayıt/giriş, şifre sıfırlama. Her kullanıcının pinleri ve planları kendi hesabında
   (Supabase) saklanır ve her cihazdan erişilir. Giriş öncesi bu tarayıcıda eklenen veriler hesaba aktarılabilir.

@@ -4,10 +4,13 @@ import { useMemo, useState } from "react";
 import type { Continent } from "@/lib/countries";
 import { continentStats, WORLD_COUNTRY_COUNT, type CountryStat } from "@/lib/stats";
 import type { Pin, Trip } from "@/lib/types";
+import TravelExtras from "./TravelExtras";
 
 interface Props {
   pins: Pin[];
   trips: Trip[];
+  /** Giriş yapmış kullanıcı (denenen yemekler hesapta saklanır). */
+  userId: string | null;
 }
 
 function toggle<T>(set: Set<T>, v: T) {
@@ -19,7 +22,7 @@ function toggle<T>(set: Set<T>, v: T) {
 
 const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
 
-export default function StatsPanel({ pins, trips }: Props) {
+export default function StatsPanel({ pins, trips, userId }: Props) {
   const [open, setOpen] = useState<Set<Continent>>(new Set());
   const [openCountries, setOpenCountries] = useState<Set<string>>(new Set());
   const stats = useMemo(() => continentStats(pins), [pins]);
@@ -120,6 +123,12 @@ export default function StatsPanel({ pins, trips }: Props) {
             );
           })}
       </ul>
+      <TravelExtras
+        userId={userId}
+        visited={stats.flatMap((c) => [...c.countries, ...c.territories].map((x) => x.code))}
+        continents={stats.filter((c) => c.code !== "AN" && c.countries.length + c.territories.length > 0).length}
+        cities={cityCount}
+      />
       <p className="hint">
         Gezdiğin ülkeler haritada boyanır. Yüzdeler bağımsız ülkelere göre hesaplanır (dünyada {WORLD_COUNTRY_COUNT});
         Grönland gibi bağlı bölgeler ayrıca listelenir. Şehir sayısı, o ülkedeki farklı adlı “Gittim” pinlerinden gelir. Türkiye Avrupa&apos;da sayılır.
