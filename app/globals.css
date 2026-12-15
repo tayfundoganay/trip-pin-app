@@ -197,3 +197,57 @@ button.primary:disabled { opacity: .7; cursor: progress; }
   .panel { padding-top: 4px; }
 }
 .notice { margin: 0; padding: 10px 12px; border-radius: 10px; background: #eef6fb; color: #1e4e66; font-size: .88rem; }
+
+/* Sekmeler: dar ekranda kısa adlar */
+.tab-short { display: none; }
+
+/* Seyahat günlüğü */
+.trip-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.trip-list li { border-radius: 10px; border: 1px solid var(--line); }
+.trip-list li.selected { background: var(--bg); border-color: transparent; }
+.trip-row {
+  width: 100%; display: flex; flex-direction: column; gap: 2px; border: 0; background: none; padding: 10px 12px;
+  text-align: left; border-radius: 10px;
+}
+.trip-row:hover { background: var(--bg); }
+.trip-title { font-weight: 600; }
+.trip-countries { font-size: .8rem; color: var(--wishlist); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.trip-pins { display: flex; flex-direction: column; gap: 6px; }
+.trip-pins .label { font-size: .82rem; color: var(--muted); }
+.trip-pins ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.trip-pins li { display: flex; align-items: center; gap: 8px; border: 0; font-size: .9rem; }
+.trip-pins li .small { margin-left: auto; }
+.link-pin { display: flex; gap: 6px; align-items: center; }
+.link-pin select { flex: 1; }
+.link-pin button:disabled { opacity: .5; cursor: default; }
+.trip-filter { display: flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--muted); }
+.trip-filter select { flex: 1; }
+.stats strong.money { font-size: 1rem; line-height: 1.9; overflow-wrap: anywhere; }
+
+/* Kıta istatistikleri */
+.world-progress { background: var(--bg); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.world-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.world-head strong { font-size: 1.05rem; }
+.world-head span { font-size: .85rem; }
+.bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); border-radius: 4px; min-width: 0; transition: width .4s ease; }
+.continent-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.continent-row {
+  width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; border: 0; background: none;
+  padding: 10px; border-radius: 10px; text-align: left;
+}
+.continent-row:hover:not(:disabled) { background: var(--bg); }
+.continent-row:disabled { cursor: default; color: inherit; }
+.continent-row .bar { grid-column: 1 / -1; }
+.continent-name { font-weight: 600; }
+.continent-row .muted { font-size: .85rem; }
+.country-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
+.country-chips .chip { cursor: default; }
+
+@media (max-width: 760px) {
+  .tab-long { display: none; }
+  .tab-short { display: inline; }
+  .tabs { overflow-x: auto; }
+  .tabs button { padding: 5px 9px; white-space: nowrap; }
+}

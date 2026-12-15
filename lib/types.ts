@@ -12,6 +12,21 @@ export interface Pin {
   countryCode?: string;
   note?: string;
   visitedOn?: string; // YYYY-MM-DD
+  /** Bağlı olduğu seyahat (Trip.id). */
+  tripId?: string;
+  createdAt: string;
+}
+
+/** Seyahat günlüğündeki bir seyahat. */
+export interface Trip {
+  id: string;
+  title: string;
+  startDate?: string; // YYYY-MM-DD
+  endDate?: string; // YYYY-MM-DD
+  notes?: string;
+  /** Toplam harcama. */
+  expense?: number;
+  currency?: string;
   createdAt: string;
 }
 

@@ -1,21 +1,31 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useCloudList } from "@/lib/cloudList";
 import { reverseGeocode, type GeoResult } from "@/lib/geocode";
 import { newId, useLocalStorage } from "@/lib/storage";
-import type { Pin, PinStatus, SavedPlan, TripPlan } from "@/lib/types";
+import { visitedCountryCodes } from "@/lib/stats";
+import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import type { FocusTarget } from "./MapView";
 import PinsPanel from "./PinsPanel";
 import PlanPanel from "./PlanPanel";
+import StatsPanel from "./StatsPanel";
+import TripsPanel from "./TripsPanel";
 
 const MapView = dynamic(() => import("./MapView"), {
   ssr: false,
   loading: () => <div className="map map-loading">Harita yükleniyor…</div>,
 });
 
-type Tab = "pins" | "plan";
+type Tab = "pins" | "trips" | "stats" | "plan";
+
+const TABS: { id: Tab; label: string; short: string }[] = [
+  { id: "pins", label: "Pinlerim", short: "Pinler" },
+  { id: "trips", label: "Seyahatlerim", short: "Seyahat" },
+  { id: "stats", label: "İstatistik", short: "İstatistik" },
+  { id: "plan", label: "Rota planla", short: "Rota" },
+];
 
 export interface AppUser {
   id: string;
@@ -33,32 +43,72 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const [localPlans, setLocalPlans] = useLocalStorage<SavedPlan[]>("tripPin.plans.v1", []);
   const cloudPins = useCloudList<Pin>("pins", user?.id ?? null);
   const cloudPlans = useCloudList<SavedPlan>("plans", user?.id ?? null);
+  const [localTrips, setLocalTrips] = useLocalStorage<Trip[]>("tripPin.trips.v1", []);
+  const cloudTrips = useCloudList<Trip>("trips", user?.id ?? null);
+  const trips = user ? cloudTrips.items : localTrips;
+  const setTrips = user ? cloudTrips.setItems : setLocalTrips;
   const pins = user ? cloudPins.items : localPins;
   const setPins = user ? cloudPins.setItems : setLocalPins;
   const savedPlans = user ? cloudPlans.items : localPlans;
   const setSavedPlans = user ? cloudPlans.setItems : setLocalPlans;
-  const cloudError = cloudPins.error ?? cloudPlans.error;
+  const cloudError = cloudPins.error ?? cloudPlans.error ?? cloudTrips.error;
   const [importHidden, setImportHidden] = useState(false);
   const canImport =
-    !!user && cloudPins.loaded && cloudPlans.loaded && !importHidden && (localPins.length > 0 || localPlans.length > 0);
+    !!user &&
+    cloudPins.loaded &&
+    cloudPlans.loaded &&
+    cloudTrips.loaded &&
+    !importHidden &&
+    (localPins.length > 0 || localPlans.length > 0 || localTrips.length > 0);
 
   // Giriş öncesinde bu tarayıcıda oluşturulan pin ve planları hesaba taşır.
   const importLocal = () => {
     cloudPins.setItems((ps) => [...ps, ...localPins.filter((l) => !ps.some((p) => p.id === l.id))]);
     cloudPlans.setItems((ps) => [...localPlans.filter((l) => !ps.some((p) => p.id === l.id)), ...ps]);
+    cloudTrips.setItems((ts) => [...ts, ...localTrips.filter((l) => !ts.some((t) => t.id === l.id))]);
     setLocalPins([]);
     setLocalPlans([]);
+    setLocalTrips([]);
   };
   const discardLocal = () => {
-    if (!window.confirm("Bu cihazdaki eski pin ve planlar silinsin mi? Hesabındaki veriler etkilenmez.")) return;
+    if (!window.confirm("Bu cihazdaki eski pin, plan ve seyahatler silinsin mi? Hesabındaki veriler etkilenmez.")) return;
     setLocalPins([]);
     setLocalPlans([]);
+    setLocalTrips([]);
   };
   const [tab, setTab] = useState<Tab>("pins");
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [activePlan, setActivePlan] = useState<TripPlan | null>(null);
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const [sheetOpen, setSheetOpen] = useState(true);
+  /** Seçili seyahat: haritada ve pin listesinde yalnızca onun pinleri gösterilir. */
+  const [tripFilter, setTripFilterState] = useState<string | null>(null);
+  const [fitKey, setFitKey] = useState(0);
+  const activeTrip = trips.find((t) => t.id === tripFilter) ?? null;
+  const tripId = activeTrip?.id;
+
+  const setTripFilter = (id: string | null) => {
+    setTripFilterState(id);
+    if (id && pins.some((p) => p.tripId === id)) setFitKey(Date.now());
+  };
+
+  const visiblePins = useMemo(() => (tripId ? pins.filter((p) => p.tripId === tripId) : pins), [pins, tripId]);
+  const visitedCountries = useMemo(() => [...visitedCountryCodes(pins)], [pins]);
+
+  const createTrip = () => {
+    const trip: Trip = { id: newId(), title: "Yeni seyahat", currency: "TRY", createdAt: new Date().toISOString() };
+    setTrips((ts) => [...ts, trip]);
+    setTripFilterState(trip.id);
+  };
+  const updateTrip = (id: string, patch: Partial<Trip>) =>
+    setTrips((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+  const deleteTrip = (id: string) => {
+    setTrips((ts) => ts.filter((t) => t.id !== id));
+    setPins((ps) => ps.map((p) => (p.tripId === id ? { ...p, tripId: undefined } : p)));
+    if (tripFilter === id) setTripFilterState(null);
+  };
+  const linkPin = (pinId: string, tid: string | undefined) =>
+    setPins((ps) => ps.map((p) => (p.id === pinId ? { ...p, tripId: tid } : p)));
 
   const flyTo = (lat: number, lng: number, zoom?: number) => setFocus({ lat, lng, zoom, key: Date.now() });
 
@@ -73,6 +123,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         status,
         country: r.country,
         countryCode: r.countryCode,
+        tripId,
         createdAt: new Date().toISOString(),
       };
       setPins((ps) => [...ps, pin]);
@@ -80,12 +131,12 @@ export default function TripPinApp({ user, onSignOut }: Props) {
       setTab("pins");
       flyTo(r.lat, r.lng);
     },
-    [setPins],
+    [setPins, tripId],
   );
 
   const handleMapClick = useCallback(
     async (lat: number, lng: number) => {
-      if (tab !== "pins") return;
+      if (tab !== "pins" && !(tab === "trips" && tripId)) return;
       const id = newId();
       const pin: Pin = {
         id,
@@ -93,11 +144,12 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         lat,
         lng,
         status: "visited",
+        tripId,
         createdAt: new Date().toISOString(),
       };
       setPins((ps) => [...ps, pin]);
       setSelectedPinId(id);
-      setSheetOpen(true);
+      if (tab === "pins") setSheetOpen(true);
       const info = await reverseGeocode(lat, lng);
       if (info) {
         setPins((ps) =>
@@ -109,7 +161,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         );
       }
     },
-    [tab, setPins],
+    [tab, setPins, tripId],
   );
 
   const updatePin = (id: string, patch: Partial<Pin>) =>
@@ -150,12 +202,12 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           <span className="logo">📍</span> <span className="brand-text">Trip Pin</span>
         </div>
         <nav className="tabs">
-          <button type="button" className={tab === "pins" ? "on" : ""} onClick={() => { setTab("pins"); setSheetOpen(true); }}>
-            Pinlerim
-          </button>
-          <button type="button" className={tab === "plan" ? "on" : ""} onClick={() => { setTab("plan"); setSheetOpen(true); }}>
-            Rota planla
-          </button>
+          {TABS.map((t) => (
+            <button key={t.id} type="button" className={tab === t.id ? "on" : ""} onClick={() => { setTab(t.id); setSheetOpen(true); }}>
+              <span className="tab-long">{t.label}</span>
+              <span className="tab-short">{t.short}</span>
+            </button>
+          ))}
         </nav>
         {user && (
           <div className="account">
@@ -168,13 +220,14 @@ export default function TripPinApp({ user, onSignOut }: Props) {
       {cloudError && (
         <div className="banner error-banner" role="alert">
           <span>{cloudError}</span>
-          <button type="button" onClick={() => { cloudPins.clearError(); cloudPlans.clearError(); }}>Kapat</button>
+          <button type="button" onClick={() => { cloudPins.clearError(); cloudPlans.clearError(); cloudTrips.clearError(); }}>Kapat</button>
         </div>
       )}
       {canImport && (
         <div className="banner">
           <span>
-            Bu cihazda giriş yapmadan eklediğin {localPins.length} pin ve {localPlans.length} plan var. Hesabına aktarmak ister misin?
+            Bu cihazda giriş yapmadan eklediğin {localPins.length} pin, {localPlans.length} plan ve {localTrips.length} seyahat var.
+            Hesabına aktarmak ister misin?
           </span>
           <button type="button" className="primary" onClick={importLocal}>Aktar</button>
           <button type="button" onClick={() => setImportHidden(true)}>Sonra</button>
@@ -187,16 +240,37 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           <button type="button" className="sheet-handle" onClick={() => setSheetOpen((o) => !o)} aria-label="Paneli aç/kapat">
             <span />
           </button>
-          {tab === "pins" ? (
+          {tab === "pins" && (
             <PinsPanel
               pins={pins}
+              trips={trips}
+              tripFilter={tripId ?? null}
+              onTripFilter={setTripFilter}
               selectedId={selectedPinId}
               onAdd={addPin}
               onSelect={selectPin}
               onUpdate={updatePin}
               onDelete={deletePin}
             />
-          ) : (
+          )}
+          {tab === "trips" && (
+            <TripsPanel
+              trips={trips}
+              pins={pins}
+              openTripId={tripId ?? null}
+              onOpen={setTripFilter}
+              onCreate={createTrip}
+              onUpdate={updateTrip}
+              onDelete={deleteTrip}
+              onLinkPin={linkPin}
+              onSelectPin={(id) => {
+                setTab("pins");
+                selectPin(id);
+              }}
+            />
+          )}
+          {tab === "stats" && <StatsPanel pins={pins} trips={trips} />}
+          {tab === "plan" && (
             <PlanPanel
               pins={pins}
               activePlan={activePlan}
@@ -210,7 +284,9 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         </aside>
         <section className="map-wrap">
           <MapView
-            pins={pins}
+            pins={tab === "plan" || tab === "stats" ? pins : visiblePins}
+            visitedCountries={visitedCountries}
+            fitKey={fitKey}
             plan={tab === "plan" ? activePlan : null}
             focus={focus}
             selectedPinId={selectedPinId}

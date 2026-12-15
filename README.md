@@ -6,7 +6,10 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 
 - **Harita:** MapLibre GL + OpenFreeMap (OpenStreetMap verisi, API anahtarı gerekmez)
 - **Pinler:** "Gittim" / "Gitmek istiyorum" pinleri, yer arama (Nominatim) veya haritaya tıklayarak ekleme, tarih ve not
-- **İstatistikler:** gezilen yer, ülke ve gidilecek yer sayıları
+- **Seyahat günlüğü:** her seyahat ayrı kayıt (başlık, tarih aralığı, günlük notu, harcama). Pinler seyahate bağlanır;
+  bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir
+- **Kıta istatistikleri:** gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),
+  gezilen ülkeler haritada boyanır (ülke sınırları: Natural Earth, kıta eşlemesi: mledoze/countries)
 - **Rota planlama arayüzü:** varış noktası, gün, tempo ve ilgi alanları formu; gelen plan haritada gün gün renkli rota olarak çizilir, planlar kaydedilebilir, duraklar pin olarak eklenebilir
 - **Hesaplar:** e-posta ve şifre ile kayıt/giriş, şifre sıfırlama. Her kullanıcının pinleri ve planları kendi hesabında
   (Supabase) saklanır ve her cihazdan erişilir. Giriş öncesi bu tarayıcıda eklenen veriler hesaba aktarılabilir.
@@ -21,7 +24,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 
 1. [supabase.com](https://supabase.com) üzerinde ücretsiz bir proje oluştur.
 2. **SQL Editor → New query** bölümüne [`supabase/schema.sql`](supabase/schema.sql) dosyasının içeriğini yapıştırıp **Run** de.
-   Bu, `pins` ve `plans` tablolarını oluşturur; her kullanıcı yalnızca kendi satırlarını görebilir (Row Level Security).
+   Bu, `pins`, `plans` ve `trips` tablolarını oluşturur; her kullanıcı yalnızca kendi satırlarını görebilir (Row Level Security).
+   Mevcut bir kuruluma yalnızca yeni tabloları eklemek için [`supabase/migrations/`](supabase/migrations) içindeki dosyaları çalıştırman yeterli.
 3. **Authentication → URL Configuration** bölümünde:
    - **Site URL:** `https://<kullanıcı>.github.io/trip-pin-app/`
    - **Redirect URLs:** aynı adres ve yerel geliştirme için `http://localhost:3000/**`
