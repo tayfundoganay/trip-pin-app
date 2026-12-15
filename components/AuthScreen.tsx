@@ -29,13 +29,21 @@ function trError(err: AuthError | Error): string {
   return "Bir sorun oluştu, lütfen tekrar dene.";
 }
 
-export default function AuthScreen({ recovery = false, onDone }: { recovery?: boolean; onDone?: () => void }) {
+interface Props {
+  recovery?: boolean;
+  onDone?: () => void;
+  /** E-posta bağlantısından dönerken oluşan hata. */
+  initialError?: string | null;
+}
+
+export default function AuthScreen({ recovery = false, onDone, initialError = null }: Props) {
   const [mode, setMode] = useState<Mode>(recovery ? "reset" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
 
   const go = (m: Mode) => {
@@ -49,6 +57,7 @@ export default function AuthScreen({ recovery = false, onDone }: { recovery?: bo
     if (!supabase) return;
     setError(null);
     setInfo(null);
+    setUnconfirmed(false);
     if ((mode === "signup" || mode === "reset") && password !== password2) {
       setError("Şifreler aynı değil.");
       return;
@@ -81,9 +90,23 @@ export default function AuthScreen({ recovery = false, onDone }: { recovery?: bo
         onDone?.();
       }
     } catch (err) {
+      setUnconfirmed((err as AuthError).code === "email_not_confirmed");
       setError(trError(err as AuthError));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function resend() {
+    if (!supabase || !email) return;
+    setBusy(true);
+    const { error: err } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: appUrl() } });
+    setBusy(false);
+    setUnconfirmed(false);
+    if (err) setError(trError(err));
+    else {
+      setError(null);
+      setInfo(`${email} adresine yeni bir doğrulama bağlantısı gönderdik.`);
     }
   }
 
@@ -156,6 +179,11 @@ export default function AuthScreen({ recovery = false, onDone }: { recovery?: bo
           )}
 
           {error && <p className="error">{error}</p>}
+          {unconfirmed && (
+            <button type="button" className="link" onClick={resend} disabled={busy}>
+              Doğrulama e-postasını yeniden gönder
+            </button>
+          )}
           {info && <p className="notice">{info}</p>}
 
           <button type="submit" className="primary" disabled={busy}>
