@@ -21,6 +21,7 @@ import { logActivity, syncMyProfile, type ProfileSnapshot } from "@/lib/social";
 import { legMode, orderTripPins, routeSummary } from "@/lib/route";
 import { acceptInvite, cleanupTripSharing, useSharedTrips, useUrlParam } from "@/lib/sharing";
 import { visitedCountryCodes, visitedPlacesByCountry } from "@/lib/stats";
+import { countryBounds } from "@/lib/countryBounds";
 import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import LayerControl from "./LayerControl";
 import MapSearch from "./MapSearch";
@@ -423,6 +424,28 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     if (p) flyTo(p.lat, p.lng);
   };
 
+  // İstatistikten haritaya: mobilde paneli indir ki harita görünsün; masaüstünde panel yerinde kalır.
+  const revealMap = () => {
+    if (window.matchMedia("(max-width: 760px)").matches) setSheetOpen(false);
+  };
+  const showPinFromStats = (id: string) => {
+    const p = pins.find((x) => x.id === id);
+    if (!p) return;
+    setSelectedPinId(id);
+    flyTo(p.lat, p.lng, 11);
+    revealMap();
+  };
+  const showCountryFromStats = async (code: string) => {
+    revealMap();
+    const coords = pins
+      .filter((p) => p.status === "visited" && p.countryCode === code)
+      .map((p): [number, number] => [p.lng, p.lat]);
+    const box = await countryBounds(code, coords);
+    if (!box) return;
+    const [s, n, w, e] = box;
+    setFocus({ lat: (s + n) / 2, lng: (w + e) / 2, zoom: 7, bbox: box, key: Date.now() });
+  };
+
   const addStopAsPin = async (name: string, lat: number, lng: number) => {
     const info = await reverseGeocode(lat, lng);
     setPins((ps) => [
@@ -614,7 +637,15 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onPendingCodeHandled={clearFriendCode}
             />
           )}
-          {tab === "stats" && <StatsPanel pins={pins} trips={trips.filter((t) => t.kind !== "dream")} userId={user?.id ?? null} />}
+          {tab === "stats" && (
+            <StatsPanel
+              pins={pins}
+              trips={trips.filter((t) => t.kind !== "dream")}
+              userId={user?.id ?? null}
+              onShowPin={showPinFromStats}
+              onShowCountry={showCountryFromStats}
+            />
+          )}
           {tab === "games" && <GamesPanel visitedCountries={visitedCountries} user={user} inviteCode={inviteCode} onInviteHandled={clearInvite} />}
           {tab === "plan" && (
             <PlanPanel

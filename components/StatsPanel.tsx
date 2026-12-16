@@ -12,6 +12,10 @@ interface Props {
   trips: Trip[];
   /** Giriş yapmış kullanıcı (denenen yemekler hesapta saklanır). */
   userId: string | null;
+  /** Şehre tıklanınca: o şehrin pinine yaklaş. */
+  onShowPin: (pinId: string) => void;
+  /** Ülkenin harita simgesine tıklanınca: ülkeyi ekrana sığdır. */
+  onShowCountry: (code: string) => void;
 }
 
 function toggle<T>(set: Set<T>, v: T) {
@@ -23,12 +27,22 @@ function toggle<T>(set: Set<T>, v: T) {
 
 const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
 
-export default function StatsPanel({ pins, trips, userId }: Props) {
+export default function StatsPanel({ pins, trips, userId, onShowPin, onShowCountry }: Props) {
   const [open, setOpen] = useState<Set<Continent>>(new Set());
   const [openCountries, setOpenCountries] = useState<Set<string>>(new Set());
   const stats = useMemo(() => continentStats(pins), [pins]);
   const cityCount = stats.reduce((s, c) => s + c.placeCount, 0);
   const countryCount = stats.reduce((s, c) => s + c.countries.length, 0);
+  // Ülke + şehir adı → o şehirdeki ilk "Gittim" pini (istatistik şehirleri aynı ölçüyle tekilleştirir).
+  const pinByPlace = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of pins) {
+      if (p.status !== "visited" || !p.countryCode) continue;
+      const key = `${p.countryCode}|${p.name.trim().toLocaleLowerCase("tr")}`;
+      if (!m.has(key)) m.set(key, p.id);
+    }
+    return m;
+  }, [pins]);
   const continentCount = stats.filter((c) => c.countries.length + c.territories.length > 0).length;
 
   return (
@@ -72,24 +86,48 @@ export default function StatsPanel({ pins, trips, userId }: Props) {
               const cOpen = openCountries.has(x.code);
               return (
                 <li key={x.code} className={territory ? "territory" : ""}>
-                  <button
-                    type="button"
-                    className="country-row"
-                    aria-expanded={cOpen}
-                    onClick={() => setOpenCountries((s) => toggle(s, x.code))}
-                    title={territory ? "Bağlı bölge, yüzdeye katılmaz" : undefined}
-                  >
-                    <span className="caret">{cOpen ? "▾" : "▸"}</span>
-                    <span className="country-name">{x.name}</span>
-                    <span className="muted">{x.places.length} şehir</span>
-                  </button>
+                  <div className="country-line">
+                    <button
+                      type="button"
+                      className="country-row"
+                      aria-expanded={cOpen}
+                      onClick={() => setOpenCountries((s) => toggle(s, x.code))}
+                      title={territory ? "Bağlı bölge, yüzdeye katılmaz" : undefined}
+                    >
+                      <span className="caret">{cOpen ? "▾" : "▸"}</span>
+                      <span className="country-name">{x.name}</span>
+                      <span className="muted">{x.places.length} şehir</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="map-jump"
+                      onClick={() => onShowCountry(x.code)}
+                      title={`${x.name} haritada göster`}
+                      aria-label={`${x.name} haritada göster`}
+                    >
+                      🗺️
+                    </button>
+                  </div>
                   {cOpen && (
                     <div className="country-chips">
-                      {x.places.map((n) => (
-                        <span key={n} className="chip">
-                          {n}
-                        </span>
-                      ))}
+                      {x.places.map((n) => {
+                        const pinId = pinByPlace.get(`${x.code}|${n.toLocaleLowerCase("tr")}`);
+                        return pinId ? (
+                          <button
+                            key={n}
+                            type="button"
+                            className="chip place-chip"
+                            onClick={() => onShowPin(pinId)}
+                            title={`${n} haritada göster`}
+                          >
+                            📍 {n}
+                          </button>
+                        ) : (
+                          <span key={n} className="chip">
+                            {n}
+                          </span>
+                        );
+                      })}
                     </div>
                   )}
                 </li>
@@ -134,7 +172,7 @@ export default function StatsPanel({ pins, trips, userId }: Props) {
       />
       <p className="hint">
         Gezdiğin ülkeler haritada boyanır. Yüzdeler bağımsız ülkelere göre hesaplanır (dünyada {WORLD_COUNTRY_COUNT});
-        Grönland gibi bağlı bölgeler ayrıca listelenir. Şehir sayısı, o ülkedeki farklı adlı “Gittim” pinlerinden gelir. Türkiye Avrupa&apos;da sayılır.
+        Grönland gibi bağlı bölgeler ayrıca listelenir. Şehir sayısı, o ülkedeki farklı adlı “Gittim” pinlerinden gelir. Türkiye Avrupa&apos;da sayılır. Bir şehre ya da ülkenin yanındaki 🗺️ simgesine dokunarak haritada görebilirsin.
       </p>
     </div>
   );
