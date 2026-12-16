@@ -1312,6 +1312,10 @@ input.pin-day { width: auto !important; flex: none; font-size: .76rem; padding: 
   /* Yazı alanları en az 16px: iOS Safari odaklanınca sayfayı yakınlaştırmasın */
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   select, textarea { font-size: 16px !important; min-height: 40px; }
+  /* Yan yana iki alan (tarihler vb.) taşmasın; rota başlangıç/bitiş seçimi kendi satırına geçer */
+  .row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  input[type="date"], input[type="datetime-local"], input[type="time"] { min-width: 0; }
+  .route-end select { flex: 1 1 100%; }
   .doc-meta select, .doc-meta input, .task-meta select, .task-meta input[type="date"], .expense-payer select, .sort-row select {
     min-height: 34px; padding: 4px 8px !important;
   }
