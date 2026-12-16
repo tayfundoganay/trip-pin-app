@@ -1273,6 +1273,8 @@ select.daytrip-pick:not(.on) { border-color: transparent; background-color: tran
 select.daytrip-pick:not(.on):hover, select.daytrip-pick:not(.on):focus-visible { border-color: var(--line); }
 select.daytrip-pick.on { color: var(--tint-blue-ink); border-color: var(--tint-blue-line2); background: var(--tint-blue-2); font-weight: 600; }
 .route-list .daytrip-row { padding-left: 28px; }
+.again-tag { margin-left: 6px; font-size: .7rem; font-weight: 700; color: var(--tint-blue-ink); background: var(--tint-blue); border-radius: 999px; padding: 1px 7px; align-self: center; }
+.again-pick { margin-top: 6px; }
 .order-warn { flex-basis: 100%; display: block; font-size: .74rem; color: var(--danger); }
 .route-list .order-warn { padding-left: 32px; }
 @media (max-width: 760px) {

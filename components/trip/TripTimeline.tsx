@@ -1,7 +1,7 @@
 "use client";
 
 import { countryName } from "@/lib/stats";
-import { dayTripBases } from "@/lib/route";
+import { dayTripBases, isRevisit, realPinId } from "@/lib/route";
 import { stayLabel, tripStays } from "@/lib/stays";
 import type { Pin, Trip } from "@/lib/types";
 import PinPhotos from "../PinPhotos";
@@ -60,12 +60,13 @@ export default function TripTimeline({ trip, pins, onSelectPin }: Props) {
                     <div className="timeline-body">
                       <div className="timeline-title">
                         {onSelectPin ? (
-                          <button type="button" className="link" onClick={() => onSelectPin(p.id)}>
+                          <button type="button" className="link" onClick={() => onSelectPin(realPinId(trip, p.id))}>
                             {p.name}
                           </button>
                         ) : (
                           <strong>{p.name}</strong>
                         )}
+                        {isRevisit(p) && <small className="again-tag">↻ yeniden</small>}
                         {countryName(p) && <small className="muted"> · {countryName(p)}</small>}
                         {stays.get(p.id) && <small className="stay-label">{stayLabel(stays.get(p.id)!)}</small>}
                       </div>

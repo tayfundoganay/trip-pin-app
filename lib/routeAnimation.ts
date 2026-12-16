@@ -61,6 +61,32 @@ function unwrap(coords: [number, number][], startLng: number): [number, number][
   });
 }
 
+/**
+ * Çizgiyi hafif bir yay hâline getirir: başı ve sonu yerinde kalır, ortası kirişe dik yönde (yolun soluna) esner.
+ * Düz çizgiler yerine akıcı, kavisli bir rota; gidiş-dönüş bacakları ters yöne esneyip üst üste binmez.
+ */
+function bow(coords: [number, number][], amount: number, n = 48): [number, number][] {
+  const a = coords[0];
+  const b = coords[coords.length - 1];
+  const k = Math.cos(((a[1] + b[1]) / 2) * rad) || 1;
+  const dx = (b[0] - a[0]) * k;
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6 || amount === 0) return coords;
+  // Düz bacak iki noktadır: yayı pürüzsüz çizmek için sık örnekle.
+  const pts: [number, number][] =
+    coords.length > 2 ? coords : Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
+  const nx = -dy / len;
+  const ny = dx / len;
+  const h = len * amount;
+  const last = pts.length - 1;
+  return pts.map(([x, y], i) => {
+    const f = i / last;
+    const o = 4 * f * (1 - f) * h;
+    return [x + (nx * o) / k, y + ny * o];
+  });
+}
+
 function cumulative(coords: [number, number][]) {
   const seg = [0];
   for (let i = 1; i < coords.length; i++) {
@@ -85,7 +111,8 @@ export function buildAnimPlan(pins: Pin[], mode: TravelMode = "auto", legModes?:
     const km = haversineKm(a, b);
     const m = legModes?.[legKey(b)] ?? legMode(km, mode);
     const raw: [number, number][] = m === "flight" && km > 50 ? greatCircle([a.lng, a.lat], [b.lng, b.lat], 64) : [[a.lng, a.lat], [b.lng, b.lat]];
-    const coords = unwrap(raw, lng);
+    // Uçuşlar daha belirgin, kara yolları hafif kavisli.
+    const coords = bow(unwrap(raw, lng), m === "flight" ? 0.16 : 0.1);
     lng = coords[coords.length - 1][0];
     stops.push(coords[coords.length - 1]);
     legs.push({ from: a, to: b, mode: m, km, coords, cum: cumulative(coords), dur: 1.4 + 0.5 * Math.log10(1 + km) });

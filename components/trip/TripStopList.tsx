@@ -1,7 +1,8 @@
 "use client";
 
 import DateInput from "../DateInput";
-import { dayTripBases, outOfDateOrder, placeByDate, setDayTrip } from "@/lib/route";
+import { AGAIN_PREFIX, dayTripBases, isRevisit, outOfDateOrder, placeByDate, realPinId, setDayTrip } from "@/lib/route";
+import { useState } from "react";
 import { stayLabel, tripStays } from "@/lib/stays";
 import type { Pin, Trip } from "@/lib/types";
 import { useDragSort } from "@/lib/useDragSort";
@@ -30,13 +31,42 @@ export default function TripStopList({ trip: t, pins, canUnlink, onUpdate, onUpd
   const candidates = view.filter((p) => !bases.has(p.id));
   const offDate = outOfDateOrder(view);
 
+  const [againPick, setAgainPick] = useState("");
+  const realPins = pins.filter((p) => !isRevisit(p));
+  const revisitId = (id: string) => id.slice(AGAIN_PREFIX.length);
+
   // Varış günü değişince: elle sıralanmışsa durak yeni tarihine uyan yere taşınır, diğerlerinin sırası korunur.
   const setDate = (id: string, d: string | undefined) => {
-    onUpdatePin(id, { visitedOn: d });
+    const patch: Partial<Trip> = {};
+    if (isRevisit(id)) {
+      patch.revisits = (t.revisits ?? []).map((r) => (r.id === revisitId(id) ? { ...r, visitedOn: d } : r));
+    } else onUpdatePin(id, { visitedOn: d });
     if (t.pinOrder?.length) {
       const moved = pins.map((p) => (p.id === id ? { ...p, visitedOn: d } : p));
-      onUpdate({ pinOrder: placeByDate(moved, id, d) });
+      patch.pinOrder = placeByDate(moved, id, d);
     }
+    if (Object.keys(patch).length) onUpdate(patch);
+  };
+
+  // Aynı yere yeniden uğrama: pin tek kalır, rotaya ayrı bir durak eklenir (tarihsiz, en sonda; tarih verince yerine geçer).
+  const addRevisit = (pinId: string) => {
+    const r = { id: Math.random().toString(36).slice(2, 10), pinId, addedAt: new Date().toISOString() };
+    onUpdate({
+      revisits: [...(t.revisits ?? []), r],
+      ...(t.pinOrder?.length ? { pinOrder: [...pins.map((p) => p.id), AGAIN_PREFIX + r.id] } : {}),
+    });
+  };
+  const removeStop = (id: string) => {
+    if (!isRevisit(id)) return onUnlink(id);
+    const dt = { ...(t.dayTrips ?? {}) };
+    for (const [k, v] of Object.entries(dt)) if (k === id || v === id) delete dt[k];
+    const left = (t.revisits ?? []).filter((r) => r.id !== revisitId(id));
+    const order = t.pinOrder?.filter((x) => x !== id);
+    onUpdate({
+      revisits: left.length ? left : undefined,
+      dayTrips: Object.keys(dt).length ? dt : undefined,
+      ...(t.pinOrder ? { pinOrder: order?.length ? order : undefined } : {}),
+    });
   };
 
   return (
@@ -57,9 +87,10 @@ export default function TripStopList({ trip: t, pins, canUnlink, onUpdate, onUpd
               {view.length > 1 && <span {...drag.handleProps(p.id)}>⠿</span>}
               <span className={`dot ${p.status}`} />
               <span className="trip-pin-name">
-                <button type="button" className="link" onClick={() => onSelectPin(p.id)}>
+                <button type="button" className="link" onClick={() => onSelectPin(realPinId(t, p.id))}>
                   {p.name}
                 </button>
+                {isRevisit(p) && <small className="again-tag">↻ yeniden</small>}
                 {p.country && <small className="muted"> · {p.country}</small>}
                 {p.photos?.length ? <small className="muted"> · 📷 {p.photos.length}</small> : null}
                 {stay && <small className="stay-label">{stayLabel(stay)}</small>}
@@ -80,8 +111,8 @@ export default function TripStopList({ trip: t, pins, canUnlink, onUpdate, onUpd
                   max={t.endDate}
                   onCommit={(v) => setDate(p.id, v)}
                 />
-                {canUnlink && (
-                  <button type="button" className="small" onClick={() => onUnlink(p.id)} title="Seyahatten çıkar">
+                {(canUnlink || isRevisit(p)) && (
+                  <button type="button" className="small" onClick={() => removeStop(p.id)} title="Seyahatten çıkar">
                     Çıkar
                   </button>
                 )}
@@ -98,6 +129,29 @@ export default function TripStopList({ trip: t, pins, canUnlink, onUpdate, onUpd
           );
         })}
       </ul>
+      {realPins.length > 0 && (
+        <div className="link-pin again-pick">
+          <select value={againPick} onChange={(e) => setAgainPick(e.target.value)} aria-label="Yeniden uğranan yer">
+            <option value="">↻ Aynı yere yeniden uğra…</option>
+            {realPins.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="small"
+            disabled={!againPick}
+            onClick={() => {
+              addRevisit(againPick);
+              setAgainPick("");
+            }}
+          >
+            Ekle
+          </button>
+        </div>
+      )}
       {t.pinOrder?.length ? (
         <button type="button" className="link small-link" onClick={() => onUpdate({ pinOrder: undefined })}>
           Sırayı tarihe göre sıfırla

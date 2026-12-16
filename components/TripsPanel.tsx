@@ -325,7 +325,7 @@ export default function TripsPanel({
                 {open && (
                   <div className="pin-edit">
                     <div className="trip-sections" role="tablist" aria-label="Seyahat bölümleri">
-                      {SECTIONS.filter((x) => (x.id !== "share" && x.id !== "crew" && x.id !== "polls") || owner).map((x) => (
+                      {SECTIONS.filter((x) => ((x.id !== "share" && x.id !== "crew" && x.id !== "polls") || owner) && (x.id !== "polls" || future)).map((x) => (
                         <button
                           key={x.id}
                           type="button"
@@ -538,7 +538,7 @@ export default function TripsPanel({
                         onOpenShare={() => setSection("share")}
                       />
                     )}
-                    {section === "polls" && owner && (sharedBy ? sharedOwners?.get(t.id) : owner.id) && (
+                    {section === "polls" && future && owner && (sharedBy ? sharedOwners?.get(t.id) : owner.id) && (
                       <TripPolls
                         trip={t}
                         onUpdate={(patch) => onUpdate(t.id, patch)}
