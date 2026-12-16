@@ -1,8 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import { countryName } from "@/lib/stats";
 import { formatHours, formatKm, MODE_ICONS, MODE_LABELS, routeSummary } from "@/lib/route";
 import type { Pin, TravelMode, Trip } from "@/lib/types";
+import RouteAnimation from "./RouteAnimation";
+
+function dateRange(t: Trip) {
+  const f = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+  if (t.startDate && t.endDate && t.startDate !== t.endDate) return `${f(t.startDate)} – ${f(t.endDate)}`;
+  const d = t.startDate ?? t.endDate;
+  return d ? f(d) : "";
+}
 
 interface Props {
   trip: Trip;
@@ -16,6 +25,7 @@ interface Props {
 export default function TripRoute({ trip, pins, onUpdate, onSelectPin }: Props) {
   const mode = trip.travelMode ?? "auto";
   const sum = routeSummary(pins, mode);
+  const [playing, setPlaying] = useState(false);
 
   const move = (i: number, d: -1 | 1) => {
     const ids = pins.map((p) => p.id);
@@ -49,6 +59,10 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin }: Props) 
           <span>durak</span>
         </div>
       </div>
+      <button type="button" className="primary route-play" onClick={() => setPlaying(true)}>
+        🎬 Rotayı oynat, video olarak paylaş
+      </button>
+      {playing && <RouteAnimation trip={trip} pins={pins} dateText={dateRange(trip)} onClose={() => setPlaying(false)} />}
       <label className="route-mode">
         Ulaşım
         <select value={mode} onChange={(e) => onUpdate({ travelMode: e.target.value as TravelMode })}>

@@ -125,6 +125,20 @@ export interface ChecklistItem {
   expenseId?: string;
 }
 
+/** Seyahat anketi: "Hangi otel?", "Hangi tarih?" Oylar ayrı tabloda (trip_poll_votes). */
+export interface TripPoll {
+  id: string;
+  question: string;
+  options: { id: string; text: string }[];
+  /** Birden çok seçenek işaretlenebilir mi? */
+  multi?: boolean;
+  createdBy?: string;
+  createdByName?: string;
+  createdAt: string;
+  /** Oylamaya kapatıldı mı? */
+  closed?: boolean;
+}
+
 /** Rota süresi tahmininde kullanılan ulaşım şekli. "auto": mesafeye göre seçilir. */
 export type TravelMode = "auto" | "car" | "transit" | "walk" | "flight";
 
@@ -159,6 +173,8 @@ export interface Trip {
   reminders?: Reminder[];
   /** Hesaplaşmada "ödendi" diye kapatılan ödemeler. */
   settlements?: Settlement[];
+  /** Ekip anketleri. */
+  polls?: TripPoll[];
   createdAt: string;
 }
 
