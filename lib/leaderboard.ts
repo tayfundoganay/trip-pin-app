@@ -1,6 +1,6 @@
 "use client";
 
-import type { Difficulty, GameId, RegionMode } from "./games/engine";
+import type { Difficulty, GameId, QType, RegionMode } from "./games/engine";
 import { supabase } from "./supabase";
 
 export interface ScoreRow {
@@ -49,18 +49,76 @@ function friendlyError(err: { code?: string; message?: string }) {
   return "Liderlik tablosuna ulaşılamadı. İnternet bağlantını kontrol et.";
 }
 
-export async function submitScore(row: {
-  game: GameId;
-  board: string;
-  display_name: string;
+export const SESSION_MISSING =
+  "Liderlik tablosu güncelleniyor: bu tur sıralamaya girmeyecek. (Supabase'de supabase/migrations/011_quiz_sessions.sql ve 012_quiz_bank.sql çalıştırılmalı.)";
+
+function sessionError(err: { code?: string; message?: string }) {
+  const m = err.message ?? "";
+  // Fonksiyon ya da tablo yok: 011/012 henüz çalıştırılmamış.
+  if (err.code === "PGRST202" || err.code === "42883" || err.code === "42P01" || /quiz_invalid: geçersiz oyun/.test(m)) return SESSION_MISSING;
+  if (/quiz_rate_limit/.test(m)) return "Son bir saatte çok fazla tur oynadın; bu tur sıralamaya girmeyecek.";
+  if (/quiz_session: oturumun süresi doldu/.test(m)) return "Tur çok uzun sürdü; skor liderlik tablosuna gönderilmedi.";
+  if (/quiz_/.test(m)) return "Skor doğrulanamadı; bu tur sıralamaya girmedi.";
+  return friendlyError(err);
+}
+
+/** Sunucunun seçtiği soru: tür, ülke ve öğe sırası (bkz. lib/games/bank.ts). */
+export interface ServerQuestion {
+  type: QType;
+  country: string;
+  variant: number;
+}
+
+export interface ServerResult {
   points: number;
   correct: number;
   total: number;
   best_streak: number;
-}): Promise<string | null> {
-  if (!supabase) return null;
-  const { error } = await supabase.from("quiz_scores").insert(row);
-  return error ? friendlyError(error) : null;
+}
+
+/**
+ * Sıralamalı tur: sorular sunucuda seçilir, her cevap sunucuda puanlanır, skoru sunucu yazar.
+ * İstekler sırayla gönderilir (cevaplar sunucuya soru sırasıyla ulaşmalı); oyunu bekletmez.
+ */
+export class RankedSession {
+  private chain: Promise<unknown> = Promise.resolve();
+  private error: string | null = null;
+
+  private constructor(readonly id: string, readonly questions: ServerQuestion[]) {}
+
+  static async start(game: GameId, board: string): Promise<{ session: RankedSession | null; error: string | null }> {
+    if (!supabase) return { session: null, error: null };
+    const { data, error } = await supabase.rpc("quiz_start", { p_game: game, p_board: board });
+    if (error) return { session: null, error: sessionError(error) };
+    const d = data as { session: string; questions: ServerQuestion[] };
+    return { session: new RankedSession(d.session, d.questions), error: null };
+  }
+
+  private call(fn: string, args: Record<string, unknown>) {
+    const run = this.chain.then(async () => {
+      if (this.error || !supabase) return null;
+      const { data, error } = await supabase.rpc(fn, args);
+      if (error) this.error = sessionError(error);
+      return error ? null : data;
+    });
+    this.chain = run;
+    return run;
+  }
+
+  /** Soru ekrana geldi: sunucu süreyi buradan ölçer. */
+  show(index: number) {
+    void this.call("quiz_show", { p_session: this.id, p_index: index });
+  }
+
+  answer(index: number, choice: string, elapsedMs: number) {
+    void this.call("quiz_answer", { p_session: this.id, p_index: index, p_choice: choice, p_ms: Math.max(0, Math.round(elapsedMs)) });
+  }
+
+  /** Turu bitirir; skor sunucunun hesapladığı haliyle liderlik tablosuna yazılır. */
+  async finish(displayName: string): Promise<{ result: ServerResult | null; error: string | null }> {
+    const data = (await this.call("quiz_finish", { p_session: this.id, p_display_name: displayName })) as ServerResult | null;
+    return { result: data, error: data ? null : (this.error ?? "Skor doğrulanamadı; bu tur sıralamaya girmedi.") };
+  }
 }
 
 /** Her oyuncunun en iyi skoru, yüksekten düşüğe (eşitlikte önce yapan önde). */
