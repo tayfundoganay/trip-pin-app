@@ -1,3 +1,4 @@
+import { dayTripBases } from "./route";
 import type { Pin, Trip } from "./types";
 
 /** Seyahat içinde bir yerde kalınan aralık: o yerin tarihinden bir sonraki yerin tarihine kadar. */
@@ -7,6 +8,8 @@ export interface Stay {
   until: string;
   /** Gece sayısı (0: günübirlik). */
   nights: number;
+  /** Günübirlik gezide gidilip dönülen üssün adı. */
+  baseName?: string;
 }
 
 const DAY = 86_400_000;
@@ -17,7 +20,10 @@ const diff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) 
  * Prag 10–12 Ara (2 gece), Viyana 12–14 Ara (2 gece). Aynı gün gidilen yerler aynı aralığı paylaşır.
  */
 export function tripStays(trip: Trip, pins: Pin[]): Map<string, Stay> {
-  const dates = [...new Set(pins.map((p) => p.visitedOn).filter((d): d is string => !!d))].sort();
+  // Günübirlik geziler kalışı bölmez: Üsküp 10 Eki, Kalkandelen 12 Eki (günübirlik), Priştine 13 Eki → Üsküp 3 gece.
+  const bases = dayTripBases(trip, pins);
+  const staying = pins.filter((p) => !bases.has(p.id));
+  const dates = [...new Set(staying.map((p) => p.visitedOn).filter((d): d is string => !!d))].sort();
   const byDate = new Map<string, Stay>();
   dates.forEach((from, i) => {
     const next = dates[i + 1];
@@ -29,7 +35,11 @@ export function tripStays(trip: Trip, pins: Pin[]): Map<string, Stay> {
     }
   });
   const out = new Map<string, Stay>();
-  for (const p of pins) if (p.visitedOn && byDate.has(p.visitedOn)) out.set(p.id, byDate.get(p.visitedOn)!);
+  for (const p of staying) if (p.visitedOn && byDate.has(p.visitedOn)) out.set(p.id, byDate.get(p.visitedOn)!);
+  for (const [id, base] of bases) {
+    const d = pins.find((p) => p.id === id)?.visitedOn;
+    if (d) out.set(id, { from: d, until: d, nights: 0, baseName: base.name });
+  }
   return out;
 }
 
@@ -45,6 +55,7 @@ export function rangeText(from: string, until: string) {
 
 /** "10–12 Ara · 2 gece" gibi kısa metin. */
 export function stayLabel(s: Stay) {
+  if (s.baseName) return `${rangeText(s.from, s.until)} · günübirlik ↔ ${s.baseName}`;
   return `${rangeText(s.from, s.until)} · ${s.nights ? `${s.nights} gece` : "günübirlik"}`;
 }
 

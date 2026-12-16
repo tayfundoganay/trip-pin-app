@@ -281,7 +281,10 @@ export default function MapView({
   // Açık seyahatin rota çizgisi.
   useEffect(() => {
     const map = mapRef.current;
-    if (map?.isStyleLoaded()) drawRoute(map, route);
+    if (!map) return;
+    // Kaynak hazırsa hemen güncelle (karolar yüklenirken isStyleLoaded false dönebilir); değilse harita boşa çıkınca çiz.
+    if (map.getSource(ROUTE_SOURCE) || map.isStyleLoaded()) drawRoute(map, route);
+    else map.once("idle", () => drawRoute(map, routeRef.current));
   }, [route]);
 
   // Görünen pinlere sığdır (ör. bir seyahat açıldığında).

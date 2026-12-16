@@ -1,4 +1,4 @@
-import { haversineKm, legMode } from "./route";
+import { haversineKm, legKey, legMode } from "./route";
 import type { LegMode, Pin, TravelMode } from "./types";
 
 export type Vehicle = Exclude<TravelMode, "auto">;
@@ -83,7 +83,7 @@ export function buildAnimPlan(pins: Pin[], mode: TravelMode = "auto", legModes?:
     const a = pins[i - 1];
     const b = pins[i];
     const km = haversineKm(a, b);
-    const m = legModes?.[b.id] ?? legMode(km, mode);
+    const m = legModes?.[legKey(b)] ?? legMode(km, mode);
     const raw: [number, number][] = m === "flight" && km > 50 ? greatCircle([a.lng, a.lat], [b.lng, b.lat], 64) : [[a.lng, a.lat], [b.lng, b.lat]];
     const coords = unwrap(raw, lng);
     lng = coords[coords.length - 1][0];

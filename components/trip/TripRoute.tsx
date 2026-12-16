@@ -2,8 +2,26 @@
 
 import { useState } from "react";
 import { countryName } from "@/lib/stats";
-import { formatHours, formatKm, isHomeStop, legMode, MODE_ICONS, MODE_LABELS, tripEnds, tripRoute, HOME_START_ID } from "@/lib/route";
+import {
+  dayTripBases,
+  formatHours,
+  formatKm,
+  isBackStop,
+  isHomeStop,
+  isVirtualStop,
+  legKey,
+  legMode,
+  MODE_ICONS,
+  MODE_LABELS,
+  outOfDateOrder,
+  setDayTrip,
+  tripRoute,
+  HOME_START_ID,
+} from "@/lib/route";
 import { stayLabel, tripStays } from "@/lib/stays";
+import { useDragSort } from "@/lib/useDragSort";
+import DayTripSelect from "./DayTripSelect";
+import type { RouteLeg as RouteLegT } from "@/lib/route";
 import type { HomePlace, LegMode, Pin, TravelMode, Trip } from "@/lib/types";
 import PlaceSearch from "../PlaceSearch";
 import RouteAnimation from "./RouteAnimation";
@@ -78,16 +96,68 @@ function EndPicker({
   );
 }
 
+/** İki durak arasındaki bacak: ulaşım seçimi, mesafe ve süre. Günübirlik dönüşü gidişle aynı ulaşımı kullanır. */
+function RouteLeg({
+  trip,
+  leg,
+  mode,
+  onSetMode,
+}: {
+  trip: Trip;
+  leg: RouteLegT;
+  mode: TravelMode;
+  onSetMode: (toId: string, m: LegMode | "") => void;
+}) {
+  const homeOff = trip.homeKmOff && (isHomeStop(leg.from) || isHomeStop(leg.to)) ? " (toplama katılmıyor)" : "";
+  if (isBackStop(leg.to)) {
+    return (
+      <div className="route-leg">
+        <span className="route-leg-mode">{MODE_ICONS[leg.mode]} dönüş</span>
+        <span>
+          {formatKm(leg.km)} · ~{formatHours(leg.hours)}
+        </span>
+      </div>
+    );
+  }
+  const key = legKey(leg.to);
+  return (
+    <div className="route-leg">
+      <select
+        value={trip.legModes?.[key] ?? ""}
+        aria-label={`${leg.from.name} → ${leg.to.name} ulaşım`}
+        onChange={(e) => onSetMode(key, e.target.value as LegMode | "")}
+      >
+        <option value="">
+          {MODE_ICONS[legMode(leg.km, mode)]} {mode === "auto" ? "Otomatik" : MODE_LABELS[mode]}
+        </option>
+        {LEG_MODES.map((m) => (
+          <option key={m} value={m}>
+            {MODE_ICONS[m]} {MODE_LABELS[m]}
+          </option>
+        ))}
+      </select>
+      <span>
+        {formatKm(leg.km)} · ~{formatHours(leg.hours)}
+        {homeOff}
+      </span>
+    </div>
+  );
+}
+
 /** Seyahatin rotası: ana şehirden başlayıp duraklar sırayla, bacak bacak ulaşım, mesafe ve tahmini süre. */
 export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = null }: Props) {
   const mode = trip.travelMode ?? "auto";
-  const { stops, summary, km, hours } = tripRoute(trip, pins, home);
-  const ends = tripEnds(trip, home);
-  const stays = tripStays(trip, pins);
+  const drag = useDragSort(pins, (ids) => onUpdate({ pinOrder: ids }));
+  const view = drag.view;
+  const { stops, summary, km, hours } = tripRoute(trip, view, home);
+  const stays = tripStays(trip, view);
+  const bases = dayTripBases(trip, view);
+  const baseCandidates = view.filter((p) => !bases.has(p.id));
+  const offDate = outOfDateOrder(view);
   const [playing, setPlaying] = useState(false);
 
   const move = (i: number, d: -1 | 1) => {
-    const ids = pins.map((p) => p.id);
+    const ids = view.map((p) => p.id);
     const j = i + d;
     if (j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
@@ -113,7 +183,8 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
       <div className="route">
         {endPickers}
         <p className="hint">
-          Rota çizgisi için bu seyahate en az bir yer bağla. Yerler varış tarihine göre sıralanır; sırayı buradan değiştirebilirsin.
+          Rota çizgisi için bu seyahate en az bir yer bağla. Yerler varış tarihine göre sıralanır; sırayı buradan sürükleyerek
+          değiştirebilirsin.
         </p>
       </div>
     );
@@ -135,7 +206,7 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
         </div>
         <div>
           <strong>{pins.length}</strong>
-          <span>durak</span>
+          <span>durak{bases.size ? ` (${bases.size} günübirlik)` : ""}</span>
         </div>
       </div>
       <button type="button" className="primary route-play" onClick={() => setPlaying(true)}>
@@ -160,17 +231,38 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
           ))}
         </select>
       </label>
-      <ol className="route-list">
+      <ol className={`route-list${drag.dragging ? " is-dragging" : ""}`} ref={drag.listRef}>
         {stops.map((p, i) => {
           const homeStop = isHomeStop(p);
-          if (!homeStop) realIdx++;
+          const back = isBackStop(p);
+          if (!isVirtualStop(p)) realIdx++;
           const ri = realIdx;
           const leg = summary.legs[i];
           const stay = stays.get(p.id);
+          const base = bases.get(p.id);
+          if (back) {
+            return (
+              <li key={p.id} className="back-stop">
+                <div className="route-stop">
+                  <span className="route-no">↩</span>
+                  <span>
+                    {p.name}
+                    <small className="muted"> · üsse dönüş</small>
+                  </span>
+                </div>
+                {leg && <RouteLeg trip={trip} leg={leg} mode={mode} onSetMode={setLegMode} />}
+              </li>
+            );
+          }
           return (
-            <li key={p.id} className={homeStop ? "home-stop" : ""}>
+            <li
+              key={p.id}
+              className={`${homeStop ? "home-stop" : ""}${base ? " day-trip" : ""}`}
+              {...(homeStop ? {} : drag.itemProps(p.id))}
+            >
               <div className="route-stop">
-                <span className="route-no">{homeStop ? "🏠" : ri + 1}</span>
+                {!homeStop && <span {...drag.handleProps(p.id)}>⠿</span>}
+                <span className="route-no">{homeStop ? "🏠" : base ? "↔" : ri + 1}</span>
                 {homeStop ? (
                   <strong>
                     {p.name}
@@ -190,7 +282,7 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
                     <button
                       type="button"
                       className="small"
-                      disabled={ri === pins.length - 1}
+                      disabled={ri === view.length - 1}
                       onClick={() => move(ri, 1)}
                       aria-label="Aşağı taşı"
                     >
@@ -200,28 +292,16 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
                 )}
               </div>
               {stay && <small className="stay-label route-stay">{stayLabel(stay)}</small>}
-              {leg && (
-                <div className="route-leg">
-                  <select
-                    value={trip.legModes?.[leg.to.id] ?? ""}
-                    aria-label={`${leg.from.name} → ${leg.to.name} ulaşım`}
-                    onChange={(e) => setLegMode(leg.to.id, e.target.value as LegMode | "")}
-                  >
-                    <option value="">
-                      {MODE_ICONS[legMode(leg.km, mode)]} {mode === "auto" ? "Otomatik" : MODE_LABELS[mode]}
-                    </option>
-                    {LEG_MODES.map((m) => (
-                      <option key={m} value={m}>
-                        {MODE_ICONS[m]} {MODE_LABELS[m]}
-                      </option>
-                    ))}
-                  </select>
-                  <span>
-                    {formatKm(leg.km)} · ~{formatHours(leg.hours)}
-                    {trip.homeKmOff && (isHomeStop(leg.from) || isHomeStop(leg.to)) ? " (toplama katılmıyor)" : ""}
-                  </span>
-                </div>
+              {offDate.has(p.id) && <small className="order-warn">⚠ Tarihi, üstündeki duraklardan önce</small>}
+              {!homeStop && (
+                <DayTripSelect
+                  pin={p}
+                  baseId={base?.id}
+                  candidates={baseCandidates}
+                  onChange={(b) => onUpdate({ dayTrips: setDayTrip(trip, p.id, b) })}
+                />
               )}
+              {leg && <RouteLeg trip={trip} leg={leg} mode={mode} onSetMode={setLegMode} />}
             </li>
           );
         })}
@@ -232,8 +312,9 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
         </button>
       ) : null}
       <p className="hint">
-        Mesafeler kuş uçuşu; süre yol kıvrımı ve ortalama hızla kabaca tahmin edilir (uçakta havalimanı için 1 saat eklenir). Her
-        bacağın ulaşımını ayrı seçebilirsin.
+        Durakları ⠿ tutamacından sürükleyerek sırala. Kalmadan gidip döndüğün yerleri &quot;Günübirlik&quot; yap: gece saymaz, rota
+        üsten gidip üsse döner ve iki yön de mesafeye katılır. Mesafeler kuş uçuşu; süre yol kıvrımı ve ortalama hızla kabaca
+        tahmin edilir (uçakta havalimanı için 1 saat eklenir). Her bacağın ulaşımını ayrı seçebilirsin.
       </p>
     </div>
   );
