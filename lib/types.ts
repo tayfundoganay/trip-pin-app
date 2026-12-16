@@ -156,6 +156,16 @@ export type TravelMode = "auto" | "car" | "bus" | "train" | "transit" | "walk" |
 /** Bir bacağın ulaşım şekli ("auto" olmadan). */
 export type LegMode = Exclude<TravelMode, "auto">;
 
+/** Seyahatte daha önce uğranan bir yere yeniden gelme. */
+export interface TripRevisit {
+  id: string;
+  /** Yeniden gelinen pin (bu seyahate bağlı olmalı). */
+  pinId: string;
+  /** Yeniden varış günü. */
+  visitedOn?: string;
+  addedAt: string;
+}
+
 /** Seyahat günlüğündeki bir seyahat. */
 export interface Trip {
   id: string;
@@ -191,6 +201,11 @@ export interface Trip {
    * Günübirlik durak gece saymaz, üssün kalışını bölmez; rota üsten gidip üsse döner.
    */
   dayTrips?: Record<string, string>;
+  /**
+   * Aynı yere seyahat içinde yeniden uğrama: Saraybosna → Belgrad → yine Saraybosna. Pin tek kalır (istatistikte bir kez
+   * sayılır); rotada "__again-<id>" kimlikli ayrı bir durak olarak yer alır.
+   */
+  revisits?: TripRevisit[];
   /** Bütçeyi bölüşen kişiler. */
   travelers?: Traveler[];
   /** Bilet, rezervasyon gibi belgeler. */

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { countryName } from "@/lib/stats";
 import {
   dayTripBases,
+  realPinId,
+  isRevisit,
   formatHours,
   formatKm,
   isBackStop,
@@ -269,10 +271,11 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
                     <small className="muted"> · {p.id === HOME_START_ID ? "başlangıç" : "bitiş"}</small>
                   </strong>
                 ) : (
-                  <button type="button" className="link" onClick={() => onSelectPin(p.id)}>
+                  <button type="button" className="link" onClick={() => onSelectPin(realPinId(trip, p.id))}>
                     {p.name}
                   </button>
                 )}
+                {isRevisit(p) && <small className="again-tag">↻ yeniden</small>}
                 {!homeStop && countryName(p) && <small className="muted">{countryName(p)}</small>}
                 {!homeStop && (
                   <span className="route-move">

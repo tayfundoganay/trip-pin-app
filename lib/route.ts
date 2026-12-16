@@ -10,9 +10,31 @@ export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; l
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+export const AGAIN_PREFIX = "__again-";
+/** Aynı yere yeniden uğrama durağı mı (pin değil, seyahatteki bir pinin kopyası)? */
+export const isRevisit = (p: Pin | string) => (typeof p === "string" ? p : p.id).startsWith(AGAIN_PREFIX);
+/** Durağın gerçek pin kimliği (yeniden uğramada asıl pin). */
+export function realPinId(trip: Trip, id: string) {
+  if (!isRevisit(id)) return id;
+  const rid = id.slice(AGAIN_PREFIX.length);
+  return trip.revisits?.find((r) => r.id === rid)?.pinId ?? id;
+}
+
+/** Seyahatin pinleri ve yeniden uğranan yerlerin durakları (rota sırası olmadan). */
+export function tripStops(trip: Trip, pins: Pin[]): Pin[] {
+  const mine = pins.filter((p) => p.tripId === trip.id);
+  if (!trip.revisits?.length) return mine;
+  const byId = new Map(mine.map((p) => [p.id, p]));
+  const again = trip.revisits.flatMap((r): Pin[] => {
+    const p = byId.get(r.pinId);
+    return p ? [{ ...p, id: AGAIN_PREFIX + r.id, visitedOn: r.visitedOn, photos: undefined, note: undefined, createdAt: r.addedAt }] : [];
+  });
+  return [...mine, ...again];
+}
+
 /** Seyahatin pinleri rota sırasıyla: kayıtlı sıra, yoksa ziyaret tarihi, sonra eklenme zamanı. */
 export function orderTripPins(trip: Trip, pins: Pin[]) {
-  const mine = pins.filter((p) => p.tripId === trip.id);
+  const mine = tripStops(trip, pins);
   const byDate = [...mine].sort(
     (a, b) => (a.visitedOn ?? "9999").localeCompare(b.visitedOn ?? "9999") || a.createdAt.localeCompare(b.createdAt),
   );
