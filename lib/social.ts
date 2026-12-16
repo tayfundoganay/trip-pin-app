@@ -76,9 +76,24 @@ export async function fetchFriendships(): Promise<Friendship[]> {
   return (check(await supabase.from("friendships").select("requester, addressee, status, created_at")) ?? []) as Friendship[];
 }
 
+/**
+ * Arkadaşların profillerini getirir. Bekleyen istekteki kişilerin satırı tabloda görünmez (013): onların
+ * yalnızca adı ve avatarı pending_profiles ile gelir; ülke listesi ve sayılar boş kalır.
+ */
 export async function fetchProfiles(ids: string[]): Promise<PublicProfile[]> {
   if (!supabase || !ids.length) return [];
-  return (check(await supabase.from("public_profiles").select(PROFILE_COLS).in("user_id", ids)) ?? []) as PublicProfile[];
+  const rows = (check(await supabase.from("public_profiles").select(PROFILE_COLS).in("user_id", ids)) ?? []) as PublicProfile[];
+  const found = new Set(rows.map((r) => r.user_id));
+  const missing = ids.filter((id) => !found.has(id));
+  if (!missing.length) return rows;
+  const res = await supabase.rpc("pending_profiles", { p_ids: missing });
+  // 013 henüz çalıştırılmadıysa fonksiyon yoktur; tablo zaten bekleyenleri de döndürür.
+  if (res.error) return rows;
+  const pending = (res.data ?? []) as Pick<PublicProfile, "user_id" | "name" | "avatar" | "avatar_color">[];
+  return [
+    ...rows,
+    ...pending.map((p) => ({ ...p, countries: [], wish_countries: [], pin_count: 0, city_count: 0, updated_at: "" })),
+  ];
 }
 
 export type RequestResult = { status: "sent" | "accepted" | "already" | "self" | "not_found"; name?: string | null };

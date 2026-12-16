@@ -61,7 +61,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 - **Arkadaşlar:** Arkadaşlar sekmesinde herkesin bir arkadaş kodu ve davet bağlantısı (`?friend=KOD`) var; istek kabul edilince
   arkadaşların gezdiği ülkeler görünür. "Kim daha çok ülke gezdi?" sıralaması, seçilen arkadaşla karşılaştırma (ortak ülkeler,
   yalnızca sende / yalnızca onda, onun gitmek isteyip senin gittiğin ülkeler) ve arkadaşın ülkelerini haritada mor boyama.
-  Arkadaşlara pinlerin değil yalnızca ülke kodları ve sayılar açılır (`public_profiles`)
+  Arkadaşlara pinlerin değil yalnızca ülke kodları ve sayılar açılır (`public_profiles`). İstek kabul edilene kadar
+  karşı taraf yalnızca adı ve avatarı görür; ülke listesi ve akış kabulden sonra açılır
 - **Aktivite akışı:** "Ayşe ilk kez yeni bir ülkeye gitti: Japonya" gibi kayıtlar (gittim/gitmek istiyorum pini, yeni ülke,
   tamamlanan seyahat, hazır rotadan hayal seyahati). Yalnızca arkadaşlar görür; "Arkadaşlarım görsün" ile kapatılabilir
 - **Masraf bölüşme:** Bütçe sekmesinde kişiler eklenir (ortak seyahatte sahibi ve ortaklar önerilir), her harcamada ödeyen ve
@@ -116,6 +117,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
    Arkadaşlar, aktivite akışı ve seyahat belgeleri için ardından [`supabase/migrations/006_social_travel.sql`](supabase/migrations/006_social_travel.sql) dosyasını çalıştır
    (`public_profiles`, `friendships`, `activities` tabloları ve `trip-docs` Storage kovası).
    Seyahat anketleri için [`supabase/migrations/008_trip_polls.sql`](supabase/migrations/008_trip_polls.sql) dosyasını çalıştır (`trip_poll_votes` tablosu).
+   Bekleyen arkadaşlık isteğinde profili gizlemek için [`supabase/migrations/013_pending_profile_privacy.sql`](supabase/migrations/013_pending_profile_privacy.sql) dosyasını çalıştır;
+   doğrulamak için [`supabase/tests/013_pending_profile_privacy_test.sql`](supabase/tests/013_pending_profile_privacy_test.sql) hatasız bitmeli (her şeyi geri alır).
    Hata kayıtları için [`supabase/migrations/010_client_errors.sql`](supabase/migrations/010_client_errors.sql) dosyasını çalıştır (`client_errors` tablosu; yalnızca ekleme izni var, okuma panelden).
    Mevcut bir kuruluma yalnızca yeni tabloları eklemek için [`supabase/migrations/`](supabase/migrations) içindeki dosyaları çalıştırman yeterli.
 3. **Authentication → URL Configuration** bölümünde:
