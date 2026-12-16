@@ -43,6 +43,8 @@ export interface PinPhoto {
   thumb: string;
   w: number;
   h: number;
+  /** Fotoğrafın çekildiği gün (EXIF'ten, YYYY-MM-DD); varış tarihi önerisinde kullanılır. */
+  takenOn?: string;
 }
 
 /** Bütçe ve harcamalarda kullanılabilen para birimleri. */
@@ -83,6 +85,15 @@ export interface TripDoc {
   /** Rezervasyon kodu, koltuk vb. */
   note?: string;
   addedAt: string;
+}
+
+/** Ana şehir ya da seyahatin başladığı/bittiği yer (pin değildir, istatistiklere sayılmaz). */
+export interface HomePlace {
+  name: string;
+  lat: number;
+  lng: number;
+  country?: string;
+  countryCode?: string;
 }
 
 /** Hesaplaşmada bir kişinin diğerine yaptığı ödeme. */
@@ -140,7 +151,10 @@ export interface TripPoll {
 }
 
 /** Rota süresi tahmininde kullanılan ulaşım şekli. "auto": mesafeye göre seçilir. */
-export type TravelMode = "auto" | "car" | "transit" | "walk" | "flight";
+export type TravelMode = "auto" | "car" | "bus" | "train" | "transit" | "walk" | "flight";
+
+/** Bir bacağın ulaşım şekli ("auto" olmadan). */
+export type LegMode = Exclude<TravelMode, "auto">;
 
 /** Seyahat günlüğündeki bir seyahat. */
 export interface Trip {
@@ -164,6 +178,10 @@ export interface Trip {
   /** Bavul ve yapılacaklar listesi. */
   checklist?: ChecklistItem[];
   travelMode?: TravelMode;
+  /** Durak durak seçilen ulaşım: varılan durağın id'si → ulaşım. Seçilmeyenlerde travelMode geçerli. */
+  legModes?: Record<string, LegMode>;
+  /** true ise ana şehirden gidiş ve dönüş toplam km'ye katılmaz (çizgide yine görünür). */
+  homeKmOff?: boolean;
   /** Rota sırası (pin id'leri). Boşsa tarihe göre sıralanır. */
   pinOrder?: string[];
   /** Bütçeyi bölüşen kişiler. */
@@ -171,6 +189,10 @@ export interface Trip {
   /** Bilet, rezervasyon gibi belgeler. */
   documents?: TripDoc[];
   reminders?: Reminder[];
+  /** Rotanın başladığı yer. Boşsa profildeki ana şehir, "none" ise başlangıç noktası yok. */
+  startFrom?: HomePlace | "none";
+  /** Rotanın bittiği yer. Boşsa profildeki ana şehir, "none" ise bitiş noktası yok. */
+  endAt?: HomePlace | "none";
   /** Hesaplaşmada "ödendi" diye kapatılan ödemeler. */
   settlements?: Settlement[];
   /** Ekip anketleri. */

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { newId } from "./storage";
 import { supabase } from "./supabase";
+import { readPhotoDate } from "./exif";
 import type { PinPhoto } from "./types";
 
 /** Fotoğraflar özel bir Storage kovasında; yalnızca sahibi, ortak düzenleyenler ve paylaşım bağlantısı görür. */
@@ -55,6 +56,8 @@ function resize(src: ImageBitmap | HTMLImageElement, maxSide: number, quality: n
  */
 export async function uploadPhoto(file: File, ownerId: string, pinId: string): Promise<PinPhoto> {
   if (!supabase) throw new Error("no-supabase");
+  // Çekim tarihi yeniden kodlamada kaybolmadan önce okunur (konum gibi diğer EXIF bilgileri saklanmaz).
+  const takenOn = await readPhotoDate(file);
   const bmp = await loadBitmap(file);
   const full = await resize(bmp, FULL_SIDE, FULL_QUALITY);
   const thumb = await resize(bmp, THUMB_SIDE, THUMB_QUALITY);
@@ -71,7 +74,7 @@ export async function uploadPhoto(file: File, ownerId: string, pinId: string): P
     await store.remove([path]);
     throw b.error;
   }
-  return { id, path, thumb: thumbPath, w: full.w, h: full.h };
+  return { id, path, thumb: thumbPath, w: full.w, h: full.h, ...(takenOn ? { takenOn } : {}) };
 }
 
 export async function removePhotos(photos: PinPhoto[]) {

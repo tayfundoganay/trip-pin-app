@@ -1,5 +1,7 @@
 "use client";
 
+import type { HomePlace } from "./types";
+
 import { useCallback, useEffect, useState } from "react";
 import { useLocalStorage } from "./storage";
 import { supabase } from "./supabase";
@@ -81,6 +83,8 @@ export interface UserProfile {
   hometown?: string;
   /** Yaşadığı ülkenin ISO kodu (lib/countries.ts). */
   homeCountry?: string;
+  /** Haritadaki ana şehir: seyahatler aksi belirtilmedikçe buradan başlar ve burada biter. */
+  homePlace?: HomePlace;
   birthYear?: number;
   bio?: string;
   /** Konuşabildiği diller (serbest metin, virgülle). */

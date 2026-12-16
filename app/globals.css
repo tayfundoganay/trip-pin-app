@@ -1223,6 +1223,34 @@ button.link.danger-link { color: var(--danger); font-size: .8rem; align-self: fl
 .anim-result { display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .anim-video { width: 100%; max-height: 40vh; border-radius: 10px; background: #000; }
 
+/* Seyahat içinde yerlerin günleri */
+.trip-pin-days li { align-items: center; }
+.trip-pin-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 2px; }
+.stay-label { flex-basis: 100%; font-size: .76rem; font-weight: 600; color: var(--brand); }
+.timeline-title .stay-label { flex-basis: auto; margin-left: 6px; }
+input.pin-day { width: auto !important; flex: none; font-size: .76rem; padding: 3px 6px; }
+
+/* Rota: ana şehir ve durak durak ulaşım */
+.route-ends { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.route-end { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: .88rem; }
+.route-end .label { width: 64px; }
+.route-end-name { flex: 1; font-weight: 600; min-width: 0; }
+.route-end select { width: auto; font-size: .8rem; padding: 3px 6px; }
+.route-end-search { flex-basis: 100%; }
+.check-row { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px !important; font-size: .86rem; }
+.check-row input { width: auto !important; }
+.route-list li.home-stop .route-no { background: none; font-size: 1rem; }
+.route-leg { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.route-leg select { width: auto; font-size: .78rem; padding: 2px 6px; }
+.route-stay { display: block; padding-left: 32px; }
+.home-pick { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.home-chosen { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.route-end-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trip-pin-days li { flex-wrap: wrap; row-gap: 4px; }
+.trip-pin-days .trip-pin-name { flex: 1 1 150px; }
+.pin-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.trip-pin-days .pin-actions .small { margin-left: 0; }
+
 /* ───────────── Mobil uyum (telefon) ─────────────
    Dokunma alanları en az ~36px, yazı alanları 16px (iOS odaklanınca yakınlaştırmasın),
    sekmeler ikinci satırda tam genişlikte, harita öğeleri alttaki panelin altında kalır. */

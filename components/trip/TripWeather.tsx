@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { newId } from "@/lib/storage";
+import { rangeOf, rangeText, tripStays } from "@/lib/stays";
+import { todayStr } from "@/lib/tripStatus";
 import type { Pin, Trip } from "@/lib/types";
 import { fetchTripWeather, packingSuggestions, weatherLabel, weatherPlaces, type TripWeather as TW } from "@/lib/weather";
 
@@ -25,7 +27,18 @@ const SOURCE_NOTE: Record<TW["source"], string> = {
 export default function TripWeather({ trip, pins, onUpdate }: Props) {
   const places = useMemo(() => weatherPlaces(pins), [pins]);
   const [placeKey, setPlaceKey] = useState<string | null>(null);
-  const place = places.find((p) => p.key === placeKey) ?? places[0];
+  // Her şehirde kalınan günler (pinlerin seyahat içindeki tarihlerinden).
+  const stays = useMemo(() => tripStays(trip, pins), [trip, pins]);
+  const ranges = useMemo(() => new Map(places.map((p) => [p.key, rangeOf(p.pinIds.map((id) => stays.get(id)))])), [places, stays]);
+  const today = todayStr();
+  const current = places.find((p) => {
+    const r = ranges.get(p.key);
+    return r && r.from <= today && today < r.until;
+  });
+  const place = places.find((p) => p.key === placeKey) ?? current ?? places[0];
+  const range = place ? ranges.get(place.key) : null;
+  const start = range?.from ?? trip.startDate;
+  const end = range ? range.until : trip.endDate;
   const [data, setData] = useState<TW | null>(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -35,14 +48,14 @@ export default function TripWeather({ trip, pins, onUpdate }: Props) {
     let cancelled = false;
     setLoading(true);
     setError(false);
-    fetchTripWeather(place.lat, place.lng, trip.startDate, trip.endDate)
+    fetchTripWeather(place.lat, place.lng, start, end)
       .then((w) => !cancelled && setData(w))
       .catch(() => !cancelled && (setError(true), setData(null)))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [place?.lat, place?.lng, trip.startDate, trip.endDate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [place?.lat, place?.lng, start, end]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const suggestions = useMemo(() => (data ? packingSuggestions(data.days, pins) : []), [data, pins]);
   const items = trip.checklist ?? [];
@@ -65,7 +78,12 @@ export default function TripWeather({ trip, pins, onUpdate }: Props) {
           ))}
         </div>
       )}
-      {!trip.startDate && !trip.endDate && <small className="muted">Seyahatin tarihi yok; önümüzdeki 7 günün tahmini gösteriliyor.</small>}
+      {range && place && (
+        <small className="muted">
+          📍 {place.name}: {rangeText(range.from, range.until)} arası hava
+        </small>
+      )}
+      {!trip.startDate && !trip.endDate && !range && <small className="muted">Seyahatin tarihi yok; önümüzdeki 7 günün tahmini gösteriliyor.</small>}
       {loading && !data && <p className="muted">Hava durumu yükleniyor…</p>}
       {error && <p className="error">Hava durumu alınamadı. İnternet bağlantını kontrol edip tekrar dene.</p>}
       {data && (

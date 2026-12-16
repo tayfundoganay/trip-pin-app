@@ -64,7 +64,7 @@ function styleFont(map: MLMap): string[] {
 }
 
 function setupLayers(map: MLMap, plan: AnimPlan) {
-  for (const m of ["car", "transit", "walk"] as Vehicle[]) {
+  for (const m of ["car", "bus", "train", "transit", "walk"] as Vehicle[]) {
     addEmoji(map, `veh-${m}-l`, MODE_ICONS[m]);
     addEmoji(map, `veh-${m}-r`, MODE_ICONS[m], true);
   }
@@ -263,7 +263,7 @@ export default function RouteAnimation({ trip, pins, dateText = "", onClose }: P
   const mapRef = useRef<MLMap | null>(null);
   const rafRef = useRef(0);
   const recRef = useRef<MediaRecorder | null>(null);
-  const plan = useMemo(() => buildAnimPlan(pins, trip.travelMode), [pins, trip.travelMode]);
+  const plan = useMemo(() => buildAnimPlan(pins, trip.travelMode, trip.legModes), [pins, trip.travelMode, trip.legModes]);
   const [phase, setPhase] = useState<Phase>("loading");
   const [video, setVideo] = useState<{ url: string; file: File } | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -24,6 +24,7 @@ import { isIos, useInstallPrompt } from "@/lib/pwa";
 import type { ThemeMode } from "@/lib/theme";
 import type { Pin, Trip } from "@/lib/types";
 import { matchClass } from "./ReadyTrips";
+import PlaceSearch from "./PlaceSearch";
 
 interface Props {
   profile: UserProfile;
@@ -254,10 +255,29 @@ export default function ProfilePanel({
             </div>
           </div>
           <div className="row2">
-            <label>
-              Memleket / yaşadığın şehir
-              <input value={draft.hometown ?? ""} maxLength={40} placeholder="ör. İzmir" onChange={(e) => set({ hometown: e.target.value || undefined })} />
-            </label>
+            <div className="home-pick">
+              <span className="label">Ana şehrin</span>
+              {draft.homePlace ? (
+                <div className="home-chosen">
+                  <strong>🏠 {draft.homePlace.name}</strong>
+                  <button type="button" className="link small-link" onClick={() => set({ homePlace: undefined })}>
+                    Değiştir
+                  </button>
+                </div>
+              ) : (
+                <PlaceSearch
+                  placeholder="Yaşadığın şehri ara…"
+                  onSelect={(r) =>
+                    set({
+                      homePlace: { name: r.name, lat: r.lat, lng: r.lng, country: r.country, countryCode: r.countryCode },
+                      hometown: r.name.slice(0, 40),
+                      ...(r.countryCode && COUNTRIES[r.countryCode] ? { homeCountry: r.countryCode } : {}),
+                    })
+                  }
+                />
+              )}
+              <small className="muted">Seyahatlerin aksi belirtilmedikçe buradan başlar ve burada biter. Gezilen yerlere sayılmaz.</small>
+            </div>
             <label>
               Ülke
               <select value={draft.homeCountry ?? ""} onChange={(e) => set({ homeCountry: e.target.value || undefined })}>
