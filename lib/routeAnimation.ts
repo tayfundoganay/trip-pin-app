@@ -1,5 +1,5 @@
 import { haversineKm, legMode } from "./route";
-import type { Pin, TravelMode } from "./types";
+import type { LegMode, Pin, TravelMode } from "./types";
 
 export type Vehicle = Exclude<TravelMode, "auto">;
 
@@ -74,7 +74,7 @@ function cumulative(coords: [number, number][]) {
 }
 
 /** Rota animasyonunun planı. Uzun rotalarda toplam süre ~40 sn'ye sığdırılır. */
-export function buildAnimPlan(pins: Pin[], mode: TravelMode = "auto"): AnimPlan {
+export function buildAnimPlan(pins: Pin[], mode: TravelMode = "auto", legModes?: Record<string, LegMode>): AnimPlan {
   const legs: AnimLeg[] = [];
   const stops: [number, number][] = [];
   let lng = pins[0]?.lng ?? 0;
@@ -83,7 +83,7 @@ export function buildAnimPlan(pins: Pin[], mode: TravelMode = "auto"): AnimPlan 
     const a = pins[i - 1];
     const b = pins[i];
     const km = haversineKm(a, b);
-    const m = legMode(km, mode);
+    const m = legModes?.[b.id] ?? legMode(km, mode);
     const raw: [number, number][] = m === "flight" && km > 50 ? greatCircle([a.lng, a.lat], [b.lng, b.lat], 64) : [[a.lng, a.lat], [b.lng, b.lat]];
     const coords = unwrap(raw, lng);
     lng = coords[coords.length - 1][0];

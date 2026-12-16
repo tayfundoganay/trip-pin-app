@@ -19,7 +19,7 @@ import { removePhotos } from "@/lib/photos";
 import { removeDocs } from "@/lib/docs";
 import { formatReminder, useDueReminders } from "@/lib/reminders";
 import { logActivity, syncMyProfile, type ProfileSnapshot } from "@/lib/social";
-import { legMode, orderTripPins, routeSummary } from "@/lib/route";
+import { orderTripPins, tripRoute } from "@/lib/route";
 import { acceptInvite, cleanupTripSharing, useSharedTrips, useUrlParam } from "@/lib/sharing";
 import { visitedCountryCodes, visitedPlacesByCountry } from "@/lib/stats";
 import { isDoneTrip, todayStr, tripStatus } from "@/lib/tripStatus";
@@ -147,6 +147,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   // Profil ve kişisel öneriler (kural tabanlı; bkz. lib/recommend.ts).
   const profileStore = useProfile(user?.id ?? null);
   const profile = profileStore.profile;
+  const home = profile.homePlace ?? null;
   const displayName = (user ? user.displayName : profileStore.localName) || (user ? user.email.split("@")[0] : "");
   const history = useMemo(() => buildHistory(pins, trips), [pins, trips]);
   const recommendations = useMemo(() => ruleBasedRecommender.rank(READY_TRIPS, profile, history), [profile, history]);
@@ -246,14 +247,15 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     if (!activeTrip || (tab !== "trips" && tab !== "pins") || (tab === "trips" && tripView === "ready"))
       return { route: null, routeOrder: undefined };
     const ordered = orderTripPins(activeTrip, allPins);
-    if (ordered.length < 2) return { route: null, routeOrder: undefined };
-    const sum = routeSummary(ordered, activeTrip.travelMode);
+    // Rota ana şehirden (ya da seyahatte seçilen yerden) başlar ve orada biter.
+    const { stops, summary } = tripRoute(activeTrip, ordered, home);
+    if (stops.length < 2) return { route: null, routeOrder: undefined };
     const line: RouteLine = {
-      coords: ordered.map((p) => [p.lng, p.lat]),
-      flights: sum.legs.map((l) => legMode(l.km, activeTrip.travelMode) === "flight"),
+      coords: stops.map((p) => [p.lng, p.lat]),
+      flights: summary.legs.map((l) => l.mode === "flight"),
     };
     return { route: line, routeOrder: new Map(ordered.map((p, i) => [p.id, i + 1])) };
-  }, [activeTrip, allPins, tab, tripView]);
+  }, [activeTrip, allPins, tab, tripView, home]);
 
   // Birlikte düzenleme daveti (?join=...): giriş yapınca seyahate katıl.
   const [joinToken, clearJoin] = useUrlParam("join");
@@ -629,6 +631,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onUpdate={updateTrip}
               onDelete={deleteTrip}
               onLinkPin={linkPin}
+              onUpdatePin={updatePin}
+              home={home}
               onComplete={completeTrip}
               onPlan={planTrip}
               onMarkVisited={markTripVisited}
