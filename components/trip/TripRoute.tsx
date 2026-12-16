@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { countryName } from "@/lib/stats";
 import {
@@ -26,7 +27,9 @@ import DayTripSelect from "./DayTripSelect";
 import type { RouteLeg as RouteLegT } from "@/lib/route";
 import type { HomePlace, LegMode, Pin, TravelMode, Trip } from "@/lib/types";
 import PlaceSearch from "../PlaceSearch";
-import RouteAnimation from "./RouteAnimation";
+
+// Rota animasyonu harita paketini kullanır; yalnızca "Oynat"a basılınca yüklenir.
+const RouteAnimation = dynamic(() => import("./RouteAnimation"), { ssr: false });
 
 function dateRange(t: Trip) {
   const f = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });

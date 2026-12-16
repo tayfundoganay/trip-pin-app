@@ -32,22 +32,27 @@ import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import LayerControl from "./LayerControl";
 import MapSearch from "./MapSearch";
 import SidebarResizer, { SIDEBAR_DEFAULT } from "./SidebarResizer";
-import { DEFAULT_LAYERS, type FocusTarget, type MapLayers, type RouteLine } from "./MapView";
+import { DEFAULT_LAYERS, type FocusTarget, type MapLayers, type RouteLine } from "@/lib/mapConfig";
 import PinsPanel from "./PinsPanel";
-import PlanPanel from "./PlanPanel";
-import ProfilePanel, { Avatar } from "./ProfilePanel";
+import Avatar from "./Avatar";
 import { deleteAccount } from "@/lib/account";
 import type { ReadyPersonalization } from "./ReadyTrips";
-import FriendsPanel, { type FriendOnMap } from "./FriendsPanel";
-import { useDuelInvite } from "./games/Duel";
-import GamesPanel from "./games/GamesPanel";
-import StatsPanel from "./StatsPanel";
+import type { FriendOnMap } from "./FriendsPanel";
+import { useDuelInvite } from "./games/duelInvite";
 import TripsPanel, { viewOf, type TripView } from "./TripsPanel";
 
 const MapView = dynamic(() => import("./MapView"), {
   ssr: false,
   loading: () => <div className="map map-loading">Harita yükleniyor…</div>,
 });
+
+// İlk açılışta görünmeyen sekmeler ayrı parçalarda; sekme ilk açıldığında yüklenir.
+const panelLoading = () => <p className="muted panel-loading">Yükleniyor…</p>;
+const StatsPanel = dynamic(() => import("./StatsPanel"), { ssr: false, loading: panelLoading });
+const FriendsPanel = dynamic(() => import("./FriendsPanel"), { ssr: false, loading: panelLoading });
+const PlanPanel = dynamic(() => import("./PlanPanel"), { ssr: false, loading: panelLoading });
+const GamesPanel = dynamic(() => import("./games/GamesPanel"), { ssr: false, loading: panelLoading });
+const ProfilePanel = dynamic(() => import("./ProfilePanel"), { ssr: false, loading: panelLoading });
 
 /** "profile" üst menüde değil, sağ üstteki avatar düğmesiyle açılır. */
 type Tab = "pins" | "trips" | "stats" | "friends" | "plan" | "games" | "profile";

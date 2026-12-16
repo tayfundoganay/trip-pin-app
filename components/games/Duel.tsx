@@ -17,6 +17,7 @@ import {
   type RegionMode,
 } from "@/lib/games/engine";
 import { appUrl, supabase } from "@/lib/supabase";
+import { cleanRoomCode } from "./duelInvite";
 import { answerFeedback, opponentSummary } from "./feedback";
 import { preloadRound } from "./Quiz";
 import QuestionView, { TIMEOUT, useCountdown } from "./QuestionView";
@@ -25,8 +26,7 @@ import QuestionView, { TIMEOUT, useCountdown } from "./QuestionView";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const newRoomCode = () =>
   Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
-export const cleanRoomCode = (s: string) =>
-  s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+export { cleanRoomCode };
 
 export const duelLink = (code: string) => `${appUrl()}?duel=${code}`;
 
@@ -423,19 +423,4 @@ export default function Duel({ code, isHost, me, game = "flags", mode = "all", d
       footer={footer}
     />
   );
-}
-
-export function useDuelInvite(): [string | null, () => void] {
-  const [code, setCode] = useState<string | null>(null);
-  useEffect(() => {
-    const c = new URLSearchParams(window.location.search).get("duel");
-    if (c) setCode(cleanRoomCode(c));
-  }, []);
-  const clear = useCallback(() => {
-    setCode(null);
-    const url = new URL(window.location.href);
-    url.searchParams.delete("duel");
-    window.history.replaceState(null, "", url.toString());
-  }, []);
-  return useMemo(() => [code, clear], [code, clear]);
 }

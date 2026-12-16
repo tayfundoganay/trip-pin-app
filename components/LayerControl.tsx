@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { PIN_CATEGORIES, type CategoryFilter } from "@/lib/categories";
-import type { MapLayers, PinLayer } from "./MapView";
+import type { MapLayers, PinLayer } from "@/lib/mapConfig";
 
 interface Props {
   layers: MapLayers;

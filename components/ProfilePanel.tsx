@@ -20,7 +20,10 @@ import {
 } from "@/lib/profile";
 import { DELETE_CONFIRM_WORD } from "@/lib/account";
 import { dreamLabel } from "@/lib/dream";
+import Avatar from "./Avatar";
 import DreamCard from "./DreamCard";
+
+export { Avatar };
 import LanguagePicker from "./LanguagePicker";
 import { topInferred, type Recommendation, type TravelHistory } from "@/lib/recommend";
 import { READY_TRIPS } from "@/lib/readyTrips";
@@ -68,18 +71,6 @@ function toggleIn<T>(list: T[] | undefined, v: T) {
   return l.includes(v) ? l.filter((x) => x !== v) : [...l, v];
 }
 
-export function Avatar({ profile, name, size = 40 }: { profile: UserProfile; name: string; size?: number }) {
-  const initial = name.trim().charAt(0).toLocaleUpperCase("tr") || "?";
-  return (
-    <span
-      className="avatar"
-      style={{ width: size, height: size, fontSize: size * (profile.avatar ? 0.55 : 0.45), background: profile.avatarColor ?? "#2563eb" }}
-      aria-hidden
-    >
-      {profile.avatar ?? initial}
-    </span>
-  );
-}
 
 export default function ProfilePanel({
   profile,
