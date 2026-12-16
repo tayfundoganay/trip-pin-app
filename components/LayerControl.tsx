@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PIN_CATEGORIES, type CategoryFilter } from "@/lib/categories";
 import type { MapLayers, PinLayer } from "./MapView";
 
 interface Props {
@@ -19,6 +20,9 @@ const PIN_OPTIONS: { id: PinLayer; label: string }[] = [
 export default function LayerControl({ layers, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const set = (patch: Partial<MapLayers>) => onChange({ ...layers, ...patch });
+  const cats: CategoryFilter = layers.categories ?? [];
+  const toggleCat = (c: CategoryFilter[number]) =>
+    set({ categories: cats.includes(c) ? cats.filter((x) => x !== c) : [...cats, c] });
   return (
     <div className={`layer-control${open ? " open" : ""}`}>
       <button type="button" className="layer-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
@@ -46,6 +50,22 @@ export default function LayerControl({ layers, onChange }: Props) {
                   {o.label}
                 </button>
               ))}
+            </div>
+          </div>
+          <div className="layer-pins">
+            <span className="muted">Pin türleri</span>
+            <div className="layer-chips">
+              <button type="button" className={`chip${cats.length === 0 ? " on" : ""}`} onClick={() => set({ categories: [] })}>
+                Hepsi
+              </button>
+              {PIN_CATEGORIES.map((c) => (
+                <button key={c.id} type="button" className={`chip${cats.includes(c.id) ? " on" : ""}`} onClick={() => toggleCat(c.id)} title={c.label}>
+                  {c.emoji} {c.label}
+                </button>
+              ))}
+              <button type="button" className={`chip${cats.includes("none") ? " on" : ""}`} onClick={() => toggleCat("none")}>
+                Kategorisiz
+              </button>
             </div>
           </div>
         </div>

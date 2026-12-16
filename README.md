@@ -48,6 +48,17 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 - Supabase ayarlanmamışsa uygulama giriş istemeden çalışır ve veriler tarayıcıda (localStorage) saklanır
 - Masaüstünde sol panel sağ kenarından sürüklenerek genişletilebilir (genişlik hatırlanır, çift tıklayınca varsayılana döner)
 - Mobil uyumlu (alttan açılan panel)
+- **Haritada arama:** haritanın üstündeki kutuya şehir, ülke ya da yer adı yazınca harita oraya gider (ülke/şehir sınırına sığar);
+  açılan kartta tek dokunuşla "Gittim" ya da "Gitmek istiyorum" pini bırakılır (Nominatim)
+- **Pin kategorileri:** şehir, yemek, kafe, müze, simge yapı, doğa, plaj, konaklama, alışveriş, gece hayatı, diğer.
+  Kategori pin işaretçisinin içinde simge olarak görünür; aramadan eklenen yerlerde OSM türünden otomatik tahmin edilir.
+  Pin listesinde ve Katmanlar menüsünde kategoriye göre süzülür (`lib/categories.ts`)
+- **Karanlık mod:** sağ üstteki düğme ya da Profil → Görünüm (cihaza göre / açık / koyu); harita da OpenFreeMap'in gece temasına geçer
+- **Telefona yüklenebilir uygulama (PWA):** ana ekrana eklenir, tam ekran açılır. Service worker (`public/sw.js`) uygulama dosyalarını
+  ve gezilen harita parçalarını önbelleğe alır; hesaptaki pin, seyahat ve planların son kopyası tarayıcıda tutulur, internet yokken de görünür
+- **Verilerimi indir:** Profil → Verilerim: tüm veriler JSON (tam yedek), pinler CSV (Excel/Google E-Tablolar) olarak iner
+- **Paylaşım önizlemesi:** site bağlantısı WhatsApp, Telegram, X gibi uygulamalarda resimli kartla görünür (`public/og-image.jpg`, Open Graph).
+  GitHub Pages statik olduğu için kart her bağlantıda aynıdır; seyahat paylaşımında mesaja seyahatin adı eklenir ve WhatsApp düğmesi vardır
 
 > Yapay zeka planlama servisi (backend) ayrı olarak kurulacak. Hazır olduğunda deponun
 > **Settings → Secrets and variables → Actions → Variables** bölümüne `PLAN_API_URL` değişkeni eklenir;

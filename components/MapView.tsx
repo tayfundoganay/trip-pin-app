@@ -3,12 +3,15 @@
 import * as maplibregl from "maplibre-gl";
 import type { Map as MLMap, Marker, MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Feature, FeatureCollection } from "geojson";
+import { CATEGORY_BY_ID, matchesCategory, type CategoryFilter } from "@/lib/categories";
 import type { Pin, TripPlan } from "@/lib/types";
 
 // OpenFreeMap: ücretsiz, API anahtarı gerektirmeyen OSM tabanlı vektör harita.
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+// Karanlık modda aynı servisin gece teması.
+const DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 if (typeof window !== "undefined") {
@@ -52,9 +55,11 @@ export interface MapLayers {
   /** Gezilen yerlerin ısı haritası. */
   heatmap: boolean;
   pins: PinLayer;
+  /** Gösterilecek pin kategorileri (boş: hepsi). */
+  categories?: CategoryFilter;
 }
 
-export const DEFAULT_LAYERS: MapLayers = { visitedCountries: true, wishCountries: true, heatmap: false, pins: "all" };
+export const DEFAULT_LAYERS: MapLayers = { visitedCountries: true, wishCountries: true, heatmap: false, pins: "all", categories: [] };
 
 /** Seyahat rotası: sıralı noktalar ve her bacağın uçuş olup olmadığı. */
 export interface RouteLine {
@@ -66,7 +71,16 @@ export interface FocusTarget {
   lat: number;
   lng: number;
   zoom?: number;
+  /** Verilirse harita bu alana sığdırılır: [güney, kuzey, batı, doğu]. */
+  bbox?: [number, number, number, number];
   key: number;
+}
+
+/** Aramada seçilen, henüz pin olmayan yer. */
+export interface MapPreview {
+  lat: number;
+  lng: number;
+  name: string;
 }
 
 interface Props {
@@ -87,6 +101,10 @@ interface Props {
   plan: TripPlan | null;
   focus: FocusTarget | null;
   selectedPinId: string | null;
+  /** Arama sonucunun geçici işaretçisi. */
+  preview?: MapPreview | null;
+  /** Gece teması. */
+  dark?: boolean;
   onMapClick: (lat: number, lng: number) => void;
   onPinClick: (id: string) => void;
 }
@@ -103,13 +121,20 @@ export default function MapView({
   plan,
   focus,
   selectedPinId,
+  preview = null,
+  dark = false,
   onMapClick,
   onPinClick,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [planRedraw, setPlanRedraw] = useState(0);
   const mapRef = useRef<MLMap | null>(null);
   const pinMarkersRef = useRef<Marker[]>([]);
   const planMarkersRef = useRef<Marker[]>([]);
+  const previewMarkerRef = useRef<Marker | null>(null);
+  const darkRef = useRef(dark);
+  const planRef = useRef(plan);
+  planRef.current = plan;
   const clickRef = useRef(onMapClick);
   const pinClickRef = useRef(onPinClick);
   const countriesRef = useRef(visitedCountries);
@@ -131,7 +156,7 @@ export default function MapView({
     if (!containerRef.current) return;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: STYLE_URL,
+      style: dark ? DARK_STYLE_URL : STYLE_URL,
       center: [28.97, 41.01],
       zoom: 3,
       attributionControl: { compact: true },
@@ -143,6 +168,7 @@ export default function MapView({
       addCountryLayer(map, countriesRef.current, wishRef.current, layersRef.current);
       addHeatLayer(map, heatPinsRef.current, layersRef.current.heatmap);
       drawRoute(map, routeRef.current);
+      tintForTheme(map, darkRef.current);
     });
     map.on("click", (e: MapMouseEvent) => clickRef.current(e.lngLat.lat, e.lngLat.lng));
     mapRef.current = map;
@@ -157,20 +183,24 @@ export default function MapView({
     const map = mapRef.current;
     if (!map) return;
     pinMarkersRef.current.forEach((m) => m.remove());
-    const shown = pins.filter((p) => layers.pins === "all" || p.status === layers.pins || p.id === selectedPinId);
+    const shown = pins.filter(
+      (p) => p.id === selectedPinId || ((layers.pins === "all" || p.status === layers.pins) && matchesCategory(p, layers.categories)),
+    );
     pinMarkersRef.current = shown.map((pin) => {
       const el = document.createElement("button");
       el.type = "button";
       el.className = `pin-marker ${pin.status}${pin.id === selectedPinId ? " selected" : ""}`;
       const head = document.createElement("span");
       const n = routeOrder?.get(pin.id);
-      if (n) {
+      const cat = pin.category ? CATEGORY_BY_ID.get(pin.category) : undefined;
+      if (n || cat) {
         const i = document.createElement("i");
-        i.textContent = String(n);
+        i.textContent = n ? String(n) : cat!.emoji;
+        if (!n) i.className = "emoji";
         head.appendChild(i);
       }
       el.appendChild(head);
-      el.title = pin.name;
+      el.title = cat ? `${pin.name} · ${cat.label}` : pin.name;
       el.setAttribute("aria-label", pin.name);
       el.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -178,7 +208,29 @@ export default function MapView({
       });
       return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([pin.lng, pin.lat]).addTo(map);
     });
-  }, [pins, selectedPinId, layers.pins, routeOrder]);
+  }, [pins, selectedPinId, layers.pins, layers.categories, routeOrder]);
+
+  // Arama sonucunun geçici işaretçisi.
+  useEffect(() => {
+    const map = mapRef.current;
+    previewMarkerRef.current?.remove();
+    previewMarkerRef.current = null;
+    if (!map || !preview) return;
+    const el = document.createElement("div");
+    el.className = "preview-marker";
+    el.title = preview.name;
+    previewMarkerRef.current = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([preview.lng, preview.lat]).addTo(map);
+  }, [preview]);
+
+  // Tema değişince altlık haritayı değiştir; kendi katmanlarımız style.load'da yeniden eklenir.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || darkRef.current === dark) return;
+    darkRef.current = dark;
+    map.setStyle(dark ? DARK_STYLE_URL : STYLE_URL, { diff: false });
+    // Yapay zeka planı katmanları stil değişince silinir: yeniden çiz.
+    if (planRef.current) map.once("idle", () => setPlanRedraw((k) => k + 1));
+  }, [dark]);
 
   // Ülke boyama ve ısı haritası.
   useEffect(() => {
@@ -271,11 +323,16 @@ export default function MapView({
 
     if (map.isStyleLoaded()) draw();
     else map.once("load", draw);
-  }, [plan]);
+  }, [plan, planRedraw]);
 
   // Odaklanma.
   useEffect(() => {
     if (!focus || !mapRef.current) return;
+    if (focus.bbox) {
+      const [s, n, w, e] = focus.bbox;
+      mapRef.current.fitBounds([[w, s], [e, n]], { padding: 60, maxZoom: focus.zoom ?? 14, duration: 900 });
+      return;
+    }
     mapRef.current.flyTo({ center: [focus.lng, focus.lat], zoom: focus.zoom ?? 10, duration: 900 });
   }, [focus]);
 
@@ -292,6 +349,12 @@ const HEAT_LAYER = "visited-heat";
 const ROUTE_SOURCE = "trip-route";
 const ROUTE_LAND = "trip-route-land";
 const ROUTE_AIR = "trip-route-air";
+
+/** Gece temasında rota çizgisi lacivert yerine açık renk olsun. */
+function tintForTheme(map: MLMap, dark: boolean) {
+  const color = dark ? "#e5e7eb" : "#14213d";
+  for (const id of [ROUTE_LAND, ROUTE_AIR]) if (map.getLayer(id)) map.setPaintProperty(id, "line-color", color);
+}
 
 function heatData(pins: Pin[]): FeatureCollection {
   return {

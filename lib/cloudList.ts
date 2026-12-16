@@ -5,6 +5,18 @@ import { supabase } from "./supabase";
 
 type Row<T> = { id: string; data: T };
 
+/** Son yüklenen liste bu tarayıcıda da tutulur: internet yokken pinler yine görünür. */
+const cacheKey = (table: string, userId: string) => `tripPin.cache.${table}.${userId}`;
+
+function readCache<T>(table: string, userId: string): T[] | null {
+  try {
+    const raw = localStorage.getItem(cacheKey(table, userId));
+    return raw ? (JSON.parse(raw) as T[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Supabase tablosuyla senkronize liste (kullanıcının kendi satırları).
  * Değişiklikler önce ekranda uygulanır, ardından sırayla sunucuya yazılır:
@@ -36,6 +48,15 @@ export function useCloudList<T extends { id: string }>(table: "pins" | "plans" |
       .then(({ data, error: err }) => {
         if (cancelled) return;
         if (err) {
+          const cached = readCache<T>(table, userId);
+          if (cached) {
+            // Çevrimdışı: son kaydedilen kopyayı göster.
+            synced.current = new Map(cached.map((i) => [i.id, i]));
+            setItems(cached);
+            setLoaded(true);
+            if (navigator.onLine) setError("Verilerin yüklenemedi; bu cihazdaki son kopya gösteriliyor. Sayfayı yenilemeyi dene.");
+            return;
+          }
           setError("Verilerin yüklenemedi. Sayfayı yenilemeyi dene.");
           return;
         }
@@ -63,6 +84,15 @@ export function useCloudList<T extends { id: string }>(table: "pins" | "plans" |
   }, [userId]);
 
   useEffect(() => {
+    if (!userId || !loaded) return;
+    try {
+      localStorage.setItem(cacheKey(table, userId), JSON.stringify(items));
+    } catch {
+      // kota dolu: önbelleksiz devam
+    }
+  }, [items, loaded, table, userId]);
+
+  useEffect(() => {
     const prev = synced.current;
     const db = supabase;
     if (!db || !userId || !prev) return;
@@ -72,7 +102,12 @@ export function useCloudList<T extends { id: string }>(table: "pins" | "plans" |
     synced.current = next;
     if (!upserts.length && !deletes.length) return;
 
-    const fail = () => setError("Bazı değişiklikler kaydedilemedi. İnternet bağlantını kontrol et.");
+    const fail = () =>
+      setError(
+        navigator.onLine
+          ? "Bazı değişiklikler kaydedilemedi. İnternet bağlantını kontrol et."
+          : "Çevrimdışısın: değişikliklerin sunucuya kaydedilemedi. İnternet gelince tekrar yap.",
+      );
     queue.current = queue.current.then(async () => {
       if (upserts.length) {
         const now = new Date().toISOString();

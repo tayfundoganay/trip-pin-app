@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { CATEGORY_BY_ID, matchesCategory, PIN_CATEGORIES, type CategoryFilter } from "@/lib/categories";
 import type { GeoResult } from "@/lib/geocode";
 import type { Pin, PinStatus, Trip } from "@/lib/types";
 import PinPhotos from "./PinPhotos";
@@ -21,6 +22,9 @@ interface Props {
   photoOwner: (pin: Pin) => string | null;
   /** Başkasının benimle paylaştığı seyahatler: onların pinlerinin seyahati değiştirilemez, kendi pinlerim onlara taşınmaz. */
   sharedTripIds: Set<string>;
+  /** Kategori süzgeci (haritayla ortak). */
+  categoryFilter: CategoryFilter;
+  onCategoryFilter: (f: CategoryFilter) => void;
 }
 
 type Filter = "all" | PinStatus;
@@ -37,6 +41,8 @@ export default function PinsPanel({
   onDelete,
   photoOwner,
   sharedTripIds,
+  categoryFilter,
+  onCategoryFilter,
 }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [newStatus, setNewStatus] = useState<PinStatus>("visited");
@@ -47,8 +53,18 @@ export default function PinsPanel({
     return { visited: visited.length, wishlist: pins.length - visited.length, countries: countries.size };
   }, [pins]);
 
+  // Pinlerde kullanılan kategoriler ve sayıları (süzgeç çipleri yalnızca bunları gösterir).
+  const usedCategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of pins) counts.set(p.category ?? "none", (counts.get(p.category ?? "none") ?? 0) + 1);
+    return counts;
+  }, [pins]);
+  const toggleCategory = (c: CategoryFilter[number]) =>
+    onCategoryFilter(categoryFilter.includes(c) ? categoryFilter.filter((x) => x !== c) : [...categoryFilter, c]);
+
   const shown = pins
     .filter((p) => filter === "all" || p.status === filter)
+    .filter((p) => matchesCategory(p, categoryFilter))
     .filter((p) => !tripFilter || p.tripId === tripFilter)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
@@ -79,7 +95,7 @@ export default function PinsPanel({
           </button>
         </div>
         <PlaceSearch onSelect={(r) => onAdd(r, newStatus)} />
-        <p className="hint">İpucu: Haritaya tıklayarak da pin ekleyebilirsin.</p>
+        <p className="hint">İpucu: Haritanın üstündeki arama kutusunu ya da haritaya tıklamayı da kullanabilirsin.</p>
       </div>
 
       <div className="filter">
@@ -89,6 +105,33 @@ export default function PinsPanel({
           </button>
         ))}
       </div>
+
+      {[...usedCategories.keys()].some((k) => k !== "none") && (
+        <div className="category-filter" role="group" aria-label="Kategoriye göre süz">
+          <button type="button" className={`chip${categoryFilter.length === 0 ? " on" : ""}`} onClick={() => onCategoryFilter([])}>
+            Tüm türler
+          </button>
+          {PIN_CATEGORIES.filter((c) => usedCategories.has(c.id)).map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className={`chip${categoryFilter.includes(c.id) ? " on" : ""}`}
+              onClick={() => toggleCategory(c.id)}
+            >
+              {c.emoji} {c.label} <small>{usedCategories.get(c.id)}</small>
+            </button>
+          ))}
+          {usedCategories.has("none") && (
+            <button
+              type="button"
+              className={`chip${categoryFilter.includes("none") ? " on" : ""}`}
+              onClick={() => toggleCategory("none")}
+            >
+              Kategorisiz <small>{usedCategories.get("none")}</small>
+            </button>
+          )}
+        </div>
+      )}
 
       {trips.length > 0 && (
         <label className="trip-filter">
@@ -106,13 +149,22 @@ export default function PinsPanel({
       )}
 
       {shown.length === 0 ? (
-        <p className="empty">Henüz pin yok. Bir yer ara ya da haritaya tıkla.</p>
+        <p className="empty">
+          {pins.length > 0 && categoryFilter.length > 0
+            ? "Bu türde pin yok. Süzgeci değiştir."
+            : "Henüz pin yok. Bir yer ara ya da haritaya tıkla."}
+        </p>
       ) : (
         <ul className="pin-list">
           {shown.map((p) => (
             <li key={p.id} className={p.id === selectedId ? "selected" : ""}>
               <button type="button" className="pin-row" onClick={() => onSelect(p.id === selectedId ? null : p.id)}>
                 <span className={`dot ${p.status}`} />
+                {p.category && (
+                  <span className="pin-cat" title={CATEGORY_BY_ID.get(p.category)?.label}>
+                    {CATEGORY_BY_ID.get(p.category)?.emoji}
+                  </span>
+                )}
                 <span className="pin-name">
                   {p.name}
                   {p.nameEn && <small className="name-en"> ({p.nameEn})</small>}
@@ -136,6 +188,21 @@ export default function PinsPanel({
                       <option value="wishlist">Gitmek istiyorum</option>
                     </select>
                   </label>
+                  <div className="field">
+                    <span className="label">Tür</span>
+                    <div className="chips cat-chips">
+                      {PIN_CATEGORIES.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`chip${p.category === c.id ? " on" : ""}`}
+                          onClick={() => onUpdate(p.id, { category: p.category === c.id ? undefined : c.id })}
+                        >
+                          {c.emoji} {c.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   {p.status === "visited" && (
                     <label>
                       Tarih

@@ -19,6 +19,8 @@ import {
 import { topInferred, type Recommendation, type TravelHistory } from "@/lib/recommend";
 import { READY_TRIPS } from "@/lib/readyTrips";
 import { continentStats } from "@/lib/stats";
+import { isIos, useInstallPrompt } from "@/lib/pwa";
+import type { ThemeMode } from "@/lib/theme";
 import type { Pin, Trip } from "@/lib/types";
 import { matchClass } from "./ReadyTrips";
 
@@ -35,6 +37,10 @@ interface Props {
   /** Puana göre sıralı öneriler. */
   recommendations: Recommendation[];
   onOpenReady: (id: string) => void;
+  themeMode: ThemeMode;
+  onThemeMode: (m: ThemeMode) => void;
+  onExportJson: () => Promise<void>;
+  onExportCsv: () => void;
 }
 
 const collator = new Intl.Collator("tr");
@@ -72,7 +78,15 @@ export default function ProfilePanel({
   history,
   recommendations,
   onOpenReady,
+  themeMode,
+  onThemeMode,
+  onExportJson,
+  onExportCsv,
 }: Props) {
+  const [exporting, setExporting] = useState(false);
+  const { install, installed } = useInstallPrompt();
+  const [ios, setIos] = useState(false);
+  useEffect(() => setIos(isIos()), []);
   const [draft, setDraft] = useState<UserProfile>(profile);
   const [name, setName] = useState(displayName);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | string>("idle");
@@ -373,6 +387,69 @@ export default function ProfilePanel({
           {status === "saving" ? "Kaydediliyor…" : "Profili kaydet"}
         </button>
       </div>
+
+      <section className="profile-section">
+        <h3>🌓 Görünüm</h3>
+        <div className="segmented small" role="radiogroup" aria-label="Tema">
+          {(
+            [
+              ["auto", "🖥️ Cihaza göre"],
+              ["light", "☀️ Açık"],
+              ["dark", "🌙 Koyu"],
+            ] as [ThemeMode, string][]
+          ).map(([m, label]) => (
+            <button key={m} type="button" className={themeMode === m ? "on" : ""} onClick={() => onThemeMode(m)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="profile-section">
+        <h3>📱 Telefona yükle</h3>
+        {installed ? (
+          <p className="hint">Trip Pin bu cihazda uygulama olarak açık. İnternet yokken de son görülen pinlerin ve haritan görünür.</p>
+        ) : install ? (
+          <>
+            <p className="hint">Ana ekrana ekle, uygulama gibi tam ekran açılsın. İnternet yokken de pinlerin görünür.</p>
+            <button type="button" className="primary" onClick={install}>
+              Ana ekrana ekle
+            </button>
+          </>
+        ) : ios ? (
+          <p className="hint">
+            Safari&apos;de alttaki <strong>Paylaş</strong> düğmesine (kare ve yukarı ok) dokun, sonra <strong>Ana Ekrana Ekle</strong>&apos;yi seç.
+          </p>
+        ) : (
+          <p className="hint">
+            Telefonda Chrome menüsünden (⋮) <strong>Ana ekrana ekle</strong> ya da <strong>Uygulamayı yükle</strong>&apos;yi seç. Bilgisayarda
+            adres çubuğundaki yükleme simgesini kullanabilirsin.
+          </p>
+        )}
+      </section>
+
+      <section className="profile-section data-export">
+        <h3>💾 Verilerim</h3>
+        <p className="muted">
+          Pinlerin, seyahatlerin, planların ve profilin bilgisayarına iner. JSON dosyası tam yedektir; CSV dosyası pinleri
+          Excel ya da Google E-Tablolar&apos;da açmak içindir. Fotoğrafların kendisi dosyaya dahil değildir.
+        </p>
+        <div className="row-btns">
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={async () => {
+              setExporting(true);
+              await onExportJson().finally(() => setExporting(false));
+            }}
+          >
+            ⬇️ Verilerimi indir (JSON)
+          </button>
+          <button type="button" onClick={onExportCsv}>
+            📄 Pinlerimi indir (CSV)
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

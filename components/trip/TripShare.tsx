@@ -83,9 +83,14 @@ export default function TripShare({ trip, ownerId, ownerName }: Props) {
       await shareOrCopy(s);
     });
 
+  const shareText = (s: Share) =>
+    s.role === "view" ? `${trip.title} seyahatime göz at` : `${trip.title} seyahatini birlikte planlayalım`;
+  const whatsapp = (s: Share) =>
+    window.open(`https://wa.me/?text=${encodeURIComponent(`📍 ${shareText(s)}\n${shareUrl(s)}`)}`, "_blank", "noopener");
+
   const shareOrCopy = async (s: Share) => {
     const url = shareUrl(s);
-    const text = s.role === "view" ? `${trip.title} seyahatime göz at` : `${trip.title} seyahatini birlikte planlayalım`;
+    const text = shareText(s);
     if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
       try {
         await navigator.share({ title: trip.title, text, url });
@@ -137,6 +142,9 @@ export default function TripShare({ trip, ownerId, ownerName }: Props) {
                 <div className="share-actions">
                   <button type="button" className="small primary-small" onClick={() => shareOrCopy(s)} disabled={busy}>
                     {copied === s.token ? "✓ Kopyalandı" : "Bağlantıyı paylaş"}
+                  </button>
+                  <button type="button" className="small whatsapp" onClick={() => whatsapp(s)}>
+                    WhatsApp
                   </button>
                   <button type="button" className="small" onClick={() => revoke(s)} disabled={busy}>
                     Bağlantıyı kapat

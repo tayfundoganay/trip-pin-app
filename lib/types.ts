@@ -1,5 +1,19 @@
 export type PinStatus = "visited" | "wishlist";
 
+/** Pinin türü (bkz. lib/categories.ts). */
+export type PinCategory =
+  | "city"
+  | "food"
+  | "cafe"
+  | "museum"
+  | "landmark"
+  | "nature"
+  | "beach"
+  | "stay"
+  | "shopping"
+  | "nightlife"
+  | "other";
+
 export interface Pin {
   id: string;
   name: string;
@@ -8,6 +22,8 @@ export interface Pin {
   lat: number;
   lng: number;
   status: PinStatus;
+  /** Yemek, müze, doğa… Boşsa kategorisiz. */
+  category?: PinCategory;
   country?: string;
   countryCode?: string;
   note?: string;
