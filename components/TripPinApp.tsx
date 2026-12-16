@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCloudList } from "@/lib/cloudList";
 import { reverseGeocode, type GeoResult } from "@/lib/geocode";
 import { newId, useLocalStorage } from "@/lib/storage";
+import { hasPreferences, useProfile } from "@/lib/profile";
+import { buildHistory, ruleBasedRecommender } from "@/lib/recommend";
 import { COUNTRIES } from "@/lib/countries";
 import type { ReadyTrip } from "@/lib/readyTrips";
 import { READY_TRIPS } from "@/lib/readyTrips";
@@ -19,6 +21,8 @@ import SidebarResizer, { SIDEBAR_DEFAULT } from "./SidebarResizer";
 import { DEFAULT_LAYERS, type FocusTarget, type MapLayers, type RouteLine } from "./MapView";
 import PinsPanel from "./PinsPanel";
 import PlanPanel from "./PlanPanel";
+import ProfilePanel, { Avatar } from "./ProfilePanel";
+import type { ReadyPersonalization } from "./ReadyTrips";
 import { useDuelInvite } from "./games/Duel";
 import GamesPanel from "./games/GamesPanel";
 import StatsPanel from "./StatsPanel";
@@ -29,7 +33,8 @@ const MapView = dynamic(() => import("./MapView"), {
   loading: () => <div className="map map-loading">Harita yükleniyor…</div>,
 });
 
-type Tab = "pins" | "trips" | "stats" | "plan" | "games";
+/** "profile" üst menüde değil, sağ üstteki avatar düğmesiyle açılır. */
+type Tab = "pins" | "trips" | "stats" | "plan" | "games" | "profile";
 
 const TABS: { id: Tab; label: string; short: string }[] = [
   { id: "pins", label: "Pinlerim", short: "Pinler" },
@@ -116,7 +121,31 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const [fitKey, setFitKey] = useState(0);
   const [tripView, setTripView] = useState<TripView>("done");
   const [readyPreviewId, setReadyPreviewId] = useState<string | null>(null);
-  const readyPreview = READY_TRIPS.find((r) => r.id === readyPreviewId)?.plan ?? null;
+  // Profil ve kişisel öneriler (kural tabanlı; bkz. lib/recommend.ts).
+  const profileStore = useProfile(user?.id ?? null);
+  const profile = profileStore.profile;
+  const displayName = (user ? user.displayName : profileStore.localName) || (user ? user.email.split("@")[0] : "");
+  const history = useMemo(() => buildHistory(pins, trips), [pins, trips]);
+  const recommendations = useMemo(() => ruleBasedRecommender.rank(READY_TRIPS, profile, history), [profile, history]);
+  const personalPlans = useMemo(
+    () => new Map(READY_TRIPS.map((rt) => [rt.id, ruleBasedRecommender.personalize(rt, profile, history)])),
+    [profile, history],
+  );
+  const [usePersonal, setUsePersonal] = useLocalStorage<boolean>("tripPin.readyPersonal.v1", true);
+  const readyPersonal: ReadyPersonalization = {
+    recs: new Map(recommendations.map((r) => [r.id, r])),
+    plans: personalPlans,
+    usePersonal,
+    onUsePersonal: setUsePersonal,
+    hasProfile: hasPreferences(profile),
+    onOpenProfile: () => setTab("profile"),
+  };
+  const readyPreview = useMemo(() => {
+    const rt = READY_TRIPS.find((r) => r.id === readyPreviewId);
+    if (!rt) return null;
+    const pp = personalPlans.get(rt.id);
+    return usePersonal && pp?.changes.length ? pp.plan : rt.plan;
+  }, [readyPreviewId, personalPlans, usePersonal]);
   const activeTrip = allTrips.find((t) => t.id === tripFilter) ?? null;
   const tripId = activeTrip?.id;
   const isSharedTrip = (id?: string) => !!id && sharedTripIds.has(id);
@@ -212,17 +241,17 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     setTripView("done");
   };
   // Hazır rotayı hayal seyahati olarak ekler; durakları "gitmek istiyorum" pinleri olarak bağlar.
-  const addReadyTrip = (rt: ReadyTrip) => {
+  const addReadyTrip = (rt: ReadyTrip, plan: TripPlan = rt.plan) => {
     const id = newId();
     const now = new Date().toISOString();
     setTrips((ts) => [
       ...ts,
-      { id, title: rt.plan.title, kind: "dream", templateId: rt.id, notes: rt.plan.summary, currency: "TRY", createdAt: now },
+      { id, title: plan.title, kind: "dream", templateId: rt.id, notes: plan.summary, currency: "TRY", createdAt: now },
     ]);
     const country = COUNTRIES[rt.countryCode]?.[0];
     setPins((ps) => [
       ...ps,
-      ...rt.plan.days.flatMap((d) =>
+      ...plan.days.flatMap((d) =>
         d.stops.map((s) => ({
           id: newId(),
           name: s.name,
@@ -348,12 +377,18 @@ export default function TripPinApp({ user, onSignOut }: Props) {
             </button>
           ))}
         </nav>
-        {user && (
-          <div className="account">
-            <span className="account-email" title={user.email}>{user.email}</span>
-            <button type="button" onClick={onSignOut}>Çıkış</button>
-          </div>
-        )}
+        <div className="account">
+          <button
+            type="button"
+            className={`profile-btn${tab === "profile" ? " on" : ""}`}
+            onClick={() => { setTab("profile"); setSheetOpen(true); }}
+            title="Profilim"
+          >
+            <Avatar profile={profile} name={displayName || "Gezgin"} size={28} />
+            <span className="account-email">{displayName || "Profilim"}</span>
+          </button>
+          {user && <button type="button" onClick={onSignOut}>Çıkış</button>}
+        </div>
       </header>
 
       {cloudError && (
@@ -414,6 +449,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               readyPreviewId={readyPreviewId}
               onReadyPreview={setReadyPreviewId}
               onAddReady={addReadyTrip}
+              readyPersonal={readyPersonal}
               trips={allTrips}
               pins={allPins}
               sharedWithMe={sharedNames}
@@ -435,6 +471,25 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               }}
             />
           )}
+          {tab === "profile" && (
+            <ProfilePanel
+              profile={profile}
+              loaded={profileStore.loaded}
+              displayName={displayName}
+              email={user?.email}
+              onSave={profileStore.save}
+              pins={pins}
+              trips={trips}
+              history={history}
+              recommendations={recommendations}
+              onOpenReady={(id) => {
+                setTab("trips");
+                setTripView("ready");
+                setTripFilterState(null);
+                setReadyPreviewId(id);
+              }}
+            />
+          )}
           {tab === "stats" && <StatsPanel pins={pins} trips={trips.filter((t) => t.kind !== "dream")} userId={user?.id ?? null} />}
           {tab === "games" && <GamesPanel visitedCountries={visitedCountries} user={user} inviteCode={inviteCode} onInviteHandled={clearInvite} />}
           {tab === "plan" && (
@@ -453,7 +508,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         <section className="map-wrap">
           <LayerControl layers={layers} onChange={setLayers} />
           <MapView
-            pins={tab === "plan" || tab === "stats" || tab === "games" ? pins : tab === "trips" && tripView === "ready" ? [] : visiblePins}
+            pins={tab === "plan" || tab === "stats" || tab === "games" || tab === "profile" ? pins : tab === "trips" && tripView === "ready" ? [] : visiblePins}
             heatPins={pins}
             layers={layers}
             wishCountries={wishCountries}

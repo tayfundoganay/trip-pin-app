@@ -5,8 +5,8 @@ import { formatMoney, sumByCurrency, totalIn, tripBudget, tripExpenses, type Rat
 import { formatKm, orderTripPins, routeSummary } from "@/lib/route";
 import { countryName } from "@/lib/stats";
 import type { ReadyTrip } from "@/lib/readyTrips";
-import type { Pin, Trip } from "@/lib/types";
-import ReadyTrips from "./ReadyTrips";
+import type { Pin, Trip, TripPlan } from "@/lib/types";
+import ReadyTrips, { type ReadyPersonalization } from "./ReadyTrips";
 import TripBudget from "./trip/TripBudget";
 import TripChecklist from "./trip/TripChecklist";
 import TripRoute from "./trip/TripRoute";
@@ -43,7 +43,9 @@ interface Props {
   /** Haritada önizlenen hazır rota. */
   readyPreviewId: string | null;
   onReadyPreview: (id: string | null) => void;
-  onAddReady: (rt: ReadyTrip) => void;
+  onAddReady: (rt: ReadyTrip, plan: TripPlan) => void;
+  /** Hazır rotaların profile göre puanı ve uyarlanmış hâlleri. */
+  readyPersonal?: ReadyPersonalization;
   onSelectPin: (id: string) => void;
   /** Başkasının benimle paylaştığı seyahatler: trip id → sahibinin adı. */
   sharedWithMe: Map<string, string>;
@@ -84,6 +86,7 @@ export default function TripsPanel({
   readyPreviewId,
   onReadyPreview,
   onAddReady,
+  readyPersonal,
   sharedWithMe,
   onLeave,
   owner,
@@ -158,6 +161,7 @@ export default function TripsPanel({
           previewId={readyPreviewId}
           onPreview={onReadyPreview}
           onAdd={onAddReady}
+          personal={readyPersonal}
           onOpenTrip={(id) => {
             onView("dream");
             onOpen(id);

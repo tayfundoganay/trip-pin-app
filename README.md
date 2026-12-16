@@ -26,6 +26,14 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
   gidince "Bu seyahate gittim" ile gerçekleşmiş seyahate çevrilir, bağlı yerler "Gittim" olur
 - **Hazır rotalar:** 10 hazır seyahat kartı (İstanbul, Kapadokya, Ege, Roma, Paris, Barselona, Amsterdam, Prag, Londra, Tokyo–Kyoto);
   gün gün duraklar haritada önizlenir, tek dokunuşla hayallere eklenir (`lib/readyTrips.ts`)
+- **Profil:** sağ üstteki avatardan açılır. Görünen ad, avatar (emoji + renk), memleket ve ülke, doğum yılı, diller, hayalindeki yer, kısa tanıtım;
+  seyahat tarzı olarak ilgi alanları (doğa, tarih, yeme-içme, deniz, gece hayatı, sanat, mimari…), bütçe, tempo, yol arkadaşı, sevilen mevsimler,
+  ideal süre ve "gitmediğim ülkeleri öne çıkar" tercihi. Giriş yapılmışsa hesabın kullanıcı verisinde saklanır (ek tablo/SQL gerekmez)
+- **Kişisel rota önerileri:** hazır rotalar profile ve geçmişe göre puanlanır (%0–100) ve "Sana uygun" sırasıyla listelenir;
+  her rotada "Neden önerildi?" açıklaması, gezilen (✓ gittin) ve istek listesindeki (★ listende) duraklar işaretlenir.
+  "Sana göre uyarlanmış" rota daha önce gidilen yerleri çıkarır, ilgi alanına uyan ek duraklar koyar, tempoya göre kısaltır/uzatır ve bütçeye göre ipucu ekler.
+  Motor kural tabanlıdır ve tarayıcıda çalışır (`lib/recommend.ts`, rota özellikleri `lib/readyTripFit.ts`); `Recommender` arayüzü ve
+  `recommendationContext()` ile ileride yapay zeka servisine bağlanabilir
 - **Kıta istatistikleri:** kıta → ülke → şehir şeklinde açılır kapanır liste, ülke başına gezilen şehir sayısı; gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),
   gezilen ülkeler haritada boyanır (ülke sınırları: Natural Earth 1:50m, hafifçe sadeleştirilmiş, `scripts/build-countries.py`; boyama altlık haritanın su katmanının altında kaldığı için kıyılar haritayla birebir çakışır; kıta eşlemesi: mledoze/countries)
 - **Oyunlar:** bayrak, mutfak, neyle meşhur (ve tersi), simge yapılar, başkentler, para ve dil, silüet, haritada bul (km sapmasına göre puan)
