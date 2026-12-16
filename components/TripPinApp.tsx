@@ -36,6 +36,7 @@ import { DEFAULT_LAYERS, type FocusTarget, type MapLayers, type RouteLine } from
 import PinsPanel from "./PinsPanel";
 import PlanPanel from "./PlanPanel";
 import ProfilePanel, { Avatar } from "./ProfilePanel";
+import { deleteAccount } from "@/lib/account";
 import type { ReadyPersonalization } from "./ReadyTrips";
 import FriendsPanel, { type FriendOnMap } from "./FriendsPanel";
 import { useDuelInvite } from "./games/Duel";
@@ -725,6 +726,15 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onExportCsv={() => downloadPinsCsv(pins, trips)}
               onCreateDreamTrip={createDreamTrip}
               onOpenTrip={(id) => openTrip(id)}
+              onDeleteAccount={
+                user && onSignOut
+                  ? async () => {
+                      const err = await deleteAccount();
+                      if (!err) onSignOut();
+                      return err;
+                    }
+                  : undefined
+              }
               onOpenReady={(id) => {
                 setTab("trips");
                 setTripView("ready");
