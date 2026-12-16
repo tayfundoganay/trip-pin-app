@@ -35,7 +35,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
   Motor kural tabanlıdır ve tarayıcıda çalışır (`lib/recommend.ts`, rota özellikleri `lib/readyTripFit.ts`); `Recommender` arayüzü ve
   `recommendationContext()` ile ileride yapay zeka servisine bağlanabilir
 - **Kıta istatistikleri:** kıta → ülke → şehir şeklinde açılır kapanır liste, ülke başına gezilen şehir sayısı; gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),
-  gezilen ülkeler haritada boyanır (ülke sınırları: Natural Earth 1:50m, hafifçe sadeleştirilmiş, `scripts/build-countries.py`; boyama altlık haritanın su katmanının altında kaldığı için kıyılar haritayla birebir çakışır; kıta eşlemesi: mledoze/countries)
+  gezilen ülkeler haritada boyanır (ülke sınırları: Natural Earth 1:10m, ülke başına ayrı dosya ve yalnızca boyanan ülkeler indirilir; oyunlar için tek dosyada 1:50m; `scripts/build-countries.py`; boyama altlık haritanın su katmanının altında kaldığı için kıyılar haritayla birebir çakışır; kıta eşlemesi: mledoze/countries)
 - **Oyunlar:** bayrak, mutfak, neyle meşhur (ve tersi), simge yapılar, başkentler, para ve dil, silüet, haritada bul (km sapmasına göre puan)
   ve karışık mod. Hepsinde kıta/gezilen ülke filtresi, zorluk, seri bonusu, haftalık ve tüm zamanlar liderlik tablosu, oda koduyla canlı düello.
   Oyunlar sekmesinin başında herkese aynı gelen "Günün sorusu" var. İçerik genel bilinen 67 ülkeyle sınırlı (`lib/games/facts.ts`);
