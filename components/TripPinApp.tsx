@@ -7,6 +7,7 @@ import { reverseGeocode, type GeoResult } from "@/lib/geocode";
 import { newId, useLocalStorage } from "@/lib/storage";
 import { downloadAllJson, downloadPinsCsv } from "@/lib/exportData";
 import { useOnline } from "@/lib/pwa";
+import { isMobileLayout, useSheetDrag, useSheetKeyboard } from "@/lib/mobileSheet";
 import { useTheme } from "@/lib/theme";
 import { hasPreferences, useProfile } from "@/lib/profile";
 import { buildHistory, ruleBasedRecommender } from "@/lib/recommend";
@@ -139,6 +140,18 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const [activePlan, setActivePlan] = useState<TripPlan | null>(null);
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const [sheetOpen, setSheetOpen] = useState(true);
+  const sheetRef = useRef<HTMLElement>(null);
+  const typing = useSheetKeyboard(sheetRef);
+  // Mobilde panel tutamaktan sürüklenir: kapalı (harita tam), açık ya da tam ekran.
+  const [sheetFull, setSheetFull] = useState(false);
+  const sheetDrag = useSheetDrag(
+    sheetRef,
+    (s) => {
+      setSheetOpen(s !== "closed");
+      setSheetFull(s === "full");
+    },
+    tab === "games" ? 0.86 : 0.62,
+  );
   /** Seçili seyahat: haritada ve pin listesinde yalnızca onun pinleri gösterilir. */
   const [tripFilter, setTripFilterState] = useState<string | null>(null);
   const [fitKey, setFitKey] = useState(0);
@@ -404,36 +417,23 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     [setPins, shared.setPins, sharedTripIds, tripId, logPin],
   );
 
+  // Haritaya dokunmak doğrudan pin eklemez (gezinirken istemeden pin oluşmasın): nokta, aramadaki gibi
+  // bir kartla gösterilir; pin yalnızca karttaki "Gittim" / "Gitmek istiyorum" ile eklenir.
+  const mapTapRef = useRef(0);
   const handleMapClick = useCallback(
     async (lat: number, lng: number) => {
       if (tab !== "pins" && !(tab === "trips" && tripId)) return;
-      const id = newId();
-      const pin: Pin = {
-        id,
-        name: "Yeni yer",
-        lat,
-        lng,
-        status: activeTrip && tripStatus(activeTrip) !== "done" ? "wishlist" : "visited",
-        tripId,
-        createdAt: new Date().toISOString(),
-      };
-      const set = setPinsOf(tripId);
-      set((ps) => [...ps, pin]);
-      setSelectedPinId(id);
-      if (tab === "pins") setSheetOpen(true);
+      const tap = ++mapTapRef.current;
+      setSearchHit({ name: "Yeni yer", displayName: "Konum bilgisi alınıyor…", lat, lng });
       const info = await reverseGeocode(lat, lng);
-      if (info) {
-        logPin(info.name, pin.status, info.countryCode, info.country);
-        set((ps) =>
-          ps.map((p) =>
-            p.id === id && p.name === "Yeni yer"
-              ? { ...p, name: info.name, nameEn: info.nameEn, country: info.country, countryCode: info.countryCode }
-              : p,
-          ),
-        );
-      }
+      if (tap !== mapTapRef.current) return;
+      setSearchHit((cur) =>
+        cur && cur.lat === lat && cur.lng === lng
+          ? info ?? { name: "Yeni yer", displayName: "Yer adı bulunamadı; pini ekledikten sonra adını yazabilirsin.", lat, lng }
+          : cur,
+      );
     },
-    [tab, setPins, shared.setPins, sharedTripIds, tripId, activeTrip?.kind, logPin],
+    [tab, tripId],
   );
 
   const pinSetterFor = (id: string) => (shared.pins.some((p) => p.id === id) ? shared.setPins : setPins);
@@ -458,7 +458,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
 
   // İstatistikten haritaya: mobilde paneli indir ki harita görünsün; masaüstünde panel yerinde kalır.
   const revealMap = () => {
-    if (window.matchMedia("(max-width: 760px)").matches) setSheetOpen(false);
+    if (isMobileLayout()) setSheetOpen(false);
   };
   const showPinFromStats = (id: string) => {
     const p = pins.find((x) => x.id === id);
@@ -579,10 +579,20 @@ export default function TripPinApp({ user, onSignOut }: Props) {
 
       <main className="layout">
         <aside
-          className={`sidebar${sheetOpen ? " open" : ""}${tab === "games" ? " tall" : ""}`}
+          ref={sheetRef}
+          className={`sidebar${sheetOpen ? " open" : ""}${sheetOpen && sheetFull ? " full" : ""}${tab === "games" ? " tall" : ""}${typing ? " typing" : ""}`}
           style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}
         >
-          <button type="button" className="sheet-handle" onClick={() => setSheetOpen((o) => !o)} aria-label="Paneli aç/kapat">
+          <button
+            type="button"
+            className="sheet-handle"
+            {...sheetDrag}
+            onClick={() => {
+              setSheetOpen((o) => !o);
+              setSheetFull(false);
+            }}
+            aria-label="Paneli aç/kapat (sürükleyerek boyutlandır)"
+          >
             <span />
           </button>
           {tab === "pins" && (
@@ -695,8 +705,9 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         </aside>
         <SidebarResizer width={sidebarWidth} onChange={setSidebarWidth} />
         <section className="map-wrap">
-          <LayerControl layers={layers} onChange={setLayers} />
+          <LayerControl layers={layers} onChange={setLayers} onOpen={revealMap} />
           <MapSearch
+            onActivate={revealMap}
             selected={searchHit}
             onSelect={(r) => {
               setSearchHit(r);

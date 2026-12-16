@@ -431,7 +431,7 @@ export default function TripsPanel({
                           </span>
                           {tripPins.length === 0 && (
                             <small className="muted">
-                              {unlinked.length > 0 ? "Aşağıdan bir pin seç ya da bu" : "Bu"} seyahat açıkken haritaya tıklayarak yeni yer ekle.
+                              {unlinked.length > 0 ? "Aşağıdan bir pin seç ya da bu" : "Bu"} seyahat açıkken haritada bir yere dokunup çıkan karttan yeni yer ekle.
                             </small>
                           )}
                           <ul>

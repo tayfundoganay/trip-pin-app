@@ -1115,7 +1115,7 @@ button.link.danger-link { color: var(--danger); font-size: .8rem; align-self: fl
 
 /* Görev dağılımı */
 .checklist li.task { flex-direction: column; align-items: stretch; gap: 4px; }
-.task-main { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.task-main { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 26px; font-size: .8rem; }
 .task-meta select, .task-meta input[type="date"] { font-size: .78rem; padding: 3px 6px; width: auto; min-width: 0; }
 .task-meta .due { font-weight: 600; color: var(--muted); }
@@ -1222,3 +1222,69 @@ button.link.danger-link { color: var(--danger); font-size: .8rem; align-self: fl
 .anim-actions { justify-content: center; }
 .anim-result { display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .anim-video { width: 100%; max-height: 40vh; border-radius: 10px; background: #000; }
+
+/* ───────────── Mobil uyum (telefon) ─────────────
+   Dokunma alanları en az ~36px, yazı alanları 16px (iOS odaklanınca yakınlaştırmasın),
+   sekmeler ikinci satırda tam genişlikte, harita öğeleri alttaki panelin altında kalır. */
+@media (max-width: 760px) {
+  /* iPhone'da ana ekrandan açılınca durum çubuğu ve çentik payı */
+  .topbar {
+    flex-wrap: wrap; row-gap: 6px;
+    padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left));
+  }
+  .brand { order: 1; }
+  .account { order: 2; margin-left: auto; gap: 6px; }
+  .tabs { order: 3; flex: 1 0 100%; overflow-x: visible; padding: 3px; gap: 2px; }
+  .tabs button {
+    flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 4px 3px; font-size: .8rem;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .account button { min-height: 34px; }
+  .theme-btn { min-width: 38px; }
+  .profile-btn { padding: 2px !important; border-radius: 50% !important; }
+
+  /* Harita (işaretçiler, telif yazısı) panelin üstüne binmesin; telif yazısı kapalı panelin üstünde kalsın */
+  .map-wrap { z-index: 1; }
+  .map-wrap .maplibregl-ctrl-bottom-left,
+  .map-wrap .maplibregl-ctrl-bottom-right { bottom: 44px; }
+
+  .sidebar { padding-bottom: env(safe-area-inset-bottom); overscroll-behavior: contain; }
+  /* Panel yüksekliğiyle açılıp kapanır (tutamaktan sürüklenebilir): kapalıyken yalnızca tutamak şeridi kalır */
+  .sidebar { transform: none !important; transition: height .25s ease; }
+  .sidebar:not(.open) { height: 44px; overflow: hidden; }
+  .sidebar.open.full { height: 100%; }
+  .sidebar.dragging { transition: none; user-select: none; }
+  .sheet-handle { touch-action: none; cursor: grab; }
+  /* Klavye açıkken panel tam boy olur; iOS'ta klavyenin kapladığı kadar alttan boşluk bırakılır */
+  .sidebar.typing { height: 100%; transition: none; padding-bottom: calc(var(--kb-inset, 0px) + 16px); }
+
+  /* Seyahat bölümleri: yana kaydırmak yerine satırlara sarılır, hepsi görünür */
+  .trip-sections { flex-wrap: wrap; overflow-x: visible; gap: 6px; }
+  .trip-sections button { flex: 1 0 auto; min-height: 36px; }
+
+  /* Dokunma alanları */
+  button.small { min-height: 34px; min-width: 34px; padding: 6px 10px; }
+  .chip, .layer-chips .chip, .cat-chips .chip, .country-list .chip { min-height: 34px; padding-block: 6px; }
+  .segmented button, .filter button { min-height: 38px; }
+  button.small.link, .small-link { min-height: 32px; display: inline-flex; align-items: center; }
+  button.link { padding-block: 6px; }
+  .sheet-handle { height: 36px; }
+  .person-chip button { min-width: 28px; min-height: 28px; }
+  .msc-close { min-width: 36px; min-height: 36px; }
+  .layer-toggle { min-width: 40px; min-height: 40px; }
+  .layer-row { min-height: 36px; }
+  /* Katmanlar menüsü kapalı panelin ve telif yazısının üstünde biter */
+  .layer-panel { max-height: calc(100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .color-picker { flex-wrap: wrap; gap: 10px; }
+  .color-picker button { width: 32px; height: 32px; }
+  .avatar-picker button { width: 40px; height: 40px; }
+  input[type="checkbox"], input[type="radio"] { width: 20px !important; height: 20px; flex: none; }
+  .checklist li { min-height: 38px; }
+
+  /* Yazı alanları en az 16px: iOS Safari odaklanınca sayfayı yakınlaştırmasın */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select, textarea { font-size: 16px !important; min-height: 40px; }
+  .doc-meta select, .doc-meta input, .task-meta select, .task-meta input[type="date"], .expense-payer select, .sort-row select {
+    min-height: 34px; padding: 4px 8px !important;
+  }
+}
