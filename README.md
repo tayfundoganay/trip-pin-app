@@ -102,10 +102,10 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 2. **SQL Editor → New query** bölümüne [`supabase/schema.sql`](supabase/schema.sql) dosyasının içeriğini yapıştırıp **Run** de.
    Bu, `pins`, `plans` ve `trips` tablolarını oluşturur; her kullanıcı yalnızca kendi satırlarını görebilir (Row Level Security).
    Oyunların liderlik tablosu için `quiz_scores` tablosu da oluşur: giriş yapan herkes okuyabilir, skoru istemci doğrudan yazamaz.
-   Sıralamalı turlar için [`supabase/migrations/010_quiz_sessions.sql`](supabase/migrations/010_quiz_sessions.sql) ve ardından
-   [`supabase/migrations/011_quiz_bank.sql`](supabase/migrations/011_quiz_bank.sql) dosyalarını çalıştır: soruları sunucu seçer,
+   Sıralamalı turlar için [`supabase/migrations/011_quiz_sessions.sql`](supabase/migrations/011_quiz_sessions.sql) ve ardından
+   [`supabase/migrations/012_quiz_bank.sql`](supabase/migrations/012_quiz_bank.sql) dosyalarını çalıştır: soruları sunucu seçer,
    her cevabı sunucu saatiyle puanlar ve skoru kendisi yazar. Soru verisi (`lib/games/facts.ts`) değişince
-   `node scripts/build-quiz-bank.mjs` ile 011 yeniden üretilip tekrar çalıştırılır.
+   `node scripts/build-quiz-bank.mjs` ile 012 yeniden üretilip tekrar çalıştırılır.
    Canlı düello Supabase Realtime (broadcast + presence) kullanır; tablo veya ek ayar gerekmez.
    Fotoğraflar ve seyahat paylaşımı için [`supabase/migrations/005_photos_sharing.sql`](supabase/migrations/005_photos_sharing.sql) dosyasını da çalıştır
    (paylaşım tabloları, ortaklar için RLS kuralları, `trip-photos` Storage kovası ve kuralları).

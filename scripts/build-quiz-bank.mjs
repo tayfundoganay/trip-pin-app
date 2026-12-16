@@ -1,4 +1,4 @@
-// Liderlik tablosunun sunucu tarafı soru bankasını üretir: supabase/migrations/011_quiz_bank.sql
+// Liderlik tablosunun sunucu tarafı soru bankasını üretir: supabase/migrations/012_quiz_bank.sql
 // lib/games/facts.ts, countries.ts ya da oyunların soru türleri değişince çalıştır:
 //   node scripts/build-quiz-bank.mjs
 // ve üretilen SQL'i Supabase'de yeniden çalıştır (eski banka silinip yenisi yazılır).
@@ -23,7 +23,7 @@ try {
   const sql = [
     "-- Trip Pin: liderlik tablosu soru bankası. OTOMATİK ÜRETİLDİ, elle değiştirme:",
     "--   node scripts/build-quiz-bank.mjs",
-    "-- 010_quiz_sessions.sql'den sonra çalıştır. Soru verisi değişince yeniden üretilip çalıştırılır.",
+    "-- 011_quiz_sessions.sql'den sonra çalıştır. Soru verisi değişince yeniden üretilip çalıştırılır.",
     "-- Supabase panelinde: SQL Editor → New query → bu dosyanın tamamını yapıştır → Run. Tekrar çalıştırmak güvenlidir.",
     "",
     "begin;",
@@ -39,8 +39,8 @@ try {
     "commit;",
     "",
   ].join("\n");
-  writeFileSync(join(root, "supabase/migrations/011_quiz_bank.sql"), sql);
-  console.log(`011_quiz_bank.sql: ${bank.length} soru`);
+  writeFileSync(join(root, "supabase/migrations/012_quiz_bank.sql"), sql);
+  console.log(`012_quiz_bank.sql: ${bank.length} soru`);
 } finally {
   rmSync(out, { recursive: true, force: true });
 }

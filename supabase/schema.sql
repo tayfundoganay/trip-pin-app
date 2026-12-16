@@ -83,7 +83,7 @@ create policy "quiz_scores: herkes okur" on public.quiz_scores
   using (true);
 
 -- Skorlar istemciden doğrudan yazılamaz; sunucudaki oyun oturumu yazar:
--- migrations/010_quiz_sessions.sql ve 011_quiz_bank.sql dosyalarını da çalıştır.
+-- migrations/011_quiz_sessions.sql ve 012_quiz_bank.sql dosyalarını da çalıştır.
 grant select on public.quiz_scores to authenticated;
 
 -- Pin fotoğrafları (Storage) ve seyahat paylaşımı için migrations/005_photos_sharing.sql dosyasını da çalıştır.

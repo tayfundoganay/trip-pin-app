@@ -1,6 +1,6 @@
 -- Trip Pin: liderlik tablosu soru bankası. OTOMATİK ÜRETİLDİ, elle değiştirme:
 --   node scripts/build-quiz-bank.mjs
--- 010_quiz_sessions.sql'den sonra çalıştır. Soru verisi değişince yeniden üretilip çalıştırılır.
+-- 011_quiz_sessions.sql'den sonra çalıştır. Soru verisi değişince yeniden üretilip çalıştırılır.
 -- Supabase panelinde: SQL Editor → New query → bu dosyanın tamamını yapıştır → Run. Tekrar çalıştırmak güvenlidir.
 
 begin;

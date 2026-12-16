@@ -50,11 +50,11 @@ function friendlyError(err: { code?: string; message?: string }) {
 }
 
 export const SESSION_MISSING =
-  "Liderlik tablosu güncelleniyor: bu tur sıralamaya girmeyecek. (Supabase'de supabase/migrations/010_quiz_sessions.sql ve 011_quiz_bank.sql çalıştırılmalı.)";
+  "Liderlik tablosu güncelleniyor: bu tur sıralamaya girmeyecek. (Supabase'de supabase/migrations/011_quiz_sessions.sql ve 012_quiz_bank.sql çalıştırılmalı.)";
 
 function sessionError(err: { code?: string; message?: string }) {
   const m = err.message ?? "";
-  // Fonksiyon ya da tablo yok: 010/011 henüz çalıştırılmamış.
+  // Fonksiyon ya da tablo yok: 011/012 henüz çalıştırılmamış.
   if (err.code === "PGRST202" || err.code === "42883" || err.code === "42P01" || /quiz_invalid: geçersiz oyun/.test(m)) return SESSION_MISSING;
   if (/quiz_rate_limit/.test(m)) return "Son bir saatte çok fazla tur oynadın; bu tur sıralamaya girmeyecek.";
   if (/quiz_session: oturumun süresi doldu/.test(m)) return "Tur çok uzun sürdü; skor liderlik tablosuna gönderilmedi.";

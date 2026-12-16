@@ -1,11 +1,11 @@
 -- Trip Pin: liderlik tablosu hilesini kapatır (roadmap A1).
 -- Supabase panelinde: SQL Editor → New query → bu dosyanın tamamını yapıştır → Run. Tekrar çalıştırmak güvenlidir.
--- 003_quiz_scores.sql ve 004_more_games.sql daha önce çalıştırılmış olmalı. Ardından 011_quiz_bank.sql çalıştırılır.
+-- 003_quiz_scores.sql ve 004_more_games.sql daha önce çalıştırılmış olmalı. Ardından 012_quiz_bank.sql çalıştırılır.
 --
 -- Sorun: uygulama skoru doğrudan quiz_scores tablosuna yazıyordu; herkes tarayıcıdan istediği puanı
 -- (ör. 2000/2000) ekleyebiliyordu.
 -- Çözüm: quiz_scores'a doğrudan yazma izni kaldırılır. Skor yalnızca sunucudaki oyun oturumuyla yazılır:
---   quiz_start   → sunucu turun sorularını soru bankasından (011) seçer, oturumu açar.
+--   quiz_start   → sunucu turun sorularını soru bankasından (012) seçer, oturumu açar.
 --   quiz_show    → soru ekrana geldi (sunucu saatiyle süre ölçümü başlar).
 --   quiz_answer  → sunucu cevabı doğru cevapla karşılaştırır, süreyi kendi saatine göre sınırlar, puanı hesaplar.
 --   quiz_finish  → bütün sorular cevaplandıysa sunucunun hesapladığı skor quiz_scores'a yazılır (oturum başına bir kez).
