@@ -24,7 +24,7 @@ export interface Friendship {
   created_at: string;
 }
 
-export type ActivityKind = "pin_visited" | "pin_wish" | "country_new" | "trip_done" | "trip_dream";
+export type ActivityKind = "pin_visited" | "pin_wish" | "country_new" | "trip_done" | "trip_dream" | "trip_planned";
 
 export interface Activity {
   id: number;

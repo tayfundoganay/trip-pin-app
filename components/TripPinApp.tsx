@@ -328,6 +328,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   // Hayal seyahatine tarih verip Yaklaşan'a taşır; bağlı yerler "gitmek istiyorum" olarak kalır.
   const planTrip = (id: string, startDate: string, endDate?: string) => {
     const t = trips.find((x) => x.id === id);
+    if (t && user) logActivity("trip_planned", { title: t.title });
     setTrips((ts) => ts.map((x) => (x.id === id ? { ...x, kind: undefined, startDate, endDate } : x)));
     setTripView(viewOf({ ...(t as Trip), kind: undefined, startDate, endDate }));
   };

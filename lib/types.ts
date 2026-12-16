@@ -85,6 +85,16 @@ export interface TripDoc {
   addedAt: string;
 }
 
+/** Hesaplaşmada bir kişinin diğerine yaptığı ödeme. */
+export interface Settlement {
+  id: string;
+  from: string;
+  to: string;
+  amount: number;
+  currency: string;
+  at: string;
+}
+
 /** Seyahat hatırlatması. */
 export interface Reminder {
   id: string;
@@ -100,6 +110,19 @@ export interface ChecklistItem {
   done: boolean;
   /** "pack": bavul listesi, "todo": yapılacaklar. */
   list: "pack" | "todo";
+  /** Görevi üstlenen kişi (kullanıcı ya da Traveler id'si) ve atandığı andaki adı. */
+  assignee?: string;
+  assigneeName?: string;
+  /** Son tarih (YYYY-MM-DD). */
+  due?: string;
+  /** Tamamlayan kişi ve zamanı (ekipteki herkes "son gelişmeler"de görür). */
+  doneBy?: string;
+  doneByName?: string;
+  doneAt?: string;
+  /** Tamamlayanın girdiği ayrıntı: otel adı, uçuş kodu, rezervasyon no… */
+  detail?: string;
+  /** Göreve bağlı harcama (Trip.expenses içindeki id). */
+  expenseId?: string;
 }
 
 /** Rota süresi tahmininde kullanılan ulaşım şekli. "auto": mesafeye göre seçilir. */
@@ -134,6 +157,8 @@ export interface Trip {
   /** Bilet, rezervasyon gibi belgeler. */
   documents?: TripDoc[];
   reminders?: Reminder[];
+  /** Hesaplaşmada "ödendi" diye kapatılan ödemeler. */
+  settlements?: Settlement[];
   createdAt: string;
 }
 

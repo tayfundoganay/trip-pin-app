@@ -16,7 +16,7 @@ import {
 import { listMembers } from "@/lib/sharing";
 import { settleUp, splitBalances } from "@/lib/split";
 import { newId } from "@/lib/storage";
-import type { Expense, ExpenseCategory, Traveler, Trip } from "@/lib/types";
+import type { Expense, ExpenseCategory, Settlement, Traveler, Trip } from "@/lib/types";
 import CurrencyConverter from "./CurrencyConverter";
 
 interface Props {
@@ -199,6 +199,7 @@ export default function TripBudget({ trip, onUpdate, rates, displayCurrency, onD
         me={me ?? null}
         owner={owner ?? null}
         onTravelers={(list) => onUpdate({ travelers: list })}
+        onSettlements={(list) => onUpdate({ settlements: list })}
       />
 
       <form className="expense-form" onSubmit={add}>
@@ -333,10 +334,11 @@ interface SplitProps {
   me: Traveler | null;
   owner: Traveler | null;
   onTravelers: (list: Traveler[]) => void;
+  onSettlements: (list: Settlement[]) => void;
 }
 
 /** Masrafı kişilere bölüştürme: kim ödedi, kime ne düşüyor, kim kime ne kadar göndermeli. */
-function SplitSection({ trip, expenses, rates, displayCurrency, me, owner, onTravelers }: SplitProps) {
+function SplitSection({ trip, expenses, rates, displayCurrency, me, owner, onTravelers, onSettlements }: SplitProps) {
   const travelers = trip.travelers ?? [];
   const [open, setOpen] = useState(travelers.length >= 2);
   const [name, setName] = useState("");
@@ -372,7 +374,8 @@ function SplitSection({ trip, expenses, rates, displayCurrency, me, owner, onTra
     onTravelers(travelers.filter((x) => x.id !== t.id));
   };
 
-  const { list, unassigned, unconverted } = splitBalances(travelers, expenses, displayCurrency, rates);
+  const settlements = trip.settlements ?? [];
+  const { list, unassigned, unconverted } = splitBalances(travelers, expenses, displayCurrency, rates, settlements);
   const transfers = settleUp(list);
   const nameOf = (id: string) => travelers.find((t) => t.id === id)?.name ?? "?";
 
@@ -448,12 +451,47 @@ function SplitSection({ trip, expenses, rates, displayCurrency, me, owner, onTra
               {transfers.map((t, i) => (
                 <div key={i} className="transfer">
                   <strong>{nameOf(t.from)}</strong> → <strong>{nameOf(t.to)}</strong>
-                  <span>{formatMoney(Math.round(t.amount), displayCurrency)}</span>
+                  <span className="amt">{formatMoney(Math.round(t.amount), displayCurrency)}</span>
+                  <button
+                    type="button"
+                    className="small"
+                    onClick={() =>
+                      onSettlements([
+                        ...settlements,
+                        {
+                          id: newId(),
+                          from: t.from,
+                          to: t.to,
+                          amount: Math.round(t.amount * 100) / 100,
+                          currency: displayCurrency,
+                          at: new Date().toISOString(),
+                        },
+                      ])
+                    }
+                  >
+                    ✓ Ödendi
+                  </button>
                 </div>
               ))}
             </div>
           ) : (
             list.some((b) => b.paid > 0) && <small className="muted">Herkes payına düşeni ödemiş. 🎉</small>
+          )}
+          {settlements.length > 0 && (
+            <div className="transfers">
+              <span className="label">Yapılan ödemeler</span>
+              {settlements.map((s) => (
+                <div key={s.id} className="transfer paid">
+                  <span>
+                    ✓ <strong>{nameOf(s.from)}</strong> → <strong>{nameOf(s.to)}</strong>
+                  </span>
+                  <span className="amt">{formatMoney(Math.round(s.amount), s.currency)}</span>
+                  <button type="button" className="link small-link" onClick={() => onSettlements(settlements.filter((x) => x.id !== s.id))}>
+                    Geri al
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
           {unassigned > 0 && <small className="muted">Ödeyeni seçilmemiş {unassigned} harcama hesaba katılmadı (aşağıdaki listeden seçebilirsin).</small>}
           {unconverted > 0 && <small className="muted">{unconverted} harcama kur alınamadığı için hesaba katılmadı.</small>}

@@ -250,3 +250,57 @@ export function useSharedTrips(userId: string | null) {
 
   return { trips, setTrips, pins, setPins, ownerOf, ownerNames, leave, reload, error, clearError };
 }
+
+export type AddFriendResult = { status: "added" | "not_found" | "not_friend"; name?: string | null };
+
+/** Arkadaşlar listesindeki birini davet bağlantısı olmadan seyahate ortak yapar (bkz. 007_trip_friends.sql). */
+export async function addTripFriend(tripId: string, friendId: string): Promise<AddFriendResult> {
+  if (!supabase) throw new Error("no-supabase");
+  const { data, error } = await supabase.rpc("add_trip_friend", { p_trip: tripId, p_friend: friendId });
+  if (error) throw error;
+  return data as AddFriendResult;
+}
+
+export interface TripPerson {
+  id: string;
+  name: string;
+  /** Seyahatin sahibi mi? */
+  owner?: boolean;
+  /** Hesabıyla seyahate ortak olan kişi mi? (bütçeye elle eklenen kişilerden ayırmak için) */
+  member?: boolean;
+}
+
+/**
+ * Seyahatteki kişiler: sahibi, ortaklar ve bütçe bölüşmeye elle eklenen kişiler.
+ * Görev dağılımında kullanılır. Giriş yapılmamışsa yalnızca bütçedeki kişiler döner.
+ */
+export function useTripPeople(trip: Trip | null, owner: { id: string; name: string } | null, reloadKey = 0): TripPerson[] {
+  const [members, setMembers] = useState<TripMember[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    if (!owner || !trip) {
+      setMembers([]);
+      return;
+    }
+    listMembers(trip.id, owner.id)
+      .then((m) => !cancelled && setMembers(m))
+      .catch(() => !cancelled && setMembers([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [trip?.id, owner?.id, reloadKey]);
+  return useMemo(() => {
+    const out: TripPerson[] = [];
+    const seen = new Set<string>();
+    const push = (p: TripPerson) => {
+      if (seen.has(p.id)) return;
+      seen.add(p.id);
+      out.push(p);
+    };
+    if (!trip) return out;
+    if (owner) push({ id: owner.id, name: owner.name, owner: true });
+    for (const m of members) push({ id: m.member_id, name: m.member_name ?? "Adsız", member: true });
+    for (const t of trip.travelers ?? []) push({ id: t.id, name: t.name });
+    return out;
+  }, [trip, owner?.id, owner?.name, members]);
+}

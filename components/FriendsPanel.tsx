@@ -84,6 +84,8 @@ function activityText(a: Activity, me: boolean) {
       };
     case "trip_done":
       return { icon: "✅", text: `${v("bir seyahati tamamladı", "bir seyahati tamamladın")}: ${a.data.title ?? ""}` };
+    case "trip_planned":
+      return { icon: "🗓️", text: `${v("yeni bir seyahat planladı", "yeni bir seyahat planladın")}: ${a.data.title ?? ""}` };
     case "trip_dream":
       return { icon: "✨", text: `${v("yeni bir hayal seyahati ekledi", "yeni bir hayal seyahati ekledin")}: ${a.data.title ?? ""}` };
   }

@@ -10,6 +10,9 @@ import type { Pin, Trip, TripPlan } from "@/lib/types";
 import ReadyTrips, { type ReadyPersonalization } from "./ReadyTrips";
 import TripBudget from "./trip/TripBudget";
 import TripChecklist from "./trip/TripChecklist";
+import TripCrew from "./trip/TripCrew";
+import { useTripPeople } from "@/lib/sharing";
+import { openTasksOf } from "@/lib/tasks";
 import TripDocs from "./trip/TripDocs";
 import TripReminders from "./trip/TripReminders";
 import TripWeather from "./trip/TripWeather";
@@ -17,10 +20,11 @@ import TripRoute from "./trip/TripRoute";
 import TripShare from "./trip/TripShare";
 import TripTimeline from "./trip/TripTimeline";
 
-type Section = "info" | "journal" | "route" | "weather" | "budget" | "list" | "docs" | "reminders" | "share";
+type Section = "info" | "crew" | "journal" | "route" | "weather" | "budget" | "list" | "docs" | "reminders" | "share";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "info", label: "Bilgi" },
+  { id: "crew", label: "Ekip" },
   { id: "journal", label: "Günlük" },
   { id: "route", label: "Rota" },
   { id: "weather", label: "Hava" },
@@ -125,6 +129,15 @@ export default function TripsPanel({
     setSection("info");
     setPlanning(false);
   }, [openTripId]);
+  // Açık seyahatin ekibi: sahibi ve ortakları (görev dağılımı ve Ekip bölümü için).
+  const [crewKey, setCrewKey] = useState(0);
+  const openTrip = allTrips.find((t) => t.id === openTripId) ?? null;
+  const openOwner = openTrip
+    ? sharedWithMe.has(openTrip.id)
+      ? { id: sharedOwners?.get(openTrip.id) ?? "owner", name: sharedWithMe.get(openTrip.id)! }
+      : owner
+    : null;
+  const people = useTripPeople(openTrip, openOwner, crewKey);
   const dream = view === "dream";
   const upcoming = view === "upcoming";
   /** Henüz gidilmemiş (hayal ya da planlanan) seyahat görünümü. */
@@ -290,7 +303,7 @@ export default function TripsPanel({
                 {open && (
                   <div className="pin-edit">
                     <div className="trip-sections" role="tablist" aria-label="Seyahat bölümleri">
-                      {SECTIONS.filter((x) => x.id !== "share" || owner).map((x) => (
+                      {SECTIONS.filter((x) => (x.id !== "share" && x.id !== "crew") || owner).map((x) => (
                         <button
                           key={x.id}
                           type="button"
@@ -307,7 +320,7 @@ export default function TripsPanel({
                     {section === "info" && (
                       <>
                         <p className="notice">Haritada yalnızca bu seyahatin yerleri gösteriliyor.</p>
-                        {(status === "upcoming" || status === "ongoing") && <TripPrep trip={t} placeCount={tripPins.length} />}
+                        {(status === "upcoming" || status === "ongoing") && <TripPrep trip={t} placeCount={tripPins.length} meId={owner?.id} />}
                         {wishLeft > 0 && (
                           <button type="button" className="primary complete" onClick={() => onMarkVisited(t.id)}>
                             ✓ Bağlı {wishLeft} yeri &quot;Gittim&quot; olarak işaretle
@@ -494,7 +507,26 @@ export default function TripsPanel({
                         onDisplayCurrency={onDisplayCurrency}
                       />
                     )}
-                    {section === "list" && <TripChecklist trip={t} onUpdate={(patch) => onUpdate(t.id, patch)} />}
+                    {section === "list" && (
+                      <TripChecklist
+                        trip={t}
+                        onUpdate={(patch) => onUpdate(t.id, patch)}
+                        people={people}
+                        me={owner}
+                        docOwnerId={owner ? (sharedBy ? (sharedOwners?.get(t.id) ?? null) : owner.id) : null}
+                      />
+                    )}
+                    {section === "crew" && owner && (
+                      <TripCrew
+                        trip={t}
+                        people={people}
+                        meId={owner.id}
+                        isOwner={!sharedBy}
+                        ownerId={sharedBy ? (sharedOwners?.get(t.id) ?? "") : owner.id}
+                        onChanged={() => setCrewKey(Date.now())}
+                        onOpenShare={() => setSection("share")}
+                      />
+                    )}
                     {section === "share" &&
                       owner &&
                       (sharedBy ? (
@@ -519,7 +551,8 @@ export default function TripsPanel({
 }
 
 /** Yaklaşan seyahat için hazırlık özeti: bavul, yapılacaklar, belgeler, bütçe, sıradaki hatırlatma. */
-function TripPrep({ trip, placeCount }: { trip: Trip; placeCount: number }) {
+function TripPrep({ trip, placeCount, meId }: { trip: Trip; placeCount: number; meId?: string }) {
+  const myTasks = openTasksOf(trip, meId);
   const pack = (trip.checklist ?? []).filter((c) => c.list === "pack");
   const todo = (trip.checklist ?? []).filter((c) => c.list === "todo");
   const budget = tripBudget(trip);
@@ -557,6 +590,12 @@ function TripPrep({ trip, placeCount }: { trip: Trip; placeCount: number }) {
           <b>{budget ? formatMoney(budget.amount, budget.currency) : "–"}</b>
         </li>
       </ul>
+      {myTasks.length > 0 && (
+        <small className="muted">
+          👤 Sana {myTasks.length} görev düştü: {myTasks.slice(0, 2).map((x) => x.text).join(", ")}
+          {myTasks.length > 2 ? "…" : ""}
+        </small>
+      )}
       {next && (
         <small className="muted">
           ⏰ Sıradaki hatırlatma: {fmtAt(next.at)} · {next.text}
