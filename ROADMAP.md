@@ -86,7 +86,7 @@ Her iş maddesinin GitHub'da bir issue'su vardır (`roadmap` etiketi + iş kolu 
 |---|---|---|---|
 | D1 | PR'larda CI | 1 | Her PR'da tip kontrolü ve derleme çalışır (`pr-check.yml`) ✅ bu PR ile |
 | D2 | Birim testleri | 1 | Vitest; `lib/` içindeki saf fonksiyonlar (stats, split, stays, route, merge, sorting, goals) için testler CI'da |
-| D3 | Uçtan uca duman testi | 1 | Playwright: giriş yapmadan pin ekle → seyahat oluştur → rota sekmesi açılır |
+| D3 | Uçtan uca duman testi | 1 | Playwright: giriş yapmadan pin ekle → seyahat oluştur → rota sekmesi açılır ✅ bu PR ile |
 | D4 | Hata izleme | 1 | Global hata yakalayıcı + `ErrorBoundary`; hatalar Supabase `client_errors` tablosuna (ya da Sentry'ye) düşer, kişisel veri gönderilmez |
 | D5 | Performans ve tembel yükleme | 1 | Oyunlar, rota animasyonu, istatistik ve harita katmanları `dynamic()` ile ayrı parçalarda; ilk JS boyutu en az %30 küçülür (önce/sonra ölçümü PR'da) |
 | D6 | `TripPinApp.tsx` ve `TripsPanel.tsx`'i bölme | 2 | 800+ satırlık dosyalar davranış değişmeden daha küçük bileşenlere ayrılır |
