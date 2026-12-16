@@ -28,8 +28,13 @@ function WikiPhoto({ prompt, reveal }: { prompt: Extract<Prompt, { kind: "image"
     <figure className="photo-frame">
       {img === undefined && <div className="photo-skeleton" aria-label="Görsel yükleniyor" />}
       {img && !broken && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img key={img.src} src={img.src} alt={showName ?? "Bu yer neresi?"} onError={() => setBroken(true)} />
+        // Fotoğraf kırpılmadan sığdırılır; boş kalan kenarları aynı fotoğrafın bulanık kopyası doldurur.
+        <div key={img.src} className="photo-box">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="photo-backdrop" src={img.src} alt="" aria-hidden="true" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="photo-main" src={img.src} alt={showName ?? "Bu yer neresi?"} onError={() => setBroken(true)} />
+        </div>
       )}
       {failed && <div className="photo-fallback">{prompt.emoji ?? "🖼️"}</div>}
       {showName && <figcaption>{showName}</figcaption>}
