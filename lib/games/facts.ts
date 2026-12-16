@@ -1,12 +1,13 @@
 // Bilgi yarışmaları için ülke bilgileri: başkent, para birimi, dil, yemek, neyle meşhur, simge yapı, ünlü şehirler.
 // Yalnızca genel olarak bilinen 67 ülke var; içerik de herkesin duymuş olabileceği şeylerden seçildi.
 // Görseller oyun sırasında Wikipedia'dan (Wikimedia Commons'taki serbest lisanslı ana görsel) yüklenir:
-// `w` İngilizce Wikipedia makalesinin adıdır.
+// `w` İngilizce Wikipedia makalesinin adıdır. Makalenin ana görseli soruya uymuyorsa (harita, logo,
+// yalnızca gökyüzü gibi) doğrudan bir Commons dosyası verilir: "File:Ad.jpg".
 
 export interface FactItem {
   /** Türkçe ad. */
   n: string;
-  /** İngilizce Wikipedia makalesi (görsel için). */
+  /** İngilizce Wikipedia makalesi ya da "File:" ile başlayan Commons dosyası (görsel için). */
   w?: string;
   /** Görsel yüklenemezse ya da metin sorularında gösterilecek emoji. */
   e?: string;
@@ -143,7 +144,7 @@ export const FACTS: Record<string, CountryFacts> = {
     lang: ["Yunanca"],
     dish: [{ n: "Souvlaki", w: "Souvlaki" }, { n: "Yunan salatası", w: "Greek salad" }, { n: "Spanakopita", w: "Spanakopita" }],
     fam: [{ n: "Antik olimpiyat oyunları", e: "🏅" }, { n: "Zeus ve antik mitoloji", e: "⚡" }],
-    land: [{ n: "Akropolis", w: "Acropolis of Athens" }, { n: "Santorini", w: "Santorini" }],
+    land: [{ n: "Akropolis", w: "Acropolis of Athens" }, { n: "Santorini", w: "File:Oia Santorini 2023.jpg" }],
     city: [["Selanik", 40.64, 22.94]],
   },
   SE: {
@@ -262,7 +263,7 @@ export const FACTS: Record<string, CountryFacts> = {
     lang: ["Çince"],
     dish: [{ n: "Pekin ördeği", w: "Peking duck" }, { n: "Dim sum", w: "Dim sum" }, { n: "Mapo tofu", w: "Mapo tofu" }],
     fam: [{ n: "Panda", e: "🐼" }, { n: "Kung fu", e: "🥋" }, { n: "Fenerli Çin Yeni Yılı", e: "🏮" }],
-    land: [{ n: "Çin Seddi", w: "Great Wall of China" }, { n: "Yasak Şehir", w: "Forbidden City" }],
+    land: [{ n: "Çin Seddi", w: "Great Wall of China" }, { n: "Yasak Şehir", w: "File:Hall of Supreme Harmony (20241127120000).jpg" }],
     city: [["Şanghay", 31.23, 121.47], ["Hong Kong", 22.32, 114.17]],
   },
   KR: {
@@ -315,7 +316,7 @@ export const FACTS: Record<string, CountryFacts> = {
     cur: "Ringgit",
     lang: ["Malayca"],
     dish: [{ n: "Nasi lemak", w: "Nasi lemak", x: ["SG", "ID"] }],
-    land: [{ n: "Petronas İkiz Kuleleri", w: "Petronas Towers" }],
+    land: [{ n: "Petronas İkiz Kuleleri", w: "File:Petronas Twin Towers seen from KL Convention Centre.jpg" }],
   },
   SG: {
     cap: ["Singapur", 1.29, 103.85],
@@ -354,7 +355,7 @@ export const FACTS: Record<string, CountryFacts> = {
     lang: ["Farsça"],
     dish: [{ n: "Çelov kebap", w: "Chelow kebab" }, { n: "Ghormeh sabzi", w: "Ghormeh sabzi" }],
     fam: [{ n: "Fars halısı", e: "🧶" }],
-    land: [{ n: "Nakş-ı Cihan Meydanı", w: "Naqsh-e Jahan Square" }],
+    land: [{ n: "Nakş-ı Cihan Meydanı", w: "File:Isfahan Royal Mosque general (retouched).jpg" }],
     city: [["İsfahan", 32.65, 51.67]],
   },
   JO: {
@@ -452,7 +453,7 @@ export const FACTS: Record<string, CountryFacts> = {
     lang: ["Amharca"],
     dish: [{ n: "Injera", w: "Injera" }, { n: "Doro wat", w: "Doro wat" }],
     fam: [{ n: "Kahvenin anavatanı", e: "☕" }, { n: "Lucy fosili", e: "🦴" }],
-    land: [{ n: "Lalibela kaya kiliseleri", w: "Rock-hewn Churches, Lalibela" }],
+    land: [{ n: "Lalibela kaya kiliseleri", w: "File:Bete Giyorgis 01.jpg" }],
   },
   TZ: {
     cap: ["Dodoma", -6.16, 35.75],
@@ -485,7 +486,7 @@ export const FACTS: Record<string, CountryFacts> = {
     lang: ["İngilizce", "Fransızca"],
     dish: [{ n: "Poutine", w: "Poutine" }, { n: "Nanaimo bar", w: "Nanaimo bar" }],
     fam: [{ n: "Akçaağaç şurubu", e: "🍁" }, { n: "Buz hokeyi", e: "🏒" }],
-    land: [{ n: "CN Kulesi", w: "CN Tower" }],
+    land: [{ n: "CN Kulesi", w: "File:CN Tower from Puente de Luz, Toronto, Ontario, 2025-08-25 01.jpg" }],
     city: [["Toronto", 43.65, -79.38], ["Vancouver", 49.28, -123.12], ["Montreal", 45.5, -73.57]],
   },
   MX: {
@@ -503,7 +504,7 @@ export const FACTS: Record<string, CountryFacts> = {
     lang: ["İspanyolca"],
     dish: [{ n: "Ropa vieja", w: "Ropa vieja" }],
     fam: [{ n: "Havana puroları", e: "🚬" }, { n: "Rengârenk klasik Amerikan arabaları", e: "🚗" }, { n: "Salsa dansı", e: "💃" }],
-    land: [{ n: "Eski Havana", w: "Old Havana" }],
+    land: [{ n: "Eski Havana", w: "File:Street 3 La Habana Vieja.JPG" }],
   },
   JM: {
     cap: ["Kingston", 17.97, -76.79],
