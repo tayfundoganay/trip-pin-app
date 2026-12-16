@@ -132,6 +132,8 @@ export interface WeatherPlace {
   name: string;
   lat: number;
   lng: number;
+  /** Bu yere (yakınındaki aynı şehre) düşen pinler. */
+  pinIds: string[];
 }
 
 /** Seyahatin yerlerini yaklaşık 50 km'lik kümelere ayırır (her şehir için ayrı hava). */
@@ -139,9 +141,12 @@ export function weatherPlaces(pins: Pin[], max = 6): WeatherPlace[] {
   const out: WeatherPlace[] = [];
   for (const p of pins) {
     const near = out.find((o) => Math.abs(o.lat - p.lat) < 0.45 && Math.abs(o.lng - p.lng) < 0.6);
-    if (near) continue;
-    out.push({ key: p.id, name: p.name, lat: p.lat, lng: p.lng });
-    if (out.length >= max) break;
+    if (near) {
+      near.pinIds.push(p.id);
+      continue;
+    }
+    if (out.length >= max) continue;
+    out.push({ key: p.id, name: p.name, lat: p.lat, lng: p.lng, pinIds: [p.id] });
   }
   return out;
 }

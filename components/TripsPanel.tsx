@@ -2,16 +2,17 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatMoney, sumByCurrency, totalIn, tripBudget, tripExpenses, type Rates } from "@/lib/money";
-import { formatKm, orderTripPins, routeSummary } from "@/lib/route";
+import { formatKm, orderTripPins, tripRoute } from "@/lib/route";
 import { countryName } from "@/lib/stats";
 import type { ReadyTrip } from "@/lib/readyTrips";
 import { countdownText, daysUntil, todayStr, tripStatus } from "@/lib/tripStatus";
-import type { Pin, Trip, TripPlan } from "@/lib/types";
+import type { HomePlace, Pin, Trip, TripPlan } from "@/lib/types";
 import ReadyTrips, { type ReadyPersonalization } from "./ReadyTrips";
 import TripBudget from "./trip/TripBudget";
 import TripChecklist from "./trip/TripChecklist";
 import TripCrew from "./trip/TripCrew";
 import { useTripPeople } from "@/lib/sharing";
+import { stayLabel, tripStays } from "@/lib/stays";
 import { sortTrips, type SortBy } from "@/lib/sorting";
 import SortSelect from "./SortSelect";
 import { useLocalStorage } from "@/lib/storage";
@@ -62,6 +63,10 @@ interface Props {
   onUpdate: (id: string, patch: Partial<Trip>) => void;
   onDelete: (id: string) => void;
   onLinkPin: (pinId: string, tripId: string | undefined) => void;
+  /** Pinin seyahat içindeki tarihini değiştirmek için. */
+  onUpdatePin: (pinId: string, patch: Partial<Pin>) => void;
+  /** Profildeki ana şehir: rotalar aksi belirtilmedikçe buradan başlar ve burada biter. */
+  home?: HomePlace | null;
   /** Hayal seyahatini gerçekleşmiş seyahate çevirir. */
   onComplete: (id: string) => void;
   /** Hayal seyahatini tarih vererek planlanan seyahate taşır. */
@@ -111,6 +116,8 @@ export default function TripsPanel({
   onUpdate,
   onDelete,
   onLinkPin,
+  onUpdatePin,
+  home = null,
   onComplete,
   onPlan,
   onMarkVisited,
@@ -286,7 +293,8 @@ export default function TripsPanel({
             const open = t.id === openTripId;
             const sharedBy = sharedWithMe.get(t.id);
             const ordered = open ? orderTripPins(t, pins) : [];
-            const km = tripPins.length > 1 ? routeSummary(orderTripPins(t, pins), t.travelMode).km : 0;
+            const stays = open ? tripStays(t, ordered) : null;
+            const km = tripPins.length ? tripRoute(t, orderTripPins(t, pins), home).km : 0;
             const spent = tripExpenses(t);
             const spentTotal = spent.length ? totalIn(sumByCurrency(spent), displayCurrency, rates?.rates) : null;
             // Ortak seyahatte yalnızca aynı seyahatin pinleri bağlanabilir; kendi pinlerin başkasının seyahatine taşınmaz.
@@ -434,20 +442,64 @@ export default function TripsPanel({
                               {unlinked.length > 0 ? "Aşağıdan bir pin seç ya da bu" : "Bu"} seyahat açıkken haritaya tıklayarak yeni yer ekle.
                             </small>
                           )}
-                          <ul>
+                          {ordered.length > 1 && (t.startDate || t.endDate) && (
+                            <small className="muted">Her yere hangi gün vardığını seç; bir sonraki yere geçene kadar orada kalmış sayılırsın.</small>
+                          )}
+                          <ul className="trip-pin-days">
                             {ordered.map((p) => (
                               <li key={p.id}>
                                 <span className={`dot ${p.status}`} />
-                                <button type="button" className="link" onClick={() => onSelectPin(p.id)}>
-                                  {p.name}
-                                </button>
-                                {p.photos?.length ? <small className="muted">📷 {p.photos.length}</small> : null}
-                                {p.country && <small className="muted">{p.country}</small>}
+                                <span className="trip-pin-name">
+                                  <button type="button" className="link" onClick={() => onSelectPin(p.id)}>
+                                    {p.name}
+                                  </button>
+                                  {p.country && <small className="muted"> · {p.country}</small>}
+                                  {p.photos?.length ? <small className="muted"> · 📷 {p.photos.length}</small> : null}
+                                  {stays?.get(p.id) && <small className="stay-label">{stayLabel(stays.get(p.id)!)}</small>}
+                                </span>
+                                <span className="pin-actions">
+                                {(() => {
+                                  // Varış günü yoksa fotoğrafın çekim tarihinden öner (seyahat aralığındaysa).
+                                  if (p.visitedOn) return null;
+                                  const d = (p.photos ?? [])
+                                    .map((x) => x.takenOn)
+                                    .filter((x): x is string => !!x && (!t.startDate || x >= t.startDate) && (!t.endDate || x <= t.endDate))
+                                    .sort()[0];
+                                  if (!d) return null;
+                                  return (
+                                    <button
+                                      type="button"
+                                      className="small photo-date"
+                                      title="Fotoğrafın çekim tarihi"
+                                      onClick={() => {
+                                        onUpdatePin(p.id, { visitedOn: d });
+                                        if (t.pinOrder?.length) onUpdate(t.id, { pinOrder: undefined });
+                                      }}
+                                    >
+                                      📷 {new Date(`${d}T00:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}
+                                    </button>
+                                  );
+                                })()}
+                                <input
+                                  type="date"
+                                  className="pin-day"
+                                  aria-label={`${p.name} varış günü`}
+                                  title="Varış günü"
+                                  value={p.visitedOn ?? ""}
+                                  min={t.startDate}
+                                  max={t.endDate}
+                                  onChange={(e) => {
+                                    onUpdatePin(p.id, { visitedOn: e.target.value || undefined });
+                                    // Rota elle sıralandıysa tarih sırasına dön.
+                                    if (t.pinOrder?.length) onUpdate(t.id, { pinOrder: undefined });
+                                  }}
+                                />
                                 {!sharedBy && (
                                   <button type="button" className="small" onClick={() => onLinkPin(p.id, undefined)} title="Seyahatten çıkar">
                                     Çıkar
                                   </button>
                                 )}
+                                </span>
                               </li>
                             ))}
                           </ul>
@@ -494,7 +546,7 @@ export default function TripsPanel({
                     )}
                     {section === "journal" && <TripTimeline trip={t} pins={ordered} onSelectPin={onSelectPin} />}
                     {section === "route" && (
-                      <TripRoute trip={t} pins={ordered} onUpdate={(patch) => onUpdate(t.id, patch)} onSelectPin={onSelectPin} />
+                      <TripRoute trip={t} pins={ordered} home={home} onUpdate={(patch) => onUpdate(t.id, patch)} onSelectPin={onSelectPin} />
                     )}
                     {section === "weather" && <TripWeather trip={t} pins={ordered} onUpdate={(patch) => onUpdate(t.id, patch)} />}
                     {section === "docs" && (
