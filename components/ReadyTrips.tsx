@@ -6,7 +6,7 @@ import type { PersonalizedPlan, Recommendation } from "@/lib/recommend";
 import { READY_TRIPS, type ReadyTrip } from "@/lib/readyTrips";
 import { useLocalStorage } from "@/lib/storage";
 import type { TripPlan } from "@/lib/types";
-import { DAY_COLORS } from "./MapView";
+import { DAY_COLORS } from "@/lib/mapConfig";
 
 /** Hazır rotaların kişiselleştirme bilgileri (öneri motorundan). */
 export interface ReadyPersonalization {

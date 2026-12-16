@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Pin, PlanRequest, SavedPlan, TripPlan } from "@/lib/types";
 import { newId } from "@/lib/storage";
-import { DAY_COLORS } from "./MapView";
+import { DAY_COLORS } from "@/lib/mapConfig";
 
 // Yapay zeka rota planlama servisi (backend) ayrı olarak kurulacak.
 // Hazır olduğunda NEXT_PUBLIC_PLAN_API_URL ile adresi verilir.

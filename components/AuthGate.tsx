@@ -1,12 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import AuthScreen from "./AuthScreen";
-import SharedTripView from "./SharedTripView";
 import { useUrlParam } from "@/lib/sharing";
 import TripPinApp, { type AppUser } from "./TripPinApp";
+
+// Paylaşılan seyahat sayfası yalnızca ?share= bağlantısıyla açılır.
+const SharedTripView = dynamic(() => import("./SharedTripView"), { ssr: false });
 
 const LAST_USER_KEY = "tripPin.lastUser.v1";
 

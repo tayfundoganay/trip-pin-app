@@ -8,7 +8,7 @@ import { useTheme } from "@/lib/theme";
 import { countryName, visitedCountryCodes } from "@/lib/stats";
 import { formatRange } from "./TripsPanel";
 import TripTimeline from "./trip/TripTimeline";
-import type { FocusTarget, RouteLine } from "./MapView";
+import type { FocusTarget, RouteLine } from "@/lib/mapConfig";
 
 const MapView = dynamic(() => import("./MapView"), {
   ssr: false,

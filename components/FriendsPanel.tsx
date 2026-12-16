@@ -23,7 +23,7 @@ import {
   type PublicProfile,
 } from "@/lib/social";
 import { supabase } from "@/lib/supabase";
-import { Avatar } from "./ProfilePanel";
+import Avatar from "./Avatar";
 
 export interface FriendOnMap {
   id: string;
