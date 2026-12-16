@@ -37,7 +37,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 - **Kıta istatistikleri:** kıta → ülke → şehir şeklinde açılır kapanır liste, ülke başına gezilen şehir sayısı; gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),
   gezilen ülkeler haritada boyanır (ülke sınırları: Natural Earth 1:10m, ülke başına ayrı dosya ve yalnızca boyanan ülkeler indirilir; oyunlar için tek dosyada 1:50m; `scripts/build-countries.py`; boyama altlık haritanın su katmanının altında kaldığı için kıyılar haritayla birebir çakışır; kıta eşlemesi: mledoze/countries)
 - **Oyunlar:** bayrak, mutfak, neyle meşhur (ve tersi), simge yapılar, başkentler, para ve dil, silüet, haritada bul (km sapmasına göre puan)
-  ve karışık mod. Hepsinde kıta/gezilen ülke filtresi, zorluk, seri bonusu, haftalık ve tüm zamanlar liderlik tablosu, oda koduyla canlı düello.
+  ve karışık mod. Hepsinde kıta/gezilen ülke filtresi, zorluk, seri bonusu, haftalık ve tüm zamanlar liderlik tablosu (skorlar sunucuda doğrulanır), oda koduyla canlı düello.
   Oyunlar sekmesinin başında herkese aynı gelen "Günün sorusu" var. İçerik genel bilinen 67 ülkeyle sınırlı (`lib/games/facts.ts`);
   yemek ve simge yapı fotoğrafları oyun sırasında Wikipedia'dan (Wikimedia Commons'taki serbest lisanslı ana görsel) yüklenir
 - **Rozetler ve mutfak listesi:** İstatistik sekmesinde gezilen ülke, kıta, şehir ve denenen yemek sayısına göre rozetler;
@@ -92,6 +92,9 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 - **Seyahat anketi:** seyahatin Anket sekmesinde ekip "Hangi otel?", "Hangi tarih?" gibi sorular açar; tek ya da çok seçimli oylama,
   canlı yüzde çubukları, kimin neye oy verdiği ve kimin oy vermediği. Soru seyahatin verisinde, oylar `trip_poll_votes` tablosunda
   (herkes yalnızca kendi oy satırını yazar, aynı anda oy verenler birbirini ezmez). [`supabase/migrations/008_trip_polls.sql`](supabase/migrations/008_trip_polls.sql) çalıştırılmalı
+- **Hata ekranı ve hata izleme:** bir bölüm çökerse beyaz sayfa yerine "Bir şeyler ters gitti · Sayfayı yenile" ekranı çıkar.
+  Yakalanmayan hatalar `client_errors` tablosuna yazılır; kullanıcı kimliği, e-posta, konum ve adresteki sorgu gönderilmez,
+  mesajdaki e-posta/anahtar/koordinat benzeri değerler maskelenir (`lib/errorReporting.ts`). [`supabase/migrations/010_client_errors.sql`](supabase/migrations/010_client_errors.sql) çalıştırılmalı
 
 > Yapay zeka planlama servisi (backend) ayrı olarak kurulacak. Hazır olduğunda deponun
 > **Settings → Secrets and variables → Actions → Variables** bölümüne `PLAN_API_URL` değişkeni eklenir;
@@ -102,13 +105,18 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 1. [supabase.com](https://supabase.com) üzerinde ücretsiz bir proje oluştur.
 2. **SQL Editor → New query** bölümüne [`supabase/schema.sql`](supabase/schema.sql) dosyasının içeriğini yapıştırıp **Run** de.
    Bu, `pins`, `plans` ve `trips` tablolarını oluşturur; her kullanıcı yalnızca kendi satırlarını görebilir (Row Level Security).
-   Oyunların liderlik tablosu için `quiz_scores` tablosu da oluşur: giriş yapan herkes okuyabilir, herkes yalnızca kendi adına skor ekler.
+   Oyunların liderlik tablosu için `quiz_scores` tablosu da oluşur: giriş yapan herkes okuyabilir, skoru istemci doğrudan yazamaz.
+   Sıralamalı turlar için [`supabase/migrations/011_quiz_sessions.sql`](supabase/migrations/011_quiz_sessions.sql) ve ardından
+   [`supabase/migrations/012_quiz_bank.sql`](supabase/migrations/012_quiz_bank.sql) dosyalarını çalıştır: soruları sunucu seçer,
+   her cevabı sunucu saatiyle puanlar ve skoru kendisi yazar. Soru verisi (`lib/games/facts.ts`) değişince
+   `node scripts/build-quiz-bank.mjs` ile 012 yeniden üretilip tekrar çalıştırılır.
    Canlı düello Supabase Realtime (broadcast + presence) kullanır; tablo veya ek ayar gerekmez.
    Fotoğraflar ve seyahat paylaşımı için [`supabase/migrations/005_photos_sharing.sql`](supabase/migrations/005_photos_sharing.sql) dosyasını da çalıştır
    (paylaşım tabloları, ortaklar için RLS kuralları, `trip-photos` Storage kovası ve kuralları).
    Arkadaşlar, aktivite akışı ve seyahat belgeleri için ardından [`supabase/migrations/006_social_travel.sql`](supabase/migrations/006_social_travel.sql) dosyasını çalıştır
    (`public_profiles`, `friendships`, `activities` tabloları ve `trip-docs` Storage kovası).
    Seyahat anketleri için [`supabase/migrations/008_trip_polls.sql`](supabase/migrations/008_trip_polls.sql) dosyasını çalıştır (`trip_poll_votes` tablosu).
+   Hata kayıtları için [`supabase/migrations/010_client_errors.sql`](supabase/migrations/010_client_errors.sql) dosyasını çalıştır (`client_errors` tablosu; yalnızca ekleme izni var, okuma panelden).
    Mevcut bir kuruluma yalnızca yeni tabloları eklemek için [`supabase/migrations/`](supabase/migrations) içindeki dosyaları çalıştırman yeterli.
 3. **Authentication → URL Configuration** bölümünde:
    - **Site URL:** `https://<kullanıcı>.github.io/trip-pin-app/`
@@ -132,6 +140,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 npm install
 npm run dev     # http://localhost:3000
 npm run lint    # tip kontrolü
+npm test        # birim testleri (Vitest, lib/__tests__)
 npm run build   # statik çıktı: out/
 ```
 

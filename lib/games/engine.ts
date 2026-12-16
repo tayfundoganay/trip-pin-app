@@ -143,6 +143,9 @@ export function shuffle<T>(arr: readonly T[], rng: Rng = Math.random): T[] {
 }
 
 const pickOne = <T>(arr: readonly T[], rng: Rng) => arr[Math.floor(rng() * arr.length)];
+/** `variant` verilmişse o sıradaki öğe (sunucunun seçtiği soru), yoksa rastgele biri. */
+const pickVariant = <T>(arr: readonly T[], rng: Rng, variant?: number): T | undefined =>
+  variant === undefined ? pickOne(arr, rng) : arr[variant];
 
 // ── Ülke havuzları ──
 
@@ -161,7 +164,7 @@ export function flagUrl(code: string) {
 const SHAPE_SKIP = new Set(["SG", "FJ", "JM"]);
 
 /** Bir soru türünün sorulabileceği ülkeler. */
-function eligible(type: QType): string[] {
+export function eligible(type: QType): string[] {
   switch (type) {
     case "flag":
       return FLAG_CODES;
@@ -245,6 +248,9 @@ function valueChoices(
 
 // ── Soru üretme ──
 
+/** Birden çok öğeden birini soran türler; diğerlerinde `variant` hep 0'dır. */
+const VARIANT_TYPES = { food: 1, famous: 1, famousRev: 1, landmark: 1, map: 1 } as const;
+
 const DISH_FROM = () => eligible("food");
 const FACT_FROM = () => FACT_CODES;
 
@@ -253,11 +259,13 @@ function itemQuestion(
   code: string,
   d: Difficulty,
   rng: Rng,
+  variant?: number,
 ): Question | null {
   const f = FACTS[code];
   const list = type === "food" ? f.dish : type === "famous" ? f.fam : f.land;
   if (!list?.length) return null;
-  const item: FactItem = pickOne(list, rng);
+  const item: FactItem | undefined = pickVariant(list, rng, variant);
+  if (!item) return null;
   const from = type === "food" ? DISH_FROM() : FACT_FROM();
   const choices = countryChoices(code, from, d, rng, item.x);
   const name = countryNameTr(code);
@@ -280,9 +288,14 @@ function itemQuestion(
   };
 }
 
-export function buildQuestion(type: QType, code: string, d: Difficulty, rng: Rng = Math.random): Question | null {
+/**
+ * Tek soru üretir. `variant` sunucunun seçtiği öğenin sırasıdır (yemek, meşhur şey, simge yapı ya da
+ * haritada bul için başkent + şehirler listesi); verilmezse rastgele seçilir. Bkz. `quizBank` (bank.ts).
+ */
+export function buildQuestion(type: QType, code: string, d: Difficulty, rng: Rng = Math.random, variant?: number): Question | null {
   const name = countryNameTr(code);
   const f = FACTS[code];
+  if (variant !== undefined && !(type in VARIANT_TYPES) && variant !== 0) return null;
   switch (type) {
     case "flag":
       return {
@@ -297,7 +310,7 @@ export function buildQuestion(type: QType, code: string, d: Difficulty, rng: Rng
     case "food":
     case "famous":
     case "landmark":
-      return itemQuestion(type, code, d, rng);
+      return itemQuestion(type, code, d, rng, variant);
   }
   if (!f) return null;
   switch (type) {
@@ -320,7 +333,8 @@ export function buildQuestion(type: QType, code: string, d: Difficulty, rng: Rng
       };
     case "famousRev": {
       if (!f.fam?.length) return null;
-      const item = pickOne(f.fam, rng);
+      const item = pickVariant(f.fam, rng, variant);
+      if (!item) return null;
       // Bu ülke için de kısmen doğru sayılabilecek şeyler yanlış şık olmasın.
       const banned = new Set([
         ...f.fam.map((x) => x.n),
@@ -335,7 +349,9 @@ export function buildQuestion(type: QType, code: string, d: Difficulty, rng: Rng
     }
     case "map": {
       const places: [string, number, number][] = [f.cap, ...(f.city ?? [])];
-      const [place, lat, lng] = pickOne(places, rng);
+      const target = pickVariant(places, rng, variant);
+      if (!target) return null;
+      const [place, lat, lng] = target;
       return {
         type, country: code, title: "Haritada nerede?",
         prompt: { kind: "map", place, lat, lng, code, highlight: d === "kolay" },

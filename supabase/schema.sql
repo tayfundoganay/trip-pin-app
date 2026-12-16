@@ -82,11 +82,8 @@ create policy "quiz_scores: herkes okur" on public.quiz_scores
   for select to authenticated
   using (true);
 
-drop policy if exists "quiz_scores: kendi adına ekler" on public.quiz_scores;
-create policy "quiz_scores: kendi adına ekler" on public.quiz_scores
-  for insert to authenticated
-  with check ((select auth.uid()) = user_id);
-
-grant select, insert on public.quiz_scores to authenticated;
+-- Skorlar istemciden doğrudan yazılamaz; sunucudaki oyun oturumu yazar:
+-- migrations/011_quiz_sessions.sql ve 012_quiz_bank.sql dosyalarını da çalıştır.
+grant select on public.quiz_scores to authenticated;
 
 -- Pin fotoğrafları (Storage) ve seyahat paylaşımı için migrations/005_photos_sharing.sql dosyasını da çalıştır.

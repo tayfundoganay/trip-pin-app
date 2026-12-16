@@ -1372,3 +1372,16 @@ select.daytrip-pick.on { color: var(--tint-blue-ink); border-color: var(--tint-b
 .dream-actions button { flex: 1; }
 .dream-goal { align-self: flex-start; margin-bottom: 6px; }
 .dream-actions button.secondary { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 11px; border-radius: 10px; font-weight: 600; }
+
+/* Hata ekranı (components/ErrorBoundary.tsx) */
+.error-fallback { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--bg); }
+.error-fallback-card {
+  width: 100%; max-width: 380px; background: var(--panel); border-radius: 18px; padding: 28px 24px;
+  text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+}
+.error-fallback-icon { font-size: 40px; }
+.error-fallback h1 { font-size: 20px; margin: 8px 0; }
+.error-fallback p { color: var(--text-2); line-height: 1.5; margin: 0 0 18px; }
+.error-fallback button {
+  border: 0; background: var(--accent); color: #fff; padding: 11px 22px; border-radius: 10px; font-weight: 600; cursor: pointer;
+}

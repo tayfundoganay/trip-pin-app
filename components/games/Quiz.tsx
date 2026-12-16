@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  buildQuestion,
   buildRound,
   DIFFICULTIES,
   difficultyHint,
@@ -21,7 +22,7 @@ import {
   type RegionMode,
 } from "@/lib/games/engine";
 import { preloadWikiImages } from "@/lib/games/wikiImages";
-import { boardKey, cleanName, defaultName, isRankedMode, saveDisplayName, submitScore } from "@/lib/leaderboard";
+import { boardKey, cleanName, defaultName, isRankedMode, RankedSession, saveDisplayName } from "@/lib/leaderboard";
 import { useLocalStorage } from "@/lib/storage";
 import type { AppUser } from "../TripPinApp";
 import Duel, { cleanRoomCode, newRoomCode } from "./Duel";
@@ -65,7 +66,10 @@ export default function Quiz({ game, visitedCountries, user, onExit }: Props) {
   const [cur, setCur] = useState({ index: 0, startedAt: 0 });
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
   const [newRecord, setNewRecord] = useState(false);
-  const [submit, setSubmit] = useState<{ state: "idle" | "sending" | "sent" | "error"; message?: string }>({ state: "idle" });
+  const [submit, setSubmit] = useState<{ state: "idle" | "sending" | "sent" | "error"; message?: string; points?: number }>({ state: "idle" });
+  const [starting, setStarting] = useState(false);
+  /** Sıralamalı turda sunucu oturumu; yoksa tur yalnızca yerel rekora sayılır. */
+  const session = useRef<RankedSession | null>(null);
   const [lbKey, setLbKey] = useState(0);
   const [duel, setDuel] = useState<{ code: string; host: boolean } | null>(null);
   const [joinCode, setJoinCode] = useState("");
@@ -105,15 +109,34 @@ export default function Quiz({ game, visitedCountries, user, onExit }: Props) {
     }
   }
 
-  const start = () => {
-    if (!pool.length) return;
-    const r = buildRound(game, pool, difficulty);
+  const start = async () => {
+    if (!pool.length || starting) return;
+    session.current = null;
+    let r: Question[] | null = null;
+    let startError: string | null = null;
+    if (ranked) {
+      // Sıralamalı turda soruları sunucu seçer; skoru da sunucu hesaplayıp yazar.
+      setStarting(true);
+      const res = await RankedSession.start(game, board);
+      setStarting(false);
+      startError = res.error;
+      if (res.session) {
+        const built = res.session.questions.map((x) => buildQuestion(x.type, x.country, difficulty, Math.random, x.variant));
+        if (built.length && built.every((x): x is Question => x !== null)) {
+          r = built;
+          session.current = res.session;
+        } else {
+          startError = "Soru bankası güncel değil; bu tur sıralamaya girmeyecek.";
+        }
+      }
+    }
+    r ??= buildRound(game, pool, difficulty);
     preloadRound(r);
     setRound(r);
     setCur({ index: 0, startedAt: performance.now() });
     setAnswers({});
     setNewRecord(false);
-    setSubmit({ state: "idle" });
+    setSubmit(startError ? { state: "error", message: startError } : { state: "idle" });
     draft.current = null;
     void ensureName();
   };
@@ -125,6 +148,7 @@ export default function Quiz({ game, visitedCountries, user, onExit }: Props) {
       const ms = performance.now() - cur.startedAt;
       const ok = isCorrect(question, choice);
       const lim = questionLimitMs(question, difficulty);
+      session.current?.answer(cur.index, choice, ms);
       setAnswers((a) => ({ ...a, [cur.index]: { choice, points: questionPoints(question, choice, ms, lim, ok ? streak + 1 : 0) } }));
     },
     [round, answers, cur, difficulty, streak],
@@ -142,10 +166,12 @@ export default function Quiz({ game, visitedCountries, user, onExit }: Props) {
       setBest((b) => ({ ...b, [bestKey]: { points, correct, total: round.length, streak: maxStreak } }));
       setNewRecord(!!prev);
     }
-    if (ranked && points > 0) {
+    const s = session.current;
+    session.current = null;
+    if (s) {
       setSubmit({ state: "sending" });
-      submitScore({ game, board, display_name: playerName, points, correct, total: round.length, best_streak: maxStreak }).then((err) => {
-        setSubmit(err ? { state: "error", message: err } : { state: "sent" });
+      s.finish(playerName).then(({ result, error }) => {
+        setSubmit(error ? { state: "error", message: error } : { state: "sent", points: result?.points });
         setLbKey((k) => k + 1);
       });
     }
@@ -161,6 +187,11 @@ export default function Quiz({ game, visitedCountries, user, onExit }: Props) {
   useEffect(() => {
     if (answer) nextRef.current?.focus();
   }, [answer]);
+
+  // Soru ekrana geldi: sunucu süreyi buradan ölçer (her soru için bir kez).
+  useEffect(() => {
+    if (round && cur.index < round.length) session.current?.show(cur.index);
+  }, [round, cur.index]);
 
   if (duel && user) {
     return (
@@ -247,8 +278,8 @@ export default function Quiz({ game, visitedCountries, user, onExit }: Props) {
           <strong>{modeBest ? `${modeBest.points} puan` : "—"}</strong>
           {modeBest && <span className="muted">{modeBest.correct}/{modeBest.total} doğru</span>}
         </div>
-        <button type="button" className="primary" onClick={start} disabled={!pool.length}>
-          Tek başına oyna
+        <button type="button" className="primary" onClick={start} disabled={!pool.length || starting}>
+          {starting ? "Sorular hazırlanıyor…" : "Tek başına oyna"}
         </button>
 
         {user && (
@@ -325,8 +356,13 @@ export default function Quiz({ game, visitedCountries, user, onExit }: Props) {
         </div>
         {submit.state === "sending" && <p className="muted lb-empty">Skor liderlik tablosuna gönderiliyor…</p>}
         {submit.state === "error" && <p className="notice">{submit.message}</p>}
+        {submit.state === "sent" && submit.points !== undefined && submit.points !== points && (
+          <p className="hint">Liderlik tablosuna sunucunun doğruladığı skor yazıldı: {submit.points} puan.</p>
+        )}
         <MissedList questions={round} answers={answers} />
-        <button type="button" className="primary" onClick={start}>Tekrar oyna</button>
+        <button type="button" className="primary" onClick={start} disabled={starting}>
+          {starting ? "Sorular hazırlanıyor…" : "Tekrar oyna"}
+        </button>
         {ranked && submit.state !== "error" && <Leaderboard game={game} board={board} myId={user.id} refreshKey={lbKey} limit={5} />}
         <button type="button" className="game-secondary" onClick={() => setRound(null)}>Ayarları değiştir</button>
       </div>
