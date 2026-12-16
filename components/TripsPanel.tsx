@@ -5,10 +5,14 @@ import { formatMoney, sumByCurrency, totalIn, tripBudget, tripExpenses, type Rat
 import { formatKm, orderTripPins, routeSummary } from "@/lib/route";
 import { countryName } from "@/lib/stats";
 import type { ReadyTrip } from "@/lib/readyTrips";
+import { countdownText, daysUntil, todayStr, tripStatus } from "@/lib/tripStatus";
 import type { Pin, Trip, TripPlan } from "@/lib/types";
 import ReadyTrips, { type ReadyPersonalization } from "./ReadyTrips";
 import TripBudget from "./trip/TripBudget";
 import TripChecklist from "./trip/TripChecklist";
+import TripCrew from "./trip/TripCrew";
+import { useTripPeople } from "@/lib/sharing";
+import { openTasksOf } from "@/lib/tasks";
 import TripDocs from "./trip/TripDocs";
 import TripReminders from "./trip/TripReminders";
 import TripWeather from "./trip/TripWeather";
@@ -16,10 +20,11 @@ import TripRoute from "./trip/TripRoute";
 import TripShare from "./trip/TripShare";
 import TripTimeline from "./trip/TripTimeline";
 
-type Section = "info" | "journal" | "route" | "weather" | "budget" | "list" | "docs" | "reminders" | "share";
+type Section = "info" | "crew" | "journal" | "route" | "weather" | "budget" | "list" | "docs" | "reminders" | "share";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "info", label: "Bilgi" },
+  { id: "crew", label: "Ekip" },
   { id: "journal", label: "Günlük" },
   { id: "route", label: "Rota" },
   { id: "weather", label: "Hava" },
@@ -30,7 +35,13 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "share", label: "Paylaş" },
 ];
 
-export type TripView = "done" | "dream" | "ready";
+export type TripView = "done" | "upcoming" | "dream" | "ready";
+
+/** Seyahatin hangi sekmede listeleneceği. */
+export function viewOf(t: Trip, today = todayStr()): TripView {
+  const s = tripStatus(t, today);
+  return s === "dream" ? "dream" : s === "done" ? "done" : "upcoming";
+}
 
 interface Props {
   view: TripView;
@@ -46,6 +57,10 @@ interface Props {
   onLinkPin: (pinId: string, tripId: string | undefined) => void;
   /** Hayal seyahatini gerçekleşmiş seyahate çevirir. */
   onComplete: (id: string) => void;
+  /** Hayal seyahatini tarih vererek planlanan seyahate taşır. */
+  onPlan: (id: string, startDate: string, endDate?: string) => void;
+  /** Seyahate bağlı "gitmek istiyorum" yerlerini "gittim" yapar. */
+  onMarkVisited: (id: string) => void;
   /** Haritada önizlenen hazır rota. */
   readyPreviewId: string | null;
   onReadyPreview: (id: string | null) => void;
@@ -90,6 +105,8 @@ export default function TripsPanel({
   onDelete,
   onLinkPin,
   onComplete,
+  onPlan,
+  onMarkVisited,
   onSelectPin,
   readyPreviewId,
   onReadyPreview,
@@ -105,18 +122,37 @@ export default function TripsPanel({
 }: Props) {
   const [linkPick, setLinkPick] = useState("");
   const [section, setSection] = useState<Section>("info");
-  useEffect(() => setSection("info"), [openTripId]);
+  const [planStart, setPlanStart] = useState("");
+  const [planEnd, setPlanEnd] = useState("");
+  const [planning, setPlanning] = useState(false);
+  useEffect(() => {
+    setSection("info");
+    setPlanning(false);
+  }, [openTripId]);
+  // Açık seyahatin ekibi: sahibi ve ortakları (görev dağılımı ve Ekip bölümü için).
+  const [crewKey, setCrewKey] = useState(0);
+  const openTrip = allTrips.find((t) => t.id === openTripId) ?? null;
+  const openOwner = openTrip
+    ? sharedWithMe.has(openTrip.id)
+      ? { id: sharedOwners?.get(openTrip.id) ?? "owner", name: sharedWithMe.get(openTrip.id)! }
+      : owner
+    : null;
+  const people = useTripPeople(openTrip, openOwner, crewKey);
   const dream = view === "dream";
-  const trips = useMemo(() => allTrips.filter((t) => (t.kind === "dream") === dream), [allTrips, dream]);
+  const upcoming = view === "upcoming";
+  /** Henüz gidilmemiş (hayal ya da planlanan) seyahat görünümü. */
+  const future = dream || upcoming;
+  const today = todayStr();
+  const trips = useMemo(() => allTrips.filter((t) => viewOf(t, today) === view), [allTrips, view, today]);
 
   const sorted = useMemo(
     () =>
       [...trips].sort((a, b) =>
-        dream
-          ? (a.startDate ?? "9999").localeCompare(b.startDate ?? "9999") || a.createdAt.localeCompare(b.createdAt)
+        future
+          ? (a.startDate ?? a.endDate ?? "9999").localeCompare(b.startDate ?? b.endDate ?? "9999") || a.createdAt.localeCompare(b.createdAt)
           : (b.startDate ?? b.createdAt).localeCompare(a.startDate ?? a.createdAt),
       ),
-    [trips, dream],
+    [trips, future],
   );
 
   const pinsByTrip = useMemo(() => {
@@ -127,7 +163,7 @@ export default function TripsPanel({
 
   const totals = useMemo(() => {
     const own = trips.filter((t) => !sharedWithMe.has(t.id));
-    const money = dream
+    const money = future
       ? own.map(tripBudget).filter((b): b is { amount: number; currency: string } => !!b)
       : own.flatMap(tripExpenses);
     const byCur = sumByCurrency(money);
@@ -135,7 +171,16 @@ export default function TripsPanel({
     const dayCount = own.reduce((s, t) => s + (days(t) ?? 0), 0);
     const placeCount = own.reduce((s, t) => s + (pinsByTrip.get(t.id)?.length ?? 0), 0);
     return { count: own.length, byCur, total, dayCount, placeCount };
-  }, [trips, pinsByTrip, dream, displayCurrency, rates, sharedWithMe]);
+  }, [trips, pinsByTrip, future, displayCurrency, rates, sharedWithMe]);
+
+  // Yaklaşan sekmesindeki en yakın seyahat: yoldaysan "Yolda", değilse kalan gün.
+  const nearest = useMemo(() => {
+    const t = sorted[0];
+    if (!upcoming || !t) return { value: "–", label: "en yakın seyahat" };
+    if (tripStatus(t, today) === "ongoing") return { value: "Yolda", label: "şu an seyahattesin" };
+    const n = daysUntil((t.startDate ?? t.endDate)!, today);
+    return { value: `${n} gün`, label: "en yakın seyahate" };
+  }, [sorted, upcoming, today]);
 
   const addedReady = useMemo(
     () => new Map(allTrips.filter((t) => t.templateId).map((t) => [t.templateId!, t.id])),
@@ -156,8 +201,11 @@ export default function TripsPanel({
         <button type="button" role="tab" aria-selected={view === "done"} className={view === "done" ? "on" : ""} onClick={() => onView("done")}>
           Gittiklerim
         </button>
+        <button type="button" role="tab" aria-selected={upcoming} className={upcoming ? "on" : ""} onClick={() => onView("upcoming")}>
+          🗓️ Yaklaşan
+        </button>
         <button type="button" role="tab" aria-selected={dream} className={dream ? "on" : ""} onClick={() => onView("dream")}>
-          ✨ Hayalimdekiler
+          ✨ Hayallerim
         </button>
         <button type="button" role="tab" aria-selected={view === "ready"} className={view === "ready" ? "on" : ""} onClick={() => onView("ready")}>
           🧭 Hazır rotalar
@@ -182,11 +230,20 @@ export default function TripsPanel({
       <div className="stats">
         <div>
           <strong>{totals.count}</strong>
-          <span>{dream ? "hayal seyahati" : "seyahat"}</span>
+          <span>{dream ? "hayal seyahati" : upcoming ? "planlanan seyahat" : "seyahat"}</span>
         </div>
         <div>
-          <strong>{dream ? totals.placeCount : totals.dayCount}</strong>
-          <span>{dream ? "gidilecek yer" : "gün yolda"}</span>
+          {upcoming ? (
+            <>
+              <strong>{nearest.value}</strong>
+              <span>{nearest.label}</span>
+            </>
+          ) : (
+            <>
+              <strong>{dream ? totals.placeCount : totals.dayCount}</strong>
+              <span>{dream ? "gidilecek yer" : "gün yolda"}</span>
+            </>
+          )}
         </div>
         <div>
           <strong className="money">
@@ -196,19 +253,21 @@ export default function TripsPanel({
                 ? formatMoney(totals.total, displayCurrency)
                 : [...totals.byCur].map(([c, a]) => formatMoney(a, c)).join(" + ")}
           </strong>
-          <span>{dream ? "bütçe" : "harcama"}</span>
+          <span>{future ? "bütçe" : "harcama"}</span>
         </div>
       </div>
 
       <button type="button" className="primary" onClick={onCreate}>
-        {dream ? "+ Yeni hayal seyahati ekle" : "+ Yeni seyahat ekle"}
+        {dream ? "+ Yeni hayal seyahati ekle" : upcoming ? "+ Yeni seyahat planla" : "+ Yeni seyahat ekle"}
       </button>
 
       {sorted.length === 0 ? (
         <p className="empty">
           {dream
-            ? "Henüz hayal seyahatin yok. Gitmek istediğin bir yolculuğu ekle, gezmek istediğin yerleri bağla; gidince tek tıkla gerçek seyahate çevir."
-            : "Henüz seyahat yok. Bir seyahat ekle, tarihlerini ve notlarını yaz, gezdiğin yerleri ona bağla."}
+            ? "Henüz hayal seyahatin yok. Gitmek istediğin bir yolculuğu ekle, gezmek istediğin yerleri bağla; tarihi belli olunca tek tıkla planla."
+            : upcoming
+              ? "Yaklaşan seyahatin yok. Tarihi belli bir yolculuk planla ya da bir hayal seyahatine tarih vererek buraya taşı. Tarihi geçince seyahat kendiliğinden Gittiklerim'e geçer."
+              : "Henüz seyahat yok. Bir seyahat ekle, tarihlerini ve notlarını yaz, gezdiğin yerleri ona bağla."}
         </p>
       ) : (
         <ul className="trip-list">
@@ -223,8 +282,11 @@ export default function TripsPanel({
             const spentTotal = spent.length ? totalIn(sumByCurrency(spent), displayCurrency, rates?.rates) : null;
             // Ortak seyahatte yalnızca aynı seyahatin pinleri bağlanabilir; kendi pinlerin başkasının seyahatine taşınmaz.
             const unlinked = sharedBy ? [] : pins.filter((p) => p.tripId !== t.id && !sharedWithMe.has(p.tripId ?? ""));
+            const status = tripStatus(t, today);
+            const countdown = countdownText(t, today);
+            const wishLeft = status === "done" ? tripPins.filter((p) => p.status === "wishlist").length : 0;
             return (
-              <li key={t.id} className={`${open ? "selected" : ""}${dream ? " dream" : ""}`}>
+              <li key={t.id} className={`${open ? "selected" : ""}${dream ? " dream" : ""}${status === "upcoming" ? " upcoming" : ""}${status === "ongoing" ? " ongoing" : ""}`}>
                 <button type="button" className="trip-row" onClick={() => onOpen(open ? null : t.id)}>
                   <span className="trip-title">{t.title || "Adsız seyahat"}</span>
                   <small className="muted">
@@ -234,13 +296,14 @@ export default function TripsPanel({
                     {km >= 1 ? ` · ${formatKm(km)}` : ""}
                     {spentTotal ? ` · ${formatMoney(spentTotal, displayCurrency)}` : ""}
                   </small>
+                  {countdown && <small className={`trip-countdown ${status}`}>{countdown}</small>}
                   {countries.length > 0 && <small className="trip-countries">{countries.join(", ")}</small>}
                   {sharedBy && <small className="shared-badge">👥 {sharedBy} seninle paylaştı</small>}
                 </button>
                 {open && (
                   <div className="pin-edit">
                     <div className="trip-sections" role="tablist" aria-label="Seyahat bölümleri">
-                      {SECTIONS.filter((x) => x.id !== "share" || owner).map((x) => (
+                      {SECTIONS.filter((x) => (x.id !== "share" && x.id !== "crew") || owner).map((x) => (
                         <button
                           key={x.id}
                           type="button"
@@ -257,7 +320,56 @@ export default function TripsPanel({
                     {section === "info" && (
                       <>
                         <p className="notice">Haritada yalnızca bu seyahatin yerleri gösteriliyor.</p>
-                        {dream && !sharedBy && (
+                        {(status === "upcoming" || status === "ongoing") && <TripPrep trip={t} placeCount={tripPins.length} meId={owner?.id} />}
+                        {wishLeft > 0 && (
+                          <button type="button" className="primary complete" onClick={() => onMarkVisited(t.id)}>
+                            ✓ Bağlı {wishLeft} yeri &quot;Gittim&quot; olarak işaretle
+                          </button>
+                        )}
+                        {dream && !sharedBy && !planning && (
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={() => {
+                              setPlanStart(t.startDate && t.startDate > today ? t.startDate : "");
+                              setPlanEnd(t.endDate && t.endDate > today ? t.endDate : "");
+                              setPlanning(true);
+                            }}
+                          >
+                            📅 Planla, tarih ver
+                          </button>
+                        )}
+                        {dream && !sharedBy && planning && (
+                          <div className="plan-move">
+                            <div className="row2">
+                              <label>
+                                Başlangıç
+                                <input type="date" value={planStart} min={today} onChange={(e) => setPlanStart(e.target.value)} />
+                              </label>
+                              <label>
+                                Bitiş
+                                <input type="date" value={planEnd} min={planStart || today} onChange={(e) => setPlanEnd(e.target.value)} />
+                              </label>
+                            </div>
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                className="primary"
+                                disabled={!planStart}
+                                onClick={() => {
+                                  onPlan(t.id, planStart, planEnd && planEnd >= planStart ? planEnd : undefined);
+                                  setPlanning(false);
+                                }}
+                              >
+                                Yaklaşan seyahatlere taşı
+                              </button>
+                              <button type="button" className="small" onClick={() => setPlanning(false)}>
+                                Vazgeç
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        {dream && !sharedBy && !planning && (
                           <button
                             type="button"
                             className="primary complete"
@@ -277,7 +389,7 @@ export default function TripsPanel({
                         </label>
                         <div className="row2">
                           <label>
-                            {dream ? "Planlanan başlangıç" : "Başlangıç"}
+                            {future ? "Planlanan başlangıç" : "Başlangıç"}
                             <input
                               type="date"
                               value={t.startDate ?? ""}
@@ -285,7 +397,7 @@ export default function TripsPanel({
                             />
                           </label>
                           <label>
-                            {dream ? "Planlanan bitiş" : "Bitiş"}
+                            {future ? "Planlanan bitiş" : "Bitiş"}
                             <input
                               type="date"
                               value={t.endDate ?? ""}
@@ -295,18 +407,18 @@ export default function TripsPanel({
                           </label>
                         </div>
                         <label>
-                          {dream ? "Planlar ve notlar" : "Seyahat günlüğü"}
+                          {future && status !== "ongoing" ? "Planlar ve notlar" : "Seyahat günlüğü"}
                           <textarea
                             rows={5}
                             value={t.notes ?? ""}
-                            placeholder={dream ? "Neler görmek, yemek, yapmak istiyorsun…" : "Neler yaptın, neler yedin, kimlerle tanıştın…"}
+                            placeholder={future && status !== "ongoing" ? "Neler görmek, yemek, yapmak istiyorsun…" : "Neler yaptın, neler yedin, kimlerle tanıştın…"}
                             onChange={(e) => onUpdate(t.id, { notes: e.target.value })}
                           />
                         </label>
 
                         <div className="trip-pins">
                           <span className="label">
-                            {dream ? "Gidilecek yerler" : "Gidilen yerler"} ({tripPins.length})
+                            {future ? "Gidilecek yerler" : "Gidilen yerler"} ({tripPins.length})
                           </span>
                           {tripPins.length === 0 && (
                             <small className="muted">
@@ -395,7 +507,26 @@ export default function TripsPanel({
                         onDisplayCurrency={onDisplayCurrency}
                       />
                     )}
-                    {section === "list" && <TripChecklist trip={t} onUpdate={(patch) => onUpdate(t.id, patch)} />}
+                    {section === "list" && (
+                      <TripChecklist
+                        trip={t}
+                        onUpdate={(patch) => onUpdate(t.id, patch)}
+                        people={people}
+                        me={owner}
+                        docOwnerId={owner ? (sharedBy ? (sharedOwners?.get(t.id) ?? null) : owner.id) : null}
+                      />
+                    )}
+                    {section === "crew" && owner && (
+                      <TripCrew
+                        trip={t}
+                        people={people}
+                        meId={owner.id}
+                        isOwner={!sharedBy}
+                        ownerId={sharedBy ? (sharedOwners?.get(t.id) ?? "") : owner.id}
+                        onChanged={() => setCrewKey(Date.now())}
+                        onOpenShare={() => setSection("share")}
+                      />
+                    )}
                     {section === "share" &&
                       owner &&
                       (sharedBy ? (
@@ -414,6 +545,61 @@ export default function TripsPanel({
         </ul>
       )}
         </>
+      )}
+    </div>
+  );
+}
+
+/** Yaklaşan seyahat için hazırlık özeti: bavul, yapılacaklar, belgeler, bütçe, sıradaki hatırlatma. */
+function TripPrep({ trip, placeCount, meId }: { trip: Trip; placeCount: number; meId?: string }) {
+  const myTasks = openTasksOf(trip, meId);
+  const pack = (trip.checklist ?? []).filter((c) => c.list === "pack");
+  const todo = (trip.checklist ?? []).filter((c) => c.list === "todo");
+  const budget = tripBudget(trip);
+  const now = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  const nowStr = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}T${p(now.getHours())}:${p(now.getMinutes())}`;
+  const next = (trip.reminders ?? [])
+    .filter((r) => !r.done && r.at >= nowStr)
+    .sort((a, b) => a.at.localeCompare(b.at))[0];
+  const count = (xs: { done: boolean }[]) => (xs.length ? `${xs.filter((x) => x.done).length}/${xs.length}` : "–");
+  const fmtAt = (at: string) =>
+    new Date(at).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className="trip-prep">
+      <strong>{countdownText(trip) ?? "Hazırlık"}</strong>
+      <ul>
+        <li>
+          <span>🧳 Bavul</span>
+          <b>{count(pack)}</b>
+        </li>
+        <li>
+          <span>✅ Yapılacaklar</span>
+          <b>{count(todo)}</b>
+        </li>
+        <li>
+          <span>📄 Belgeler</span>
+          <b>{trip.documents?.length ?? 0}</b>
+        </li>
+        <li>
+          <span>📍 Gidilecek yer</span>
+          <b>{placeCount}</b>
+        </li>
+        <li>
+          <span>💰 Bütçe</span>
+          <b>{budget ? formatMoney(budget.amount, budget.currency) : "–"}</b>
+        </li>
+      </ul>
+      {myTasks.length > 0 && (
+        <small className="muted">
+          👤 Sana {myTasks.length} görev düştü: {myTasks.slice(0, 2).map((x) => x.text).join(", ")}
+          {myTasks.length > 2 ? "…" : ""}
+        </small>
+      )}
+      {next && (
+        <small className="muted">
+          ⏰ Sıradaki hatırlatma: {fmtAt(next.at)} · {next.text}
+        </small>
       )}
     </div>
   );

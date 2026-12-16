@@ -1,5 +1,5 @@
 import { convert, type Rates } from "./money";
-import type { Expense, Traveler } from "./types";
+import type { Expense, Settlement, Traveler } from "./types";
 
 export interface Balance {
   id: string;
@@ -20,7 +20,13 @@ export interface Transfer {
  * Kim ne ödedi, kime ne düşüyor (hepsi `to` para biriminde).
  * Ödeyeni belli olmayan harcamalar hesaba katılmaz ve ayrıca sayılır.
  */
-export function splitBalances(travelers: Traveler[], expenses: Expense[], to: string, rates: Rates | undefined) {
+export function splitBalances(
+  travelers: Traveler[],
+  expenses: Expense[],
+  to: string,
+  rates: Rates | undefined,
+  settlements: Settlement[] = [],
+) {
   const ids = new Set(travelers.map((t) => t.id));
   const m = new Map(travelers.map((t) => [t.id, { id: t.id, name: t.name, paid: 0, share: 0, net: 0 }]));
   let unassigned = 0;
@@ -40,7 +46,16 @@ export function splitBalances(travelers: Traveler[], expenses: Expense[], to: st
     m.get(e.paidBy)!.paid += v;
     for (const id of among) m.get(id)!.share += v / among.length;
   }
-  const list: Balance[] = [...m.values()].map((b) => ({ ...b, net: b.paid - b.share }));
+  // "Ödendi" denen ödemeler: gönderenin borcu azalır, alanın alacağı azalır.
+  const settled = new Map<string, number>();
+  for (const s of settlements) {
+    if (!ids.has(s.from) || !ids.has(s.to)) continue;
+    const v = convert(s.amount, s.currency, to, rates);
+    if (v == null) continue;
+    settled.set(s.from, (settled.get(s.from) ?? 0) + v);
+    settled.set(s.to, (settled.get(s.to) ?? 0) - v);
+  }
+  const list: Balance[] = [...m.values()].map((b) => ({ ...b, net: b.paid - b.share + (settled.get(b.id) ?? 0) }));
   return { list, unassigned, unconverted };
 }
 

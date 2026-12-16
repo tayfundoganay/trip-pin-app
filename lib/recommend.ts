@@ -1,3 +1,4 @@
+import { isDoneTrip } from "./tripStatus";
 import { COUNTRIES, CONTINENTS, type Continent } from "./countries";
 import {
   COMPANIONS,
@@ -68,7 +69,7 @@ export function buildHistory(pins: Pin[], trips: Trip[]): TravelHistory {
   const wishPins = pins.filter((p) => p.status === "wishlist");
   const visitedCountries = new Set(visitedPins.map((p) => p.countryCode).filter((c): c is string => !!c && !!COUNTRIES[c]));
   const visitedContinents = new Set([...visitedCountries].map((c) => COUNTRIES[c][1]));
-  const doneTemplates = new Set(trips.filter((t) => t.kind !== "dream" && t.templateId).map((t) => t.templateId!));
+  const doneTemplates = new Set(trips.filter((t) => isDoneTrip(t) && t.templateId).map((t) => t.templateId!));
 
   const raw: Partial<Record<Interest, number>> = {};
   const bump = (i: Interest, n: number) => (raw[i] = (raw[i] ?? 0) + n);
