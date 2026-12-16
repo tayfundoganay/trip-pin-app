@@ -1,5 +1,6 @@
 "use client";
 
+import DateInput from "../DateInput";
 import { useEffect, useRef, useState } from "react";
 import { DOC_ACCEPT, guessKind, uploadDoc } from "@/lib/docs";
 import { CURRENCIES, CURRENCY_LABELS, formatMoney, tripBudget } from "@/lib/money";
@@ -226,12 +227,11 @@ export default function TripChecklist({ trip, onUpdate, people = [], me = null, 
                           </select>
                         )}
                         {!i.done && (
-                          <input
-                            type="date"
-                            value={i.due ?? ""}
+                          <DateInput
+                            value={i.due}
                             aria-label="Son tarih"
                             title="Son tarih"
-                            onChange={(e) => patchItem(i.id, { due: e.target.value || undefined })}
+                            onCommit={(v) => patchItem(i.id, { due: v })}
                           />
                         )}
                         {due && <span className={`due${due.late ? " late" : ""}`}>⏰ {due.text}</span>}

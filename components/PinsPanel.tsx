@@ -1,5 +1,6 @@
 "use client";
 
+import DateInput from "./DateInput";
 import { useMemo, useState } from "react";
 import { CATEGORY_BY_ID, matchesCategory, PIN_CATEGORIES, type CategoryFilter } from "@/lib/categories";
 import type { GeoResult } from "@/lib/geocode";
@@ -230,11 +231,7 @@ export default function PinsPanel({
                   {p.status === "visited" && (
                     <label>
                       Tarih
-                      <input
-                        type="date"
-                        value={p.visitedOn ?? ""}
-                        onChange={(e) => onUpdate(p.id, { visitedOn: e.target.value || undefined })}
-                      />
+                      <DateInput value={p.visitedOn} onCommit={(v) => onUpdate(p.id, { visitedOn: v })} />
                     </label>
                   )}
                   {trips.length > 0 && !sharedTripIds.has(p.tripId ?? "") && (

@@ -8,7 +8,8 @@ function isTextField(el: Element | null): el is HTMLElement {
   if (!el) return false;
   if (el instanceof HTMLTextAreaElement) return true;
   if (el instanceof HTMLInputElement) {
-    return !["checkbox", "radio", "button", "submit", "range", "color", "file"].includes(el.type);
+    // Tarih/saat alanları klavye değil seçici açar: panel boyutu değişmesin (seçici kapanmasın).
+    return !["checkbox", "radio", "button", "submit", "range", "color", "file", "date", "datetime-local", "time", "month", "week"].includes(el.type);
   }
   return (el as HTMLElement).isContentEditable === true;
 }
