@@ -1,0 +1,47 @@
+"use client";
+
+import { CATEGORY_BY_ID } from "@/lib/categories";
+import type { GeoResult } from "@/lib/geocode";
+import type { PinStatus } from "@/lib/types";
+import PlaceSearch from "./PlaceSearch";
+
+interface Props {
+  /** Seçilen ama henüz pinlenmemiş yer. */
+  selected: GeoResult | null;
+  onSelect: (r: GeoResult | null) => void;
+  onPin: (r: GeoResult, status: PinStatus) => void;
+}
+
+/** Haritanın üstündeki arama: yeri bulur, haritayı oraya götürür, tek dokunuşla pin bırakır. */
+export default function MapSearch({ selected, onSelect, onPin }: Props) {
+  const cat = selected?.category ? CATEGORY_BY_ID.get(selected.category) : undefined;
+  return (
+    <div className="map-search">
+      <PlaceSearch placeholder="🔍 Haritada ara: şehir, ülke, yer…" onSelect={onSelect} />
+      {selected && (
+        <div className="map-search-card" role="dialog" aria-label={`${selected.name} için pin`}>
+          <div className="msc-head">
+            <div className="msc-title">
+              <strong>
+                {cat && <span aria-hidden>{cat.emoji} </span>}
+                {selected.name}
+              </strong>
+              <small className="muted">{selected.displayName}</small>
+            </div>
+            <button type="button" className="msc-close" onClick={() => onSelect(null)} aria-label="Kapat">
+              ✕
+            </button>
+          </div>
+          <div className="msc-actions">
+            <button type="button" className="msc-pin visited" onClick={() => onPin(selected, "visited")}>
+              📍 Gittim
+            </button>
+            <button type="button" className="msc-pin wishlist" onClick={() => onPin(selected, "wishlist")}>
+              ⭐ Gitmek istiyorum
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

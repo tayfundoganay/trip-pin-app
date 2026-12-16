@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { GameId } from "@/lib/games/engine";
-import { fetchLeaderboard, type Period, type ScoreRow } from "@/lib/leaderboard";
+import { fetchLeaderboard, untilReset, type Period, type ScoreRow } from "@/lib/leaderboard";
 
 interface Props {
   game: GameId;
@@ -19,6 +19,17 @@ export default function Leaderboard({ game, board, myId, refreshKey = 0, limit =
   const [period, setPeriod] = useState<Period>("week");
   const [rows, setRows] = useState<ScoreRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [champion, setChampion] = useState<ScoreRow | null>(null);
+
+  // Geçen haftanın birincisi (haftalık görünümde gösterilir).
+  useEffect(() => {
+    let cancelled = false;
+    setChampion(null);
+    fetchLeaderboard(game, board, "lastweek").then((r) => !cancelled && setChampion(r.rows[0] ?? null));
+    return () => {
+      cancelled = true;
+    };
+  }, [game, board]);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +69,16 @@ export default function Leaderboard({ game, board, myId, refreshKey = 0, limit =
       {!error && rows === null && <p className="muted lb-empty">Yükleniyor…</p>}
       {!error && rows?.length === 0 && (
         <p className="muted lb-empty">{period === "week" ? "Bu hafta henüz kimse oynamadı. İlk sen ol!" : "Henüz skor yok. İlk sen ol!"}</p>
+      )}
+      {period === "week" && !error && (
+        <div className="lb-week muted">
+          <span>🔄 Pazartesi sıfırlanır · {untilReset()} kaldı</span>
+          {champion && (
+            <span>
+              👑 Geçen haftanın şampiyonu: <strong>{champion.display_name}</strong> ({champion.points})
+            </span>
+          )}
+        </div>
       )}
       {shown.length > 0 && (
         <ol className="lb-list">

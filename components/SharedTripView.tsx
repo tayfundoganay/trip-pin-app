@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { formatKm, formatHours, legMode, orderTripPins, routeSummary } from "@/lib/route";
 import { fetchSharedTrip, type PublicTrip } from "@/lib/sharing";
+import { useTheme } from "@/lib/theme";
 import { countryName, visitedCountryCodes } from "@/lib/stats";
 import { formatRange } from "./TripsPanel";
 import TripTimeline from "./trip/TripTimeline";
@@ -22,6 +23,7 @@ interface Props {
 
 /** Salt okunur paylaşım bağlantısı (?share=...): giriş gerektirmez. */
 export default function SharedTripView({ token, onOpenApp }: Props) {
+  const { dark } = useTheme();
   const [data, setData] = useState<PublicTrip | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [focus, setFocus] = useState<FocusTarget | null>(null);
@@ -124,6 +126,7 @@ export default function SharedTripView({ token, onOpenApp }: Props) {
             plan={null}
             focus={focus}
             selectedPinId={selected}
+            dark={dark}
             onMapClick={() => {}}
             onPinClick={(id) => {
               setSelected(id);

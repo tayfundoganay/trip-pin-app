@@ -12,7 +12,7 @@ export interface ScoreRow {
   created_at: string;
 }
 
-export type Period = "week" | "all";
+export type Period = "week" | "lastweek" | "all";
 
 /** Liderlik tablosunun anahtarı; "Gezdiğin ülkeler" herkes için farklı olduğu için sıralanmaz. */
 export const boardKey = (mode: RegionMode, difficulty: Difficulty) => `${mode}:${difficulty}`;
@@ -24,6 +24,18 @@ export function weekStart(now = new Date()) {
   d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return d;
+}
+
+/** Haftalık tablonun sıfırlanmasına kalan süre, ör. "2 gün 5 saat". */
+export function untilReset(now = new Date()) {
+  const next = weekStart(now);
+  next.setDate(next.getDate() + 7);
+  const mins = Math.max(0, Math.round((next.getTime() - now.getTime()) / 60000));
+  const d = Math.floor(mins / 1440);
+  const h = Math.floor((mins % 1440) / 60);
+  if (d > 0) return `${d} gün${h ? ` ${h} saat` : ""}`;
+  if (h > 0) return `${h} saat`;
+  return `${mins % 60} dakika`;
 }
 
 export const TABLE_MISSING =
@@ -67,6 +79,12 @@ export async function fetchLeaderboard(
     .order("created_at", { ascending: true })
     .limit(1000);
   if (period === "week") q = q.gte("created_at", weekStart().toISOString());
+  if (period === "lastweek") {
+    const end = weekStart();
+    const start = new Date(end);
+    start.setDate(start.getDate() - 7);
+    q = q.gte("created_at", start.toISOString()).lt("created_at", end.toISOString());
+  }
   const { data, error } = await q;
   if (error) return { rows: [], error: friendlyError(error) };
   const seen = new Set<string>();

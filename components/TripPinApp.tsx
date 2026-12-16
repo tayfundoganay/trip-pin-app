@@ -5,6 +5,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCloudList } from "@/lib/cloudList";
 import { reverseGeocode, type GeoResult } from "@/lib/geocode";
 import { newId, useLocalStorage } from "@/lib/storage";
+import { downloadAllJson, downloadPinsCsv } from "@/lib/exportData";
+import { useOnline } from "@/lib/pwa";
+import { useTheme } from "@/lib/theme";
 import { hasPreferences, useProfile } from "@/lib/profile";
 import { buildHistory, ruleBasedRecommender } from "@/lib/recommend";
 import { COUNTRIES } from "@/lib/countries";
@@ -17,6 +20,7 @@ import { acceptInvite, cleanupTripSharing, useSharedTrips, useUrlParam } from "@
 import { visitedCountryCodes } from "@/lib/stats";
 import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import LayerControl from "./LayerControl";
+import MapSearch from "./MapSearch";
 import SidebarResizer, { SIDEBAR_DEFAULT } from "./SidebarResizer";
 import { DEFAULT_LAYERS, type FocusTarget, type MapLayers, type RouteLine } from "./MapView";
 import PinsPanel from "./PinsPanel";
@@ -76,11 +80,15 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const allTrips = useMemo(() => [...trips, ...shared.trips], [trips, shared.trips]);
   const allPins = useMemo(() => [...pins, ...shared.pins], [pins, shared.pins]);
   const sharedNames = shared.ownerNames;
-  const cloudError = cloudPins.error ?? cloudPlans.error ?? cloudTrips.error ?? shared.error;
+  const online = useOnline();
+  // Çevrimdışıyken ortak seyahatler yüklenemez; bunun için ayrıca hata gösterme.
+  const cloudError = cloudPins.error ?? cloudPlans.error ?? cloudTrips.error ?? (online ? shared.error : null);
   const [layers, setLayers] = useLocalStorage<MapLayers>("tripPin.mapLayers.v1", DEFAULT_LAYERS);
   const [sidebarWidth, setSidebarWidth] = useLocalStorage<number>("tripPin.sidebarWidth.v1", SIDEBAR_DEFAULT);
   const [displayCurrency, setDisplayCurrency] = useLocalStorage<string>("tripPin.displayCurrency.v1", "TRY");
   const rates = useRates();
+  const theme = useTheme();
+  const [searchHit, setSearchHit] = useState<GeoResult | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [importHidden, setImportHidden] = useState(false);
   const canImport =
@@ -277,7 +285,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const flyTo = (lat: number, lng: number, zoom?: number) => setFocus({ lat, lng, zoom, key: Date.now() });
 
   const addPin = useCallback(
-    (r: GeoResult, status: PinStatus) => {
+    (r: GeoResult, status: PinStatus, fly = true) => {
       const pin: Pin = {
         id: newId(),
         name: r.name,
@@ -285,6 +293,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         lat: r.lat,
         lng: r.lng,
         status,
+        ...(r.category ? { category: r.category } : {}),
         country: r.country,
         countryCode: r.countryCode,
         tripId,
@@ -293,7 +302,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
       setPinsOf(tripId)((ps) => [...ps, pin]);
       setSelectedPinId(pin.id);
       setTab("pins");
-      flyTo(r.lat, r.lng);
+      setSheetOpen(true);
+      if (fly) flyTo(r.lat, r.lng);
     },
     [setPins, shared.setPins, sharedTripIds, tripId],
   );
@@ -387,6 +397,16 @@ export default function TripPinApp({ user, onSignOut }: Props) {
             <Avatar profile={profile} name={displayName || "Gezgin"} size={28} />
             <span className="account-email">{displayName || "Profilim"}</span>
           </button>
+          <button
+            type="button"
+            className="theme-btn"
+            onClick={theme.cycle}
+            title={theme.mode === "auto" ? "Tema: cihaza göre" : theme.mode === "dark" ? "Tema: koyu" : "Tema: açık"}
+            aria-label="Temayı değiştir"
+            suppressHydrationWarning
+          >
+            {theme.mode === "auto" ? "🌓" : theme.dark ? "🌙" : "☀️"}
+          </button>
           {user && <button type="button" onClick={onSignOut}>Çıkış</button>}
         </div>
       </header>
@@ -436,6 +456,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onSelect={selectPin}
               onUpdate={updatePin}
               onDelete={deletePin}
+              categoryFilter={layers.categories ?? []}
+              onCategoryFilter={(categories) => setLayers((l) => ({ ...l, categories }))}
             />
           )}
           {tab === "trips" && (
@@ -482,6 +504,10 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               trips={trips}
               history={history}
               recommendations={recommendations}
+              themeMode={theme.mode}
+              onThemeMode={theme.setMode}
+              onExportJson={() => downloadAllJson({ email: user?.email, displayName, profile, pins, trips, plans: savedPlans })}
+              onExportCsv={() => downloadPinsCsv(pins, trips)}
               onOpenReady={(id) => {
                 setTab("trips");
                 setTripView("ready");
@@ -507,6 +533,18 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         <SidebarResizer width={sidebarWidth} onChange={setSidebarWidth} />
         <section className="map-wrap">
           <LayerControl layers={layers} onChange={setLayers} />
+          <MapSearch
+            selected={searchHit}
+            onSelect={(r) => {
+              setSearchHit(r);
+              if (r) setFocus({ lat: r.lat, lng: r.lng, bbox: r.bbox, zoom: r.placeType === "country" ? 6 : 14, key: Date.now() });
+            }}
+            onPin={(r, status) => {
+              addPin(r, status, false);
+              setSearchHit(null);
+            }}
+          />
+          {!online && <div className="offline-pill">Çevrimdışısın · kayıtlı pinlerin gösteriliyor</div>}
           <MapView
             pins={tab === "plan" || tab === "stats" || tab === "games" || tab === "profile" ? pins : tab === "trips" && tripView === "ready" ? [] : visiblePins}
             heatPins={pins}
@@ -519,6 +557,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
             plan={tab === "plan" ? activePlan : tab === "trips" && tripView === "ready" ? readyPreview : null}
             focus={focus}
             selectedPinId={selectedPinId}
+            preview={searchHit}
+            dark={theme.dark}
             onMapClick={handleMapClick}
             onPinClick={(id) => {
               setTab("pins");
