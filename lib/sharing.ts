@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { appUrl, supabase } from "./supabase";
 import type { Pin, Trip } from "./types";
+import { merge3 } from "./merge";
+import { saveTripMerged } from "./tripSync";
 
 export type ShareRole = "view" | "edit";
 
@@ -129,6 +131,8 @@ export function useSharedTrips(userId: string | null) {
   const [error, setError] = useState<string | null>(null);
   const syncedTrips = useRef<Map<string, Trip> | null>(null);
   const syncedPins = useRef<Map<string, Pin> | null>(null);
+  /** Sunucudaki son bilinen seyahat sürümleri (birleştirmenin ortak atası). */
+  const tripBase = useRef(new Map<string, Trip>());
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   const ownerOf = useMemo(() => new Map(rows.map((r) => [r.trip_id, r.owner_id])), [rows]);
@@ -162,6 +166,18 @@ export function useSharedTrips(userId: string | null) {
       })
       .then((res) => {
         if (cancelled || !res) return;
+        // Kaydedilmeyi bekleyen değişiklikler yeniden yüklemede kaybolmasın.
+        const keep = new Map(latestTrips.current.map((x) => [x.id, x]));
+        tripBase.current = new Map(res.trips.map((x) => [x.id, x]));
+        res.trips = res.trips.map((x) => (pendingTrips.current.has(x.id) ? keep.get(x.id) ?? x : x));
+        const keepPins = new Map(latestPins.current.map((x) => [x.id, x]));
+        res.pins = res.pins
+          .filter((x) => !pendingPins.current.has(x.id) || keepPins.has(x.id))
+          .map((x) => (pendingPins.current.has(x.id) ? keepPins.get(x.id) ?? x : x));
+        for (const [id] of pendingPins.current) {
+          const l = keepPins.get(id);
+          if (l && !res.pins.some((x) => x.id === id)) res.pins.push(l);
+        }
         syncedTrips.current = new Map(res.trips.map((x) => [x.id, x]));
         syncedPins.current = new Map(res.pins.map((x) => [x.id, x]));
         setRows(res.list.filter((r) => res.trips.some((x) => x.id === r.trip_id)));
@@ -185,55 +201,129 @@ export function useSharedTrips(userId: string | null) {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [userId]);
 
-  // Seyahat değişikliklerini sahibinin satırına yaz.
+  // Kaydedilemeyen değişiklikler: bağlantı gelince yeniden denenir.
+  const pendingTrips = useRef(new Map<string, { v: number; base?: Trip }>());
+  const pendingPins = useRef(new Map<string, { v: number; owner: string }>());
+  const latestTrips = useRef(trips);
+  latestTrips.current = trips;
+  const latestPins = useRef(pins);
+  latestPins.current = pins;
+  const ownerRef = useRef(ownerOf);
+  ownerRef.current = ownerOf;
+  const applied = useRef(new WeakSet<object>());
+
+  const flush = useCallback(() => {
+    const db = supabase;
+    if (!db) return;
+    queue.current = queue.current.then(async () => {
+      if (!pendingTrips.current.size && !pendingPins.current.size) return;
+      let failed = false;
+      const replaced = new Map<string, { sent: Trip; merged: Trip }>();
+
+      // Seyahat: sahibinin satırına, sunucudaki sürümle birleştirerek yaz (diğer ortakların değişiklikleri korunur).
+      for (const [id, p] of [...pendingTrips.current]) {
+        const t = latestTrips.current.find((x) => x.id === id);
+        const owner = ownerRef.current.get(id);
+        if (!t || !owner) {
+          pendingTrips.current.delete(id);
+          continue;
+        }
+        try {
+          const merged = await saveTripMerged(db, owner, p.base, t, false);
+          if (merged) {
+            tripBase.current.set(id, merged);
+            if (merged !== t) replaced.set(id, { sent: t, merged });
+          }
+          if (pendingTrips.current.get(id)?.v === p.v) pendingTrips.current.delete(id);
+        } catch {
+          failed = true;
+        }
+      }
+
+      // Pinler: seyahatin sahibinin satırlarına.
+      const now = new Date().toISOString();
+      const current = new Map(latestPins.current.map((x) => [x.id, x]));
+      const snap = [...pendingPins.current];
+      const ups = snap.filter(([id]) => current.has(id));
+      const dels = snap.filter(([id]) => !current.has(id));
+      if (ups.length) {
+        const rows = ups
+          .map(([id]) => {
+            const pin = current.get(id)!;
+            return { user_id: ownerRef.current.get(pin.tripId ?? ""), id, data: pin, updated_at: now };
+          })
+          .filter((r) => r.user_id);
+        const { error: err } = rows.length
+          ? await db.from("pins").upsert(rows, { onConflict: "user_id,id" })
+          : { error: null };
+        if (err) failed = true;
+        else for (const [id, p] of ups) if (pendingPins.current.get(id)?.v === p.v) pendingPins.current.delete(id);
+      }
+      for (const [id, p] of dels) {
+        const { error: err } = await db.from("pins").delete().eq("user_id", p.owner).eq("id", id);
+        if (err) failed = true;
+        else if (pendingPins.current.get(id)?.v === p.v) pendingPins.current.delete(id);
+      }
+
+      if (replaced.size) {
+        setTrips((list) =>
+          list.map((t) => {
+            const r = replaced.get(t.id);
+            if (!r) return t;
+            const next = t === r.sent ? r.merged : merge3(r.sent, t, r.merged);
+            applied.current.add(next);
+            return next;
+          }),
+        );
+      }
+      if (failed) setError("Ortak seyahatteki bazı değişiklikler henüz kaydedilemedi; otomatik olarak yeniden denenecek.");
+      else if (!pendingTrips.current.size && !pendingPins.current.size) setError(null);
+    });
+  }, []);
+
+  // Seyahat değişikliklerini işaretle ve gönder.
   useEffect(() => {
     const prev = syncedTrips.current;
-    const db = supabase;
-    if (!db || !prev) return;
-    const changed = trips.filter((t) => prev.get(t.id) !== t);
+    if (!supabase || !prev) return;
+    const changed = trips.filter((t) => prev.get(t.id) !== t && !applied.current.has(t));
     syncedTrips.current = new Map(trips.map((t) => [t.id, t]));
     if (!changed.length) return;
-    queue.current = queue.current.then(async () => {
-      for (const t of changed) {
-        const owner = ownerOf.get(t.id);
-        if (!owner) continue;
-        const { error: err } = await db
-          .from("trips")
-          .update({ data: t, updated_at: new Date().toISOString() })
-          .eq("user_id", owner)
-          .eq("id", t.id);
-        if (err) setError("Ortak seyahatteki değişiklik kaydedilemedi.");
-      }
-    });
-  }, [trips, ownerOf]);
+    for (const t of changed) {
+      const cur = pendingTrips.current.get(t.id);
+      pendingTrips.current.set(t.id, { v: (cur?.v ?? 0) + 1, base: cur ? cur.base : tripBase.current.get(t.id) });
+    }
+    flush();
+  }, [trips, flush]);
 
-  // Pin değişikliklerini sahibinin satırlarına yaz.
+  // Pin değişikliklerini işaretle ve gönder.
   useEffect(() => {
     const prev = syncedPins.current;
-    const db = supabase;
-    if (!db || !prev) return;
+    if (!supabase || !prev) return;
     const next = new Map(pins.map((p) => [p.id, p]));
-    const upserts = pins.filter((p) => prev.get(p.id) !== p);
-    const deletes = [...prev.values()].filter((p) => !next.has(p.id));
+    const changed = pins.filter((p) => prev.get(p.id) !== p);
+    const deleted = [...prev.values()].filter((p) => !next.has(p.id));
     syncedPins.current = next;
-    if (!upserts.length && !deletes.length) return;
-    const now = new Date().toISOString();
-    queue.current = queue.current.then(async () => {
-      const rows = upserts
-        .map((p) => ({ user_id: ownerOf.get(p.tripId ?? ""), id: p.id, data: p, updated_at: now }))
-        .filter((r) => r.user_id);
-      if (rows.length) {
-        const { error: err } = await db.from("pins").upsert(rows, { onConflict: "user_id,id" });
-        if (err) setError("Ortak seyahatteki değişiklik kaydedilemedi.");
-      }
-      for (const p of deletes) {
-        const owner = ownerOf.get(p.tripId ?? "");
-        if (!owner) continue;
-        const { error: err } = await db.from("pins").delete().eq("user_id", owner).eq("id", p.id);
-        if (err) setError("Ortak seyahatteki değişiklik kaydedilemedi.");
-      }
-    });
-  }, [pins, ownerOf]);
+    if (!changed.length && !deleted.length) return;
+    for (const p of [...changed, ...deleted]) {
+      const owner = ownerOf.get(p.tripId ?? "");
+      if (!owner) continue;
+      const cur = pendingPins.current.get(p.id);
+      pendingPins.current.set(p.id, { v: (cur?.v ?? 0) + 1, owner });
+    }
+    flush();
+  }, [pins, ownerOf, flush]);
+
+  useEffect(() => {
+    const retry = () => flush();
+    window.addEventListener("online", retry);
+    const id = window.setInterval(() => {
+      if ((pendingTrips.current.size || pendingPins.current.size) && navigator.onLine) flush();
+    }, 20_000);
+    return () => {
+      window.removeEventListener("online", retry);
+      window.clearInterval(id);
+    };
+  }, [flush]);
 
   const leave = useCallback(
     async (tripId: string) => {
