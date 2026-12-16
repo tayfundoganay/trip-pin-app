@@ -1,5 +1,6 @@
 "use client";
 
+import DateInput from "./DateInput";
 import { useEffect, useMemo, useState } from "react";
 import { formatMoney, sumByCurrency, totalIn, tripBudget, tripExpenses, type Rates } from "@/lib/money";
 import { formatKm, orderTripPins, tripRoute } from "@/lib/route";
@@ -407,20 +408,11 @@ export default function TripsPanel({
                         <div className="row2">
                           <label>
                             {future ? "Planlanan başlangıç" : "Başlangıç"}
-                            <input
-                              type="date"
-                              value={t.startDate ?? ""}
-                              onChange={(e) => onUpdate(t.id, { startDate: e.target.value || undefined })}
-                            />
+                            <DateInput value={t.startDate} onCommit={(v) => onUpdate(t.id, { startDate: v })} />
                           </label>
                           <label>
                             {future ? "Planlanan bitiş" : "Bitiş"}
-                            <input
-                              type="date"
-                              value={t.endDate ?? ""}
-                              min={t.startDate}
-                              onChange={(e) => onUpdate(t.id, { endDate: e.target.value || undefined })}
-                            />
+                            <DateInput value={t.endDate} min={t.startDate} onCommit={(v) => onUpdate(t.id, { endDate: v })} />
                           </label>
                         </div>
                         <label>
@@ -480,16 +472,15 @@ export default function TripsPanel({
                                     </button>
                                   );
                                 })()}
-                                <input
-                                  type="date"
+                                <DateInput
                                   className="pin-day"
                                   aria-label={`${p.name} varış günü`}
                                   title="Varış günü"
-                                  value={p.visitedOn ?? ""}
+                                  value={p.visitedOn}
                                   min={t.startDate}
                                   max={t.endDate}
-                                  onChange={(e) => {
-                                    onUpdatePin(p.id, { visitedOn: e.target.value || undefined });
+                                  onCommit={(v) => {
+                                    onUpdatePin(p.id, { visitedOn: v });
                                     // Rota elle sıralandıysa tarih sırasına dön.
                                     if (t.pinOrder?.length) onUpdate(t.id, { pinOrder: undefined });
                                   }}
