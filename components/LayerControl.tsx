@@ -7,6 +7,8 @@ import type { MapLayers, PinLayer } from "./MapView";
 interface Props {
   layers: MapLayers;
   onChange: (l: MapLayers) => void;
+  /** Menü açılınca (mobilde alttaki paneli indirmek için). */
+  onOpen?: () => void;
 }
 
 const PIN_OPTIONS: { id: PinLayer; label: string }[] = [
@@ -17,7 +19,7 @@ const PIN_OPTIONS: { id: PinLayer; label: string }[] = [
 ];
 
 /** Haritanın sol üstündeki katman seçici. */
-export default function LayerControl({ layers, onChange }: Props) {
+export default function LayerControl({ layers, onChange, onOpen }: Props) {
   const [open, setOpen] = useState(false);
   const set = (patch: Partial<MapLayers>) => onChange({ ...layers, ...patch });
   const cats: CategoryFilter = layers.categories ?? [];
@@ -25,7 +27,15 @@ export default function LayerControl({ layers, onChange }: Props) {
     set({ categories: cats.includes(c) ? cats.filter((x) => x !== c) : [...cats, c] });
   return (
     <div className={`layer-control${open ? " open" : ""}`}>
-      <button type="button" className="layer-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <button
+        type="button"
+        className="layer-toggle"
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen(!open);
+        }}
+        aria-expanded={open}
+      >
         🗺️ <span>Katmanlar</span>
       </button>
       {open && (

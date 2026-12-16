@@ -65,7 +65,7 @@ export default function TripWeather({ trip, pins, onUpdate }: Props) {
     onUpdate({ checklist: [...items, ...texts.map((text) => ({ id: newId(), text, done: false, list: "pack" as const }))] });
 
   if (!places.length)
-    return <p className="notice">Hava durumunu görmek için seyahate en az bir yer ekle (Bilgi sekmesi ya da haritaya tıklayarak).</p>;
+    return <p className="notice">Hava durumunu görmek için seyahate en az bir yer ekle (Bilgi sekmesi ya da haritada bir yere dokunarak).</p>;
 
   return (
     <div className="weather">

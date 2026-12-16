@@ -104,7 +104,7 @@ export default function PinsPanel({
           </button>
         </div>
         <PlaceSearch onSelect={(r) => onAdd(r, newStatus)} />
-        <p className="hint">İpucu: Haritanın üstündeki arama kutusunu ya da haritaya tıklamayı da kullanabilirsin.</p>
+        <p className="hint">İpucu: Haritanın üstündeki arama kutusunu da kullanabilir ya da haritada bir yere dokunup çıkan karttan pin ekleyebilirsin.</p>
       </div>
 
       <div className="filter">
@@ -165,7 +165,7 @@ export default function PinsPanel({
         <p className="empty">
           {pins.length > 0 && categoryFilter.length > 0
             ? "Bu türde pin yok. Süzgeci değiştir."
-            : "Henüz pin yok. Bir yer ara ya da haritaya tıkla."}
+            : "Henüz pin yok. Bir yer ara ya da haritada bir yere dokun."}
         </p>
       ) : (
         <ul className="pin-list">

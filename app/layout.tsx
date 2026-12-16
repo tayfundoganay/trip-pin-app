@@ -38,6 +38,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // iPhone'da çentik/durum çubuğu payı (env(safe-area-inset-*)) ve Android'de klavye açılınca sayfanın küçülmesi
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
   themeColor: "#14213d",
 };
 

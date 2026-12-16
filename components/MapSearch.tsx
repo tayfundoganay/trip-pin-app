@@ -10,13 +10,15 @@ interface Props {
   selected: GeoResult | null;
   onSelect: (r: GeoResult | null) => void;
   onPin: (r: GeoResult, status: PinStatus) => void;
+  /** Arama kutusuna girilince (mobilde alttaki paneli indirmek için). */
+  onActivate?: () => void;
 }
 
 /** Haritanın üstündeki arama: yeri bulur, haritayı oraya götürür, tek dokunuşla pin bırakır. */
-export default function MapSearch({ selected, onSelect, onPin }: Props) {
+export default function MapSearch({ selected, onSelect, onPin, onActivate }: Props) {
   const cat = selected?.category ? CATEGORY_BY_ID.get(selected.category) : undefined;
   return (
-    <div className="map-search">
+    <div className="map-search" onFocusCapture={onActivate}>
       <PlaceSearch placeholder="🔍 Haritada ara: şehir, ülke, yer…" onSelect={onSelect} />
       {selected && (
         <div className="map-search-card" role="dialog" aria-label={`${selected.name} için pin`}>
