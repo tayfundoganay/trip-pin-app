@@ -78,6 +78,20 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 - **Paylaşım önizlemesi:** site bağlantısı WhatsApp, Telegram, X gibi uygulamalarda resimli kartla görünür (`public/og-image.jpg`, Open Graph).
   GitHub Pages statik olduğu için kart her bağlantıda aynıdır; seyahat paylaşımında mesaja seyahatin adı eklenir ve WhatsApp düğmesi vardır
 
+- **Rota animasyonu:** seyahatin Rota sekmesindeki "Rotayı oynat" düğmesi rotayı ayrı bir haritada oynatır: uçuşlar büyük daire yayıyla ✈️,
+  kara yolu 🚗/🚆/🚶 simgesiyle ilerler, duraklar sırayla yanar, altta durak ve kat edilen km görünür. "Video olarak kaydet" aynı animasyonu
+  tarayıcıda (MediaRecorder + canvas) kaydeder, hiçbir sunucuya yüklemez; Safari ve güncel Chrome MP4, diğerleri WebM üretir.
+  Dosya telefonun paylaş menüsüyle gönderilir ya da indirilir (`lib/routeAnimation.ts`, `components/trip/RouteAnimation.tsx`)
+- **Ziyaret hedefleri:** İstatistik sekmesinde "2027'de 5 yeni ülke", "Toplam 50 ülke", "2027'de Japonya ve Peru" gibi hedefler;
+  yeni ülke, ülke, şehir, kıta, seyahat, km ya da belirli ülkeler. İlerleme yıllık özetle aynı ölçüyle sayılır.
+  Giriş yapılmışsa hesabın kullanıcı verisinde saklanır, ek tablo gerekmez (`lib/goals.ts`)
+- **Yerel ipuçları:** seyahatin İpuçları sekmesinde seyahatteki her ülke için Türk vatandaşına vize durumu, priz tipi ve gerilim
+  (Türkiye fişleri uyar mı), anlık saat ve Türkiye ile saat farkı (yaz saati dahil, tarayıcı hesaplar), tıklanınca aranan acil numaralar ve
+  soldan akan trafik uyarısı. 80 ülkelik statik veri (`lib/localTips.ts`); vize kuralları değişebildiği için konsolosluk.gov.tr'ye yönlendirir
+- **Seyahat anketi:** seyahatin Anket sekmesinde ekip "Hangi otel?", "Hangi tarih?" gibi sorular açar; tek ya da çok seçimli oylama,
+  canlı yüzde çubukları, kimin neye oy verdiği ve kimin oy vermediği. Soru seyahatin verisinde, oylar `trip_poll_votes` tablosunda
+  (herkes yalnızca kendi oy satırını yazar, aynı anda oy verenler birbirini ezmez). [`supabase/migrations/008_trip_polls.sql`](supabase/migrations/008_trip_polls.sql) çalıştırılmalı
+
 > Yapay zeka planlama servisi (backend) ayrı olarak kurulacak. Hazır olduğunda deponun
 > **Settings → Secrets and variables → Actions → Variables** bölümüne `PLAN_API_URL` değişkeni eklenir;
 > servis `POST` isteğine `{ plan: TripPlan }` döndürmelidir (`lib/types.ts`).
@@ -93,6 +107,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
    (paylaşım tabloları, ortaklar için RLS kuralları, `trip-photos` Storage kovası ve kuralları).
    Arkadaşlar, aktivite akışı ve seyahat belgeleri için ardından [`supabase/migrations/006_social_travel.sql`](supabase/migrations/006_social_travel.sql) dosyasını çalıştır
    (`public_profiles`, `friendships`, `activities` tabloları ve `trip-docs` Storage kovası).
+   Seyahat anketleri için [`supabase/migrations/008_trip_polls.sql`](supabase/migrations/008_trip_polls.sql) dosyasını çalıştır (`trip_poll_votes` tablosu).
    Mevcut bir kuruluma yalnızca yeni tabloları eklemek için [`supabase/migrations/`](supabase/migrations) içindeki dosyaları çalıştırman yeterli.
 3. **Authentication → URL Configuration** bölümünde:
    - **Site URL:** `https://<kullanıcı>.github.io/trip-pin-app/`

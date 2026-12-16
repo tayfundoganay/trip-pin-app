@@ -22,14 +22,18 @@ import TripWeather from "./trip/TripWeather";
 import TripRoute from "./trip/TripRoute";
 import TripShare from "./trip/TripShare";
 import TripTimeline from "./trip/TripTimeline";
+import TripTips from "./trip/TripTips";
+import TripPolls from "./trip/TripPolls";
 
-type Section = "info" | "crew" | "journal" | "route" | "weather" | "budget" | "list" | "docs" | "reminders" | "share";
+type Section = "info" | "crew" | "polls" | "journal" | "route" | "tips" | "weather" | "budget" | "list" | "docs" | "reminders" | "share";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "info", label: "Bilgi" },
   { id: "crew", label: "Ekip" },
+  { id: "polls", label: "Anket" },
   { id: "journal", label: "Günlük" },
   { id: "route", label: "Rota" },
+  { id: "tips", label: "İpuçları" },
   { id: "weather", label: "Hava" },
   { id: "budget", label: "Bütçe" },
   { id: "list", label: "Liste" },
@@ -308,7 +312,7 @@ export default function TripsPanel({
                 {open && (
                   <div className="pin-edit">
                     <div className="trip-sections" role="tablist" aria-label="Seyahat bölümleri">
-                      {SECTIONS.filter((x) => (x.id !== "share" && x.id !== "crew") || owner).map((x) => (
+                      {SECTIONS.filter((x) => (x.id !== "share" && x.id !== "crew" && x.id !== "polls") || owner).map((x) => (
                         <button
                           key={x.id}
                           type="button"
@@ -532,6 +536,16 @@ export default function TripsPanel({
                         onOpenShare={() => setSection("share")}
                       />
                     )}
+                    {section === "polls" && owner && (sharedBy ? sharedOwners?.get(t.id) : owner.id) && (
+                      <TripPolls
+                        trip={t}
+                        onUpdate={(patch) => onUpdate(t.id, patch)}
+                        me={owner}
+                        ownerId={(sharedBy ? sharedOwners?.get(t.id) : owner.id)!}
+                        people={people}
+                      />
+                    )}
+                    {section === "tips" && <TripTips pins={ordered} />}
                     {section === "share" &&
                       owner &&
                       (sharedBy ? (

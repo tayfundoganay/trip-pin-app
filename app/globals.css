@@ -1136,3 +1136,89 @@ button.link.danger-link { color: var(--danger); font-size: .8rem; align-self: fl
 .sort-row small { text-align: right; }
 .pin-date { white-space: nowrap; }
 .pin-date.derived { font-style: italic; opacity: .8; }
+
+/* ------------------------------------------------------------------
+   Ziyaret hedefleri (İstatistik)
+------------------------------------------------------------------ */
+.goals { background: var(--bg); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; color: var(--ink); }
+.goals-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.goal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.goal-list li { display: flex; flex-direction: column; gap: 4px; }
+.goal-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .9rem; font-weight: 600; }
+.goal-line .link { color: var(--muted); text-decoration: none; }
+.goal-list li.done .bar > span { background: var(--ok-ink); }
+.goal-list li.missed .bar > span { background: var(--muted); }
+.goal-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.goal-chips .chip { font-size: .78rem; padding: 3px 8px; }
+.goal-form { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.goal-form label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--muted); }
+.row-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* ------------------------------------------------------------------
+   Yerel ipuçları (seyahat → İpuçları)
+------------------------------------------------------------------ */
+.tips { display: flex; flex-direction: column; gap: 10px; color: var(--ink); }
+.tips-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.tips-card h4 { margin: 0; font-size: .98rem; display: flex; align-items: center; gap: 8px; }
+.tips-flag { width: 22px; height: 16px; border-radius: 2px; object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
+.tips-row { display: flex; gap: 10px; align-items: flex-start; font-size: .86rem; }
+.tips-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tips-row small { color: var(--text-2); }
+.tips-row small.warn { color: #b45309; }
+.tips-ico { width: 20px; flex: none; text-align: center; }
+.tips-phones { flex-direction: row !important; flex-wrap: wrap; gap: 4px 12px !important; }
+.tips-phones a { font-weight: 700; color: var(--accent); text-decoration: none; }
+.visa-badge { display: inline-block; width: fit-content; padding: 1px 8px; border-radius: 999px; font-size: .8rem; }
+.visa-badge.free, .visa-badge.id { background: var(--tint-green); color: var(--ok-ink); }
+.visa-badge.evisa, .visa-badge.arrival { background: var(--tint-blue); color: var(--tint-blue-ink); }
+.visa-badge.required { background: var(--tint-orange); color: #9a3412; }
+:root[data-theme="dark"] .tips-row small.warn { color: #fbbf24; }
+:root[data-theme="dark"] .visa-badge.required { color: #fdba74; }
+
+/* ------------------------------------------------------------------
+   Seyahat anketleri (seyahat → Anket)
+------------------------------------------------------------------ */
+.polls { display: flex; flex-direction: column; gap: 10px; color: var(--ink); }
+.poll-form label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--muted); }
+.poll-form label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); }
+.poll-form label.check input { width: auto; }
+.poll-form .link-pin input { flex: 1; }
+.poll-templates { display: flex; flex-direction: column; gap: 6px; }
+.poll-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.poll.closed { opacity: .85; }
+.poll-options { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.poll-options li { display: flex; flex-direction: column; gap: 2px; }
+.poll-option { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; font-size: .9rem; }
+.poll-option:disabled { cursor: default; }
+.poll-option.mine { border-color: var(--accent); }
+.poll-fill { position: absolute; inset: 0 auto 0 0; background: var(--tint-orange); transition: width .3s ease; }
+.poll-option.lead .poll-fill { background: var(--tint-orange-line); }
+.poll-text, .poll-count { position: relative; }
+.poll-count { font-weight: 700; }
+.poll-names { padding-left: 10px; font-size: .76rem; }
+
+/* ------------------------------------------------------------------
+   Rota animasyonu
+------------------------------------------------------------------ */
+.route-play { margin-bottom: 4px; }
+.anim-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(10, 15, 28, .6); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.anim-modal { background: var(--panel); color: var(--ink); border-radius: 14px; padding: 12px; width: min(480px, 100%); max-height: 100%; overflow: auto;
+  display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-md); }
+.anim-head { display: flex; justify-content: space-between; align-items: center; }
+.anim-stage { position: relative; width: 100%; aspect-ratio: 4 / 5; max-height: 62vh; border-radius: 10px; overflow: hidden; background: var(--bg); margin: 0 auto; }
+.anim-stage .anim-map { position: absolute; inset: 0; }
+.anim-top { position: absolute; top: 0; left: 0; right: 0; padding: 10px 12px 26px; color: #fff; pointer-events: none;
+  background: linear-gradient(rgba(20, 33, 61, .85), rgba(20, 33, 61, 0)); display: flex; flex-direction: column; gap: 2px; }
+.anim-top strong { font-size: 1.05rem; }
+.anim-top small { opacity: .85; }
+.anim-hud { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px 22px; color: #fff; font-weight: 600; font-size: .92rem; pointer-events: none;
+  background: linear-gradient(rgba(20, 33, 61, 0), rgba(20, 33, 61, .88)); }
+.anim-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: .9rem; }
+.anim-rec { position: absolute; top: 10px; right: 10px; background: #dc2626; color: #fff; font-size: .75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+.anim-hud { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+.anim-hud span { flex: 1; min-width: 0; }
+.anim-hud small { font-weight: 400; font-size: .62rem; opacity: .75; text-align: right; flex: none; max-width: 40%; }
+.anim-actions { justify-content: center; }
+.anim-result { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.anim-video { width: 100%; max-height: 40vh; border-radius: 10px; background: #000; }

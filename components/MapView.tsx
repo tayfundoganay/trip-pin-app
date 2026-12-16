@@ -9,9 +9,9 @@ import { CATEGORY_BY_ID, matchesCategory, type CategoryFilter } from "@/lib/cate
 import type { Pin, TripPlan } from "@/lib/types";
 
 // OpenFreeMap: ücretsiz, API anahtarı gerektirmeyen OSM tabanlı vektör harita.
-const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+export const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 // Karanlık modda aynı servisin gece teması.
-const DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
+export const DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 if (typeof window !== "undefined") {
@@ -25,7 +25,7 @@ const NAME_EN = ["coalesce", ["get", "name:en"], ["get", "name_en"]];
 // Bölge, şehir, ülke, su ve havalimanı etiketlerinde iki dil birlikte gösterilir.
 const BILINGUAL_SOURCE_LAYERS = new Set(["place", "water_name", "aerodrome_label"]);
 
-function localizeLabels(map: MLMap) {
+export function localizeLabels(map: MLMap) {
   for (const layer of map.getStyle().layers ?? []) {
     if (layer.type !== "symbol") continue;
     const field = map.getLayoutProperty(layer.id, "text-field");
