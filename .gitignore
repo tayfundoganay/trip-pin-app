@@ -10,3 +10,5 @@ next-env.d.ts
 public/maplibre-gl-worker.mjs
 public/flags/
 __pycache__/
+/test-results/
+/playwright-report/

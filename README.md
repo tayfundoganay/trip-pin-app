@@ -142,7 +142,12 @@ npm run dev     # http://localhost:3000
 npm run lint    # tip kontrolü
 npm test        # birim testleri (Vitest, lib/__tests__)
 npm run build   # statik çıktı: out/
+npx playwright install chromium   # bir kez
+npm run e2e     # uçtan uca duman testi (Playwright, e2e/): out/ yerel modda sunulur
 ```
+
+Duman testi Supabase ayarı olmadan derlenmiş `out/` üzerinde çalışır (giriş yok, veriler localStorage'da):
+pin ekler, seyahat oluşturur ve seyahatin Rota bölümünün açıldığını doğrular. Her PR'da `pr-check.yml` ile de çalışır.
 
 ## Yayınlama
 

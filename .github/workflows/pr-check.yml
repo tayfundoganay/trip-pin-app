@@ -27,3 +27,18 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+      # Duman testi: Supabase ayarsız derlemede (yerel mod) pin ekle → seyahat oluştur → Rota bölümü.
+      - name: Playwright tarayıcısını kur
+        run: npx playwright install --with-deps chromium
+      - name: Uçtan uca duman testi
+        run: npm run e2e
+        env:
+          CI: "true"
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+      - name: Test kayıtlarını yükle
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-sonuclari
+          path: test-results/
+          retention-days: 7
