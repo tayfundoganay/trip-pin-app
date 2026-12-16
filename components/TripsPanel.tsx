@@ -44,6 +44,9 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "share", label: "Paylaş" },
 ];
 
+/** Yalnızca planlanan (hayal ve yaklaşan) seyahatlerde gösterilen bölümler; Gittiklerim'de görünmez. */
+const PLAN_ONLY = new Set<Section>(["polls", "weather", "budget", "list", "docs", "reminders"]);
+
 export type TripView = "done" | "upcoming" | "dream" | "ready";
 
 /** Seyahatin hangi sekmede listeleneceği. */
@@ -162,6 +165,10 @@ export default function TripsPanel({
   const upcoming = view === "upcoming";
   /** Henüz gidilmemiş (hayal ya da planlanan) seyahat görünümü. */
   const future = dream || upcoming;
+  // Seyahat Gittiklerim'e geçtiyse planlama bölümü açık kalmasın.
+  useEffect(() => {
+    if (!future && PLAN_ONLY.has(section)) setSection("info");
+  }, [future, section]);
   const today = todayStr();
   const trips = useMemo(() => allTrips.filter((t) => viewOf(t, today) === view), [allTrips, view, today]);
 
@@ -326,7 +333,7 @@ export default function TripsPanel({
                 {open && (
                   <div className="pin-edit">
                     <div className="trip-sections" role="tablist" aria-label="Seyahat bölümleri">
-                      {SECTIONS.filter((x) => ((x.id !== "share" && x.id !== "crew" && x.id !== "polls") || owner) && (x.id !== "polls" || future)).map((x) => (
+                      {SECTIONS.filter((x) => ((x.id !== "share" && x.id !== "crew" && x.id !== "polls") || owner) && (future || !PLAN_ONLY.has(x.id))).map((x) => (
                         <button
                           key={x.id}
                           type="button"
@@ -500,16 +507,16 @@ export default function TripsPanel({
                     {section === "route" && (
                       <TripRoute trip={t} pins={ordered} home={home} onUpdate={(patch) => onUpdate(t.id, patch)} onSelectPin={onSelectPin} />
                     )}
-                    {section === "weather" && <TripWeather trip={t} pins={ordered} onUpdate={(patch) => onUpdate(t.id, patch)} />}
-                    {section === "docs" && (
+                    {section === "weather" && future && <TripWeather trip={t} pins={ordered} onUpdate={(patch) => onUpdate(t.id, patch)} />}
+                    {section === "docs" && future && (
                       <TripDocs
                         trip={t}
                         ownerId={owner ? (sharedBy ? (sharedOwners?.get(t.id) ?? null) : owner.id) : null}
                         onUpdate={(patch) => onUpdate(t.id, patch)}
                       />
                     )}
-                    {section === "reminders" && <TripReminders trip={t} onUpdate={(patch) => onUpdate(t.id, patch)} />}
-                    {section === "budget" && (
+                    {section === "reminders" && future && <TripReminders trip={t} onUpdate={(patch) => onUpdate(t.id, patch)} />}
+                    {section === "budget" && future && (
                       <TripBudget
                         trip={t}
                         me={owner}
@@ -520,7 +527,7 @@ export default function TripsPanel({
                         onDisplayCurrency={onDisplayCurrency}
                       />
                     )}
-                    {section === "list" && (
+                    {section === "list" && future && (
                       <TripChecklist
                         trip={t}
                         onUpdate={(patch) => onUpdate(t.id, patch)}
