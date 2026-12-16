@@ -12,6 +12,9 @@ import TripBudget from "./trip/TripBudget";
 import TripChecklist from "./trip/TripChecklist";
 import TripCrew from "./trip/TripCrew";
 import { useTripPeople } from "@/lib/sharing";
+import { sortTrips, type SortBy } from "@/lib/sorting";
+import SortSelect from "./SortSelect";
+import { useLocalStorage } from "@/lib/storage";
 import { openTasksOf } from "@/lib/tasks";
 import TripDocs from "./trip/TripDocs";
 import TripReminders from "./trip/TripReminders";
@@ -145,15 +148,9 @@ export default function TripsPanel({
   const today = todayStr();
   const trips = useMemo(() => allTrips.filter((t) => viewOf(t, today) === view), [allTrips, view, today]);
 
-  const sorted = useMemo(
-    () =>
-      [...trips].sort((a, b) =>
-        future
-          ? (a.startDate ?? a.endDate ?? "9999").localeCompare(b.startDate ?? b.endDate ?? "9999") || a.createdAt.localeCompare(b.createdAt)
-          : (b.startDate ?? b.createdAt).localeCompare(a.startDate ?? a.createdAt),
-      ),
-    [trips, future],
-  );
+  const [sortBy, setSortBy] = useLocalStorage<SortBy>("tripPin.tripSort.v1", "date");
+  const byDate = useMemo(() => sortTrips(trips, "date", future), [trips, future]);
+  const sorted = useMemo(() => (sortBy === "date" ? byDate : sortTrips(trips, sortBy, future)), [byDate, trips, sortBy, future]);
 
   const pinsByTrip = useMemo(() => {
     const m = new Map<string, Pin[]>();
@@ -175,12 +172,12 @@ export default function TripsPanel({
 
   // Yaklaşan sekmesindeki en yakın seyahat: yoldaysan "Yolda", değilse kalan gün.
   const nearest = useMemo(() => {
-    const t = sorted[0];
+    const t = byDate[0];
     if (!upcoming || !t) return { value: "–", label: "en yakın seyahat" };
     if (tripStatus(t, today) === "ongoing") return { value: "Yolda", label: "şu an seyahattesin" };
     const n = daysUntil((t.startDate ?? t.endDate)!, today);
     return { value: `${n} gün`, label: "en yakın seyahate" };
-  }, [sorted, upcoming, today]);
+  }, [byDate, upcoming, today]);
 
   const addedReady = useMemo(
     () => new Map(allTrips.filter((t) => t.templateId).map((t) => [t.templateId!, t.id])),
@@ -270,6 +267,14 @@ export default function TripsPanel({
               : "Henüz seyahat yok. Bir seyahat ekle, tarihlerini ve notlarını yaz, gezdiğin yerleri ona bağla."}
         </p>
       ) : (
+        <>
+        {sorted.length > 1 && (
+          <SortSelect
+            value={sortBy}
+            onChange={setSortBy}
+            hint={future ? "En yakın tarih üstte, tarihsizler sonda" : "En yeni üstte, tarihsizler sonda"}
+          />
+        )}
         <ul className="trip-list">
           {sorted.map((t) => {
             const tripPins = pinsByTrip.get(t.id) ?? [];
@@ -426,7 +431,7 @@ export default function TripsPanel({
                             </small>
                           )}
                           <ul>
-                            {tripPins.map((p) => (
+                            {ordered.map((p) => (
                               <li key={p.id}>
                                 <span className={`dot ${p.status}`} />
                                 <button type="button" className="link" onClick={() => onSelectPin(p.id)}>
@@ -543,6 +548,7 @@ export default function TripsPanel({
             );
           })}
         </ul>
+        </>
       )}
         </>
       )}
