@@ -956,6 +956,7 @@ body.resizing .map-wrap { pointer-events: none; }
 .pin-cat { flex: none; font-size: 1rem; line-height: 1; }
 .pin-edit .field { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--muted); }
 .cat-chips .chip { font-size: .78rem; padding: 4px 9px; color: var(--ink); }
+.cat-chips .chip.on { color: #fff; }
 .pin-marker span i.emoji { font-size: 13px; }
 .layer-panel { max-height: calc(100dvh - 160px); overflow-y: auto; }
 
@@ -976,3 +977,110 @@ body.resizing .map-wrap { pointer-events: none; }
 button.small.whatsapp { background: #25d366; border-color: #25d366; color: #fff; font-weight: 600; padding: 6px 12px; }
 .lb-week { display: flex; flex-direction: column; gap: 2px; font-size: .78rem; margin-top: -4px; }
 .lb-week strong { color: var(--ink); }
+
+/* Arkadaşlar */
+.friends { color: var(--ink); }
+.friend-code { font-size: 1.05rem; font-weight: 700; letter-spacing: 2px; background: var(--tint-violet); color: var(--violet-ink); padding: 2px 8px; border-radius: 8px; }
+.friend-name { display: inline-flex; align-items: center; gap: 6px; }
+.friend-rank { display: flex; flex-direction: column; gap: 6px; }
+.rank-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rank-list button {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.rank-list button:disabled { cursor: default; opacity: 1; }
+.rank-list li.me button { background: var(--tint-orange-2); border-color: var(--tint-orange-line); }
+.rank-list li.on button { border-color: #7b2cbf; box-shadow: 0 0 0 2px rgba(123, 44, 191, .18); }
+.rank-n { width: 24px; text-align: center; font-weight: 700; color: var(--muted); }
+.rank-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.rank-score { font-size: .85rem; white-space: nowrap; }
+.rank-score strong { font-size: 1.05rem; }
+.swatch.friend { background: rgba(123, 44, 191, .3); border: 1px solid #7b2cbf; }
+.compare .label { margin-top: 4px; }
+.compare-line { margin: 0; font-size: .85rem; }
+.compare .layer-row { font-size: .85rem; }
+.compare .layer-row input { width: auto; }
+.flag-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.flag-chip { display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; padding: 2px 7px 2px 3px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
+.flag-chip img { width: 18px; height: 13px; object-fit: cover; border-radius: 2px; }
+button.link.danger-link { color: var(--danger); font-size: .8rem; align-self: flex-start; }
+.feed { display: flex; flex-direction: column; gap: 8px; }
+.feed-toggle { display: flex; align-items: center; gap: 4px; color: var(--muted); cursor: pointer; }
+.feed-toggle input { width: auto !important; }
+.feed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.feed-list li { display: flex; gap: 10px; align-items: flex-start; font-size: .88rem; }
+.feed-list li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.feed-list small { font-size: .74rem; }
+
+/* Hava durumu */
+.weather { display: flex; flex-direction: column; gap: 8px; color: var(--ink); }
+.weather-days { list-style: none; margin: 0; padding: 0 0 4px; display: grid; grid-auto-flow: column; grid-auto-columns: 74px; gap: 6px; overflow-x: auto; }
+.weather-days li {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 10px;
+  background: var(--tint-blue); border: 1px solid var(--tint-blue-line); font-size: .84rem; text-align: center;
+}
+.weather-days small { font-size: .7rem; }
+.weather-icon { font-size: 1.5rem; line-height: 1.2; }
+.rainy { color: #2e86ab; font-weight: 600; }
+.suggest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.suggest-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .88rem; }
+.suggest-list button:disabled { opacity: .6; }
+
+/* Belgeler */
+.docs { display: flex; flex-direction: column; gap: 8px; color: var(--ink); }
+.doc-add {
+  display: flex !important; flex-direction: row !important; align-items: center; justify-content: center; gap: 8px !important; padding: 12px;
+  border: 1.5px dashed var(--line-strong); border-radius: 10px; cursor: pointer; background: var(--surface); color: var(--ink) !important; font-size: .9rem !important;
+}
+.doc-add input { display: none; }
+.doc-add.busy { opacity: .7; cursor: progress; }
+.doc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.doc-list li { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line) !important; border-radius: 10px !important; background: var(--surface); }
+.doc-open { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); }
+.doc-icon { font-size: 1.4rem; }
+.doc-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: .88rem; }
+.doc-name small { font-weight: 400; font-size: .72rem; }
+.doc-meta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+.doc-meta select, .doc-meta input { font-size: .78rem !important; padding: 5px 6px !important; }
+
+/* Hatırlatmalar */
+.reminders { display: flex; flex-direction: column; gap: 8px; color: var(--ink); }
+.reminders > button.small { align-self: flex-start; }
+.reminder-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.reminder-list li { display: flex; align-items: flex-start; gap: 6px; }
+.reminder-list label { flex: 1; display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 8px !important; color: var(--ink) !important; font-size: .88rem !important; cursor: pointer; }
+.reminder-list label input { width: auto !important; margin-top: 3px; }
+.reminder-list label span { display: flex; flex-direction: column; gap: 2px; }
+.reminder-list small { font-size: .74rem; }
+.reminder-list li.done span { text-decoration: line-through; color: var(--muted); }
+.reminder-list li.due:not(.done) label { font-weight: 600; }
+.reminder-form { display: flex; flex-direction: column; gap: 6px; }
+.reminder-banner { background: var(--tint-yellow); }
+.reminder-line { display: block; }
+
+/* Kur çevirici ve bölüşme */
+.converter { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; background: var(--tint-green); }
+.converter-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.converter-row input { flex: 1 1 110px; width: auto !important; }
+.converter-row .segmented { flex: 1 1 180px; }
+.converter-row .segmented button { white-space: nowrap; }
+.converter-out { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.converter-val { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; }
+.converter-val strong { font-size: 1rem; }
+.converter-val small { font-size: .7rem; }
+.split { gap: 8px; }
+.person-chip { display: inline-flex; align-items: center; gap: 4px; }
+.person-chip button { border: 0; background: none; color: inherit; padding: 0 2px; font-size: .9rem; line-height: 1; }
+.split-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.split-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; font-size: .86rem; align-items: baseline; }
+.split-list li small { grid-column: 1; font-size: .72rem; }
+.split-list li strong { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+.plus-text { color: var(--ok-ink); font-weight: 600; }
+.transfers { display: flex; flex-direction: column; gap: 4px; }
+.transfer { display: flex; gap: 6px; align-items: baseline; font-size: .88rem; }
+.transfer span:last-child { margin-left: auto; font-weight: 700; }
+.split-pick { display: flex; flex-direction: column; gap: 6px; }
+.inline-label { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px !important; }
+.inline-label select { flex: 1; }
+.expense-payer { display: block; margin-top: 2px; }
+.expense-payer select { width: auto !important; font-size: .74rem !important; padding: 2px 4px !important; }
