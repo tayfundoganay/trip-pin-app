@@ -23,6 +23,7 @@ import { removeDocs } from "@/lib/docs";
 import { formatReminder, useDueReminders } from "@/lib/reminders";
 import { logActivity, syncMyProfile, type ProfileSnapshot } from "@/lib/social";
 import { orderTripPins, tripRoute } from "@/lib/route";
+import { dateOutsideTrip } from "@/lib/stays";
 import { acceptInvite, cleanupTripSharing, useSharedTrips, useUrlParam } from "@/lib/sharing";
 import { visitedCountryCodes, visitedPlacesByCountry } from "@/lib/stats";
 import { isDoneTrip, todayStr, tripStatus } from "@/lib/tripStatus";
@@ -427,8 +428,23 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     setTripFilterState(id);
     setFitKey(Date.now());
   };
+  /**
+   * Pini seyahate bağlar ya da seyahatten çıkarır. Pin başka bir seyahatteyse taşınmaz, o yerin bu seyahat için bir kopyası
+   * eklenir (aynı şehir bir seyahatin sonu, diğerinin başı olabilir; eski seyahatin rotası bozulmasın). Seyahat tarihleri
+   * dışında kalan varış günü taşınmaz: aksi hâlde iki seyahat arasındaki günler orada kalınmış gibi hesaplanır.
+   */
   const linkPin = (pinId: string, tid: string | undefined) =>
-    setPins((ps) => ps.map((p) => (p.id === pinId ? { ...p, tripId: tid } : p)));
+    setPins((ps) => {
+      const pin = ps.find((p) => p.id === pinId);
+      const target = tid ? allTrips.find((t) => t.id === tid) : undefined;
+      if (!pin) return ps;
+      const date = pin.visitedOn && target && dateOutsideTrip(target, pin.visitedOn) ? undefined : pin.visitedOn;
+      if (tid && pin.tripId && pin.tripId !== tid) {
+        const copy: Pin = { ...pin, id: newId(), tripId: tid, visitedOn: date, photos: undefined, note: undefined, createdAt: new Date().toISOString() };
+        return [...ps, copy];
+      }
+      return ps.map((p) => (p.id === pinId ? { ...p, tripId: tid, visitedOn: tid ? date : p.visitedOn } : p));
+    });
 
   const flyTo = (lat: number, lng: number, zoom?: number) => setFocus({ lat, lng, zoom, key: Date.now() });
 

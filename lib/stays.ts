@@ -22,7 +22,10 @@ const diff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) 
 export function tripStays(trip: Trip, pins: Pin[]): Map<string, Stay> {
   // Günübirlik geziler kalışı bölmez: Üsküp 10 Eki, Kalkandelen 12 Eki (günübirlik), Priştine 13 Eki → Üsküp 3 gece.
   const bases = dayTripBases(trip, pins);
-  const staying = pins.filter((p) => !bases.has(p.id));
+  // Seyahat tarihleri dışındaki varış günleri (ör. başka seyahatten kalmış tarih) kalış hesabına girmez;
+  // yoksa iki seyahat arasındaki günler orada kalınmış gibi sayılır.
+  const inTrip = (d?: string) => !!d && !dateOutsideTrip(trip, d);
+  const staying = pins.filter((p) => !bases.has(p.id) && inTrip(p.visitedOn));
   const dates = [...new Set(staying.map((p) => p.visitedOn).filter((d): d is string => !!d))].sort();
   const byDate = new Map<string, Stay>();
   dates.forEach((from, i) => {
@@ -38,9 +41,14 @@ export function tripStays(trip: Trip, pins: Pin[]): Map<string, Stay> {
   for (const p of staying) if (p.visitedOn && byDate.has(p.visitedOn)) out.set(p.id, byDate.get(p.visitedOn)!);
   for (const [id, base] of bases) {
     const d = pins.find((p) => p.id === id)?.visitedOn;
-    if (d) out.set(id, { from: d, until: d, nights: 0, baseName: base.name });
+    if (d && inTrip(d)) out.set(id, { from: d, until: d, nights: 0, baseName: base.name });
   }
   return out;
+}
+
+/** Tarih seyahatin başlangıç–bitiş aralığının dışında mı? (Seyahat tarihi yoksa dışarıda sayılmaz.) */
+export function dateOutsideTrip(trip: Trip, d: string) {
+  return (!!trip.startDate && d < trip.startDate) || (!!trip.endDate && d > trip.endDate);
 }
 
 const fmt = (d: string, withMonth = true) =>
