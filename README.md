@@ -37,7 +37,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 - **Kıta istatistikleri:** kıta → ülke → şehir şeklinde açılır kapanır liste, ülke başına gezilen şehir sayısı; gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),
   gezilen ülkeler haritada boyanır (ülke sınırları: Natural Earth 1:10m, ülke başına ayrı dosya ve yalnızca boyanan ülkeler indirilir; oyunlar için tek dosyada 1:50m; `scripts/build-countries.py`; boyama altlık haritanın su katmanının altında kaldığı için kıyılar haritayla birebir çakışır; kıta eşlemesi: mledoze/countries)
 - **Oyunlar:** bayrak, mutfak, neyle meşhur (ve tersi), simge yapılar, başkentler, para ve dil, silüet, haritada bul (km sapmasına göre puan)
-  ve karışık mod. Hepsinde kıta/gezilen ülke filtresi, zorluk, seri bonusu, haftalık ve tüm zamanlar liderlik tablosu, oda koduyla canlı düello.
+  ve karışık mod. Hepsinde kıta/gezilen ülke filtresi, zorluk, seri bonusu, haftalık ve tüm zamanlar liderlik tablosu (skorlar sunucuda doğrulanır), oda koduyla canlı düello.
   Oyunlar sekmesinin başında herkese aynı gelen "Günün sorusu" var. İçerik genel bilinen 67 ülkeyle sınırlı (`lib/games/facts.ts`);
   yemek ve simge yapı fotoğrafları oyun sırasında Wikipedia'dan (Wikimedia Commons'taki serbest lisanslı ana görsel) yüklenir
 - **Rozetler ve mutfak listesi:** İstatistik sekmesinde gezilen ülke, kıta, şehir ve denenen yemek sayısına göre rozetler;
@@ -101,7 +101,11 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 1. [supabase.com](https://supabase.com) üzerinde ücretsiz bir proje oluştur.
 2. **SQL Editor → New query** bölümüne [`supabase/schema.sql`](supabase/schema.sql) dosyasının içeriğini yapıştırıp **Run** de.
    Bu, `pins`, `plans` ve `trips` tablolarını oluşturur; her kullanıcı yalnızca kendi satırlarını görebilir (Row Level Security).
-   Oyunların liderlik tablosu için `quiz_scores` tablosu da oluşur: giriş yapan herkes okuyabilir, herkes yalnızca kendi adına skor ekler.
+   Oyunların liderlik tablosu için `quiz_scores` tablosu da oluşur: giriş yapan herkes okuyabilir, skoru istemci doğrudan yazamaz.
+   Sıralamalı turlar için [`supabase/migrations/010_quiz_sessions.sql`](supabase/migrations/010_quiz_sessions.sql) ve ardından
+   [`supabase/migrations/011_quiz_bank.sql`](supabase/migrations/011_quiz_bank.sql) dosyalarını çalıştır: soruları sunucu seçer,
+   her cevabı sunucu saatiyle puanlar ve skoru kendisi yazar. Soru verisi (`lib/games/facts.ts`) değişince
+   `node scripts/build-quiz-bank.mjs` ile 011 yeniden üretilip tekrar çalıştırılır.
    Canlı düello Supabase Realtime (broadcast + presence) kullanır; tablo veya ek ayar gerekmez.
    Fotoğraflar ve seyahat paylaşımı için [`supabase/migrations/005_photos_sharing.sql`](supabase/migrations/005_photos_sharing.sql) dosyasını da çalıştır
    (paylaşım tabloları, ortaklar için RLS kuralları, `trip-photos` Storage kovası ve kuralları).
