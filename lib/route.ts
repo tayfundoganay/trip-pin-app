@@ -92,7 +92,7 @@ export function routeSummary(ordered: Pin[], mode: TravelMode = "auto", legModes
   const legs: RouteLeg[] = [];
   for (let i = 1; i < ordered.length; i++) {
     const km = haversineKm(ordered[i - 1], ordered[i]);
-    const m = legModes?.[ordered[i].id] ?? legMode(km, mode);
+    const m = legModes?.[legKey(ordered[i])] ?? legMode(km, mode);
     legs.push({ from: ordered[i - 1], to: ordered[i], km, mode: m, hours: legHours(km, m) });
   }
   return { legs, km: legs.reduce((s, l) => s + l.km, 0), hours: legs.reduce((s, l) => s + l.hours, 0) };
@@ -134,6 +134,84 @@ const homePin = (h: HomePlace, id: string): Pin => ({
   createdAt: "",
 });
 
+export const BACK_PREFIX = "__back-";
+/** Günübirlik gezi sonrası üsse dönüş durağı (rotadaki sanal durak). */
+export const isBackStop = (p: Pin) => p.id.startsWith(BACK_PREFIX);
+/** Bir bacağın ulaşımının kaydedildiği anahtar: dönüş bacağı gidişle aynı ulaşımı kullanır. */
+export const legKey = (p: Pin) => (isBackStop(p) ? p.id.slice(BACK_PREFIX.length) : p.id);
+/** Ev ya da dönüş gibi sanal (pin olmayan) durak mı? */
+export const isVirtualStop = (p: Pin) => isHomeStop(p) || isBackStop(p);
+
+/**
+ * Geçerli günübirlik duraklar: durak id'si → üs pini. Üs bu seyahatte olmalı ve kendisi günübirlik olmamalı.
+ * (Üs seyahatten çıkarılırsa durak yeniden normal durak sayılır.)
+ */
+export function dayTripBases(trip: Trip, pins: Pin[]): Map<string, Pin> {
+  const out = new Map<string, Pin>();
+  const map = trip.dayTrips;
+  if (!map) return out;
+  const byId = new Map(pins.map((p) => [p.id, p]));
+  for (const [id, baseId] of Object.entries(map)) {
+    const base = byId.get(baseId);
+    if (id === baseId || !byId.has(id) || !base || map[baseId]) continue;
+    out.set(id, base);
+  }
+  return out;
+}
+
+/** Bir durağı günübirlik yapar (üs verilirse) ya da kalınan yere çevirir. Bu durağa bağlı günübirlikler çözülür. */
+export function setDayTrip(trip: Trip, pinId: string, baseId: string | null): Trip["dayTrips"] {
+  const next: Record<string, string> = { ...(trip.dayTrips ?? {}) };
+  if (baseId) {
+    next[pinId] = baseId;
+    for (const [k, v] of Object.entries(next)) if (v === pinId) delete next[k];
+  } else delete next[pinId];
+  return Object.keys(next).length ? next : undefined;
+}
+
+/** Günübirlik duraklardan sonra üsse dönüşü ekler: Üsküp → Kalkandelen → Üsküp (dönüş) → Priştine. */
+export function withReturns(trip: Trip, ordered: Pin[]): Pin[] {
+  const bases = dayTripBases(trip, ordered);
+  if (!bases.size) return ordered;
+  const out: Pin[] = [];
+  ordered.forEach((p, i) => {
+    out.push(p);
+    const base = bases.get(p.id);
+    if (base && ordered[i + 1]?.id !== base.id) out.push({ ...base, id: BACK_PREFIX + p.id, photos: undefined });
+  });
+  return out;
+}
+
+/**
+ * Elle sıralanmış rotada bir durağın tarihi değişince onu yeni tarihine uyan yere taşır; diğerlerinin sırası korunur.
+ * Tarih silinirse yeri değişmez.
+ */
+export function placeByDate(ordered: Pin[], id: string, date: string | undefined): string[] {
+  const ids = ordered.map((p) => p.id);
+  if (!date) return ids;
+  const rest = ordered.filter((p) => p.id !== id);
+  let at = 0;
+  rest.forEach((p, i) => {
+    if (p.visitedOn && p.visitedOn <= date) at = i + 1;
+  });
+  // Aynı gün ya da daha önceki tarihli son durağın hemen arkasına; tarihsiz ara duraklar araya girmez.
+  const out = rest.map((p) => p.id);
+  out.splice(at, 0, id);
+  return out;
+}
+
+/** Tarihi kendinden önceki bir durağın tarihinden erken olan duraklar (elle sıralamada uyarı için). */
+export function outOfDateOrder(ordered: Pin[]): Set<string> {
+  const bad = new Set<string>();
+  let max = "";
+  for (const p of ordered) {
+    if (!p.visitedOn) continue;
+    if (p.visitedOn < max) bad.add(p.id);
+    else max = p.visitedOn;
+  }
+  return bad;
+}
+
 /** Rota sırasındaki duraklar, başta ve sonda ev (başlangıç/bitiş) durağıyla. Durak yoksa ev eklenmez. */
 export function withHome(trip: Trip, ordered: Pin[], home: HomePlace | null | undefined): Pin[] {
   if (!ordered.length) return ordered;
@@ -143,7 +221,7 @@ export function withHome(trip: Trip, ordered: Pin[], home: HomePlace | null | un
 
 /** Seyahatin rotası (ana şehirle birlikte) ve toplam km; homeKmOff ise ev bacakları km ve süreye katılmaz. */
 export function tripRoute(trip: Trip, ordered: Pin[], home: HomePlace | null | undefined) {
-  const stops = withHome(trip, ordered, home);
+  const stops = withHome(trip, withReturns(trip, ordered), home);
   const sum = routeSummary(stops, trip.travelMode, trip.legModes);
   const counted = trip.homeKmOff ? sum.legs.filter((l) => !isHomeStop(l.from) && !isHomeStop(l.to)) : sum.legs;
   return {

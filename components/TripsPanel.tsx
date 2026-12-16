@@ -13,7 +13,6 @@ import TripBudget from "./trip/TripBudget";
 import TripChecklist from "./trip/TripChecklist";
 import TripCrew from "./trip/TripCrew";
 import { useTripPeople } from "@/lib/sharing";
-import { stayLabel, tripStays } from "@/lib/stays";
 import { sortTrips, type SortBy } from "@/lib/sorting";
 import SortSelect from "./SortSelect";
 import { useLocalStorage } from "@/lib/storage";
@@ -24,6 +23,7 @@ import TripWeather from "./trip/TripWeather";
 import TripRoute from "./trip/TripRoute";
 import TripShare from "./trip/TripShare";
 import TripTimeline from "./trip/TripTimeline";
+import TripStopList from "./trip/TripStopList";
 import TripTips from "./trip/TripTips";
 import TripPolls from "./trip/TripPolls";
 
@@ -299,7 +299,6 @@ export default function TripsPanel({
             const open = t.id === openTripId;
             const sharedBy = sharedWithMe.get(t.id);
             const ordered = open ? orderTripPins(t, pins) : [];
-            const stays = open ? tripStays(t, ordered) : null;
             const km = tripPins.length ? tripRoute(t, orderTripPins(t, pins), home).km : 0;
             const spent = tripExpenses(t);
             const spentTotal = spent.length ? totalIn(sumByCurrency(spent), displayCurrency, rates?.rates) : null;
@@ -440,65 +439,20 @@ export default function TripsPanel({
                             </small>
                           )}
                           {ordered.length > 1 && (t.startDate || t.endDate) && (
-                            <small className="muted">Her yere hangi gün vardığını seç; bir sonraki yere geçene kadar orada kalmış sayılırsın.</small>
+                            <small className="muted">
+                              Her yere hangi gün vardığını seç; bir sonraki yere geçene kadar orada kalmış sayılırsın. Kalmadan gidip
+                              döndüğün yerleri &quot;Günübirlik&quot; yap, sırayı ⠿ ile sürükleyerek değiştir.
+                            </small>
                           )}
-                          <ul className="trip-pin-days">
-                            {ordered.map((p) => (
-                              <li key={p.id}>
-                                <span className={`dot ${p.status}`} />
-                                <span className="trip-pin-name">
-                                  <button type="button" className="link" onClick={() => onSelectPin(p.id)}>
-                                    {p.name}
-                                  </button>
-                                  {p.country && <small className="muted"> · {p.country}</small>}
-                                  {p.photos?.length ? <small className="muted"> · 📷 {p.photos.length}</small> : null}
-                                  {stays?.get(p.id) && <small className="stay-label">{stayLabel(stays.get(p.id)!)}</small>}
-                                </span>
-                                <span className="pin-actions">
-                                {(() => {
-                                  // Varış günü yoksa fotoğrafın çekim tarihinden öner (seyahat aralığındaysa).
-                                  if (p.visitedOn) return null;
-                                  const d = (p.photos ?? [])
-                                    .map((x) => x.takenOn)
-                                    .filter((x): x is string => !!x && (!t.startDate || x >= t.startDate) && (!t.endDate || x <= t.endDate))
-                                    .sort()[0];
-                                  if (!d) return null;
-                                  return (
-                                    <button
-                                      type="button"
-                                      className="small photo-date"
-                                      title="Fotoğrafın çekim tarihi"
-                                      onClick={() => {
-                                        onUpdatePin(p.id, { visitedOn: d });
-                                        if (t.pinOrder?.length) onUpdate(t.id, { pinOrder: undefined });
-                                      }}
-                                    >
-                                      📷 {new Date(`${d}T00:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}
-                                    </button>
-                                  );
-                                })()}
-                                <DateInput
-                                  className="pin-day"
-                                  aria-label={`${p.name} varış günü`}
-                                  title="Varış günü"
-                                  value={p.visitedOn}
-                                  min={t.startDate}
-                                  max={t.endDate}
-                                  onCommit={(v) => {
-                                    onUpdatePin(p.id, { visitedOn: v });
-                                    // Rota elle sıralandıysa tarih sırasına dön.
-                                    if (t.pinOrder?.length) onUpdate(t.id, { pinOrder: undefined });
-                                  }}
-                                />
-                                {!sharedBy && (
-                                  <button type="button" className="small" onClick={() => onLinkPin(p.id, undefined)} title="Seyahatten çıkar">
-                                    Çıkar
-                                  </button>
-                                )}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
+                          <TripStopList
+                            trip={t}
+                            pins={ordered}
+                            canUnlink={!sharedBy}
+                            onUpdate={(patch) => onUpdate(t.id, patch)}
+                            onUpdatePin={onUpdatePin}
+                            onSelectPin={onSelectPin}
+                            onUnlink={(id) => onLinkPin(id, undefined)}
+                          />
                           {unlinked.length > 0 && (
                             <div className="link-pin">
                               <select value={linkPick} onChange={(e) => setLinkPick(e.target.value)}>

@@ -186,6 +186,11 @@ export interface Trip {
   homeKmOff?: boolean;
   /** Rota sırası (pin id'leri). Boşsa tarihe göre sıralanır. */
   pinOrder?: string[];
+  /**
+   * Günübirlik (kalışsız, git-gel) duraklar: durağın pin id'si → konaklanan yerin (üssün) pin id'si.
+   * Günübirlik durak gece saymaz, üssün kalışını bölmez; rota üsten gidip üsse döner.
+   */
+  dayTrips?: Record<string, string>;
   /** Bütçeyi bölüşen kişiler. */
   travelers?: Traveler[];
   /** Bilet, rezervasyon gibi belgeler. */

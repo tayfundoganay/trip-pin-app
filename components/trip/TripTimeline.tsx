@@ -1,6 +1,7 @@
 "use client";
 
 import { countryName } from "@/lib/stats";
+import { dayTripBases } from "@/lib/route";
 import { stayLabel, tripStays } from "@/lib/stays";
 import type { Pin, Trip } from "@/lib/types";
 import PinPhotos from "../PinPhotos";
@@ -18,6 +19,7 @@ const fmtDay = (d: string) =>
 /** Seyahat günlüğünün zaman çizelgesi: yerler güne göre gruplanır, notlar ve fotoğraflarla. */
 export default function TripTimeline({ trip, pins, onSelectPin }: Props) {
   const stays = tripStays(trip, pins);
+  const bases = dayTripBases(trip, pins);
   const groups: { date: string | null; pins: Pin[] }[] = [];
   for (const p of pins) {
     const date = p.visitedOn ?? null;
@@ -53,7 +55,7 @@ export default function TripTimeline({ trip, pins, onSelectPin }: Props) {
               </div>
               <ul>
                 {g.pins.map((p) => (
-                  <li key={p.id} id={`tl-${p.id}`} className="timeline-item">
+                  <li key={p.id} id={`tl-${p.id}`} className={`timeline-item${bases.has(p.id) ? " day-trip" : ""}`}>
                     <span className={`dot ${p.status}`} />
                     <div className="timeline-body">
                       <div className="timeline-title">
