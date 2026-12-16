@@ -1128,3 +1128,11 @@ button.link.danger-link { color: var(--danger); font-size: .8rem; align-self: fl
 .task-file { font-size: .84rem; cursor: pointer; color: var(--brand); }
 .task-news { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--tint-blue); color: var(--tint-blue-ink); font-size: .86rem; }
 .task-news ul { margin: 0; padding-left: 18px; }
+
+/* Sıralama */
+.sort-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 -6px; font-size: .82rem; }
+.sort-row label { display: flex !important; flex-direction: row !important; align-items: center; gap: 6px !important; }
+.sort-row select { width: auto; font-size: .8rem; padding: 3px 8px; }
+.sort-row small { text-align: right; }
+.pin-date { white-space: nowrap; }
+.pin-date.derived { font-style: italic; opacity: .8; }

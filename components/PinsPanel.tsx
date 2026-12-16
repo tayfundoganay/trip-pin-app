@@ -5,6 +5,9 @@ import { CATEGORY_BY_ID, matchesCategory, PIN_CATEGORIES, type CategoryFilter } 
 import type { GeoResult } from "@/lib/geocode";
 import type { Pin, PinStatus, Trip } from "@/lib/types";
 import { tripStatus } from "@/lib/tripStatus";
+import { pinDate, sortPins, type SortBy } from "@/lib/sorting";
+import { useLocalStorage } from "@/lib/storage";
+import SortSelect from "./SortSelect";
 import PinPhotos from "./PinPhotos";
 import PlaceSearch from "./PlaceSearch";
 
@@ -47,6 +50,8 @@ export default function PinsPanel({
 }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [newStatus, setNewStatus] = useState<PinStatus>("visited");
+  const [sortBy, setSortBy] = useLocalStorage<SortBy>("tripPin.pinSort.v1", "date");
+  const tripsById = useMemo(() => new Map(trips.map((t) => [t.id, t])), [trips]);
 
   const stats = useMemo(() => {
     const visited = pins.filter((p) => p.status === "visited");
@@ -63,11 +68,14 @@ export default function PinsPanel({
   const toggleCategory = (c: CategoryFilter[number]) =>
     onCategoryFilter(categoryFilter.includes(c) ? categoryFilter.filter((x) => x !== c) : [...categoryFilter, c]);
 
-  const shown = pins
-    .filter((p) => filter === "all" || p.status === filter)
-    .filter((p) => matchesCategory(p, categoryFilter))
-    .filter((p) => !tripFilter || p.tripId === tripFilter)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const shown = sortPins(
+    pins
+      .filter((p) => filter === "all" || p.status === filter)
+      .filter((p) => matchesCategory(p, categoryFilter))
+      .filter((p) => !tripFilter || p.tripId === tripFilter),
+    trips,
+    sortBy,
+  );
 
   return (
     <div className="panel">
@@ -149,6 +157,10 @@ export default function PinsPanel({
         </label>
       )}
 
+      {shown.length > 1 && (
+        <SortSelect value={sortBy} onChange={setSortBy} hint="En yeni tarih üstte, tarihsizler sonda" />
+      )}
+
       {shown.length === 0 ? (
         <p className="empty">
           {pins.length > 0 && categoryFilter.length > 0
@@ -171,7 +183,18 @@ export default function PinsPanel({
                   {p.nameEn && <small className="name-en"> ({p.nameEn})</small>}
                   {p.country && <small className="muted"> · {p.country}</small>}
                 </span>
-                {p.visitedOn && <small className="muted">{p.visitedOn}</small>}
+                {(() => {
+                  const d = pinDate(p, tripsById);
+                  if (!d) return null;
+                  const text = new Date(`${d}T00:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
+                  return p.visitedOn ? (
+                    <small className="muted pin-date">{text}</small>
+                  ) : (
+                    <small className="muted pin-date derived" title="Pinin tarihi yok; bağlı olduğu seyahatin tarihi">
+                      ~{text}
+                    </small>
+                  );
+                })()}
               </button>
               {p.id === selectedId && (
                 <div className="pin-edit">
