@@ -1,8 +1,12 @@
-"""Ülke sınırlarını (public/data/countries.geojson) Natural Earth 1:50m verisinden üretir.
+"""Ülke sınırı dosyalarını Natural Earth verisinden üretir.
 
-Kullanım (bir kez, veri güncellenmek istendiğinde):
+1) public/data/countries.geojson: bütün ülkeler tek dosyada, 1:50m (oyunlar: silüet, haritada bul).
   curl -LO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson
   python3 scripts/build-countries.py ne_50m_admin_0_countries.geojson public/data/countries.geojson
+
+2) public/data/countries/<KOD>.json: ülke başına bir dosya, 1:10m (haritada ülke boyama; yalnızca boyanan ülkeler indirilir).
+  curl -LO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson
+  python3 scripts/build-countries.py ne_10m_admin_0_countries.geojson public/data/countries --split
 
 Dosyayı hafif tutmak için: yalnızca ISO kodu ("c") saklanır, koordinatlar 2 ondalığa (~1 km) yuvarlanır,
 çizgiler Douglas-Peucker ile hafifçe sadeleştirilir, çok küçük adacıklar atılır.
@@ -11,6 +15,7 @@ Natural Earth kamu malıdır (public domain).
 
 import json
 import math
+import os
 import sys
 
 TOLERANCE = 0.02  # derece (~2 km): 50m verisinin görünür ayrıntısı korunur
@@ -49,11 +54,16 @@ def area(ring):
     return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(ring, ring[1:]))) / 2
 
 
+# --split (1:10m): ~200 m sadeleştirme, 3 ondalık (~100 m), 0.00005 derece²'den (~0,6 km²) küçük adacıklar atılır.
+SPLIT = {"TOLERANCE": 0.002, "DECIMALS": 3, "MIN_RING_AREA": 0.00005}
+DECIMALS = 2
+
+
 def clean_ring(ring):
     r = dp(ring, TOLERANCE)
     out = []
     for x, y in r:
-        p = [round(x, 2), round(y, 2)]
+        p = [round(x, DECIMALS), round(y, DECIMALS)]
         if not out or out[-1] != p:
             out.append(p)
     if out[0] != out[-1]:
@@ -61,7 +71,7 @@ def clean_ring(ring):
     return out if len(out) >= 4 else None
 
 
-def main(src, dst):
+def main(src, dst, split=False):
     data = json.load(open(src, encoding="utf-8"))
     polys_by_code = {}
     for f in data["features"]:
@@ -73,6 +83,8 @@ def main(src, dst):
         polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
         polys_by_code.setdefault(code, []).extend(polys)
 
+    if split:
+        os.makedirs(dst, exist_ok=True)
     features = []
     for code, polys in sorted(polys_by_code.items()):
         biggest = max(area(poly[0]) for poly in polys)
@@ -83,12 +95,20 @@ def main(src, dst):
             rings = [r for r in (clean_ring(r) for r in poly) if r]
             if rings and rings[0]:
                 out.append(rings)
-        features.append(
-            {"type": "Feature", "properties": {"c": code}, "geometry": {"type": "MultiPolygon", "coordinates": out}}
-        )
+        feature = {"type": "Feature", "properties": {"c": code}, "geometry": {"type": "MultiPolygon", "coordinates": out}}
+        if split:
+            with open(os.path.join(dst, f"{code}.json"), "w", encoding="utf-8") as fh:
+                json.dump(feature, fh, separators=(",", ":"))
+        else:
+            features.append(feature)
+    if split:
+        return
     with open(dst, "w", encoding="utf-8") as fh:
         json.dump({"type": "FeatureCollection", "features": features}, fh, separators=(",", ":"))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    split = "--split" in sys.argv
+    if split:
+        TOLERANCE, DECIMALS, MIN_RING_AREA = SPLIT["TOLERANCE"], SPLIT["DECIMALS"], SPLIT["MIN_RING_AREA"]
+    main(sys.argv[1], sys.argv[2], split)

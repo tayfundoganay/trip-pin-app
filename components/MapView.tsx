@@ -172,6 +172,7 @@ export default function MapView({
       localizeLabels(map);
       addCountryLayer(map, countriesRef.current, wishRef.current, layersRef.current);
       addFriendLayer(map, friendRef.current);
+      syncCountryShapes(map, [...countriesRef.current, ...wishRef.current, ...friendRef.current]);
       addHeatLayer(map, heatPinsRef.current, layersRef.current.heatmap);
       drawRoute(map, routeRef.current);
       tintForTheme(map, darkRef.current);
@@ -254,6 +255,12 @@ export default function MapView({
       map.setLayoutProperty(WISH_LINE, "visibility", vis(layers.wishCountries));
     }
   }, [visitedCountries, wishCountries, layers.visitedCountries, layers.wishCountries]);
+
+  // Boyanacak ülkelerin ayrıntılı sınırlarını yükle.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map?.getSource(COUNTRY_SOURCE)) syncCountryShapes(map, [...visitedCountries, ...wishCountries, ...friendCountries]);
+  }, [visitedCountries, wishCountries, friendCountries]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -446,13 +453,38 @@ function countryFilter(codes: string[]): maplibregl.FilterSpecification {
   return ["in", ["get", "c"], ["literal", codes]];
 }
 
-// Ülke sınırları: Natural Earth (kamu malı), public/data/countries.geojson.
+// Ülke sınırları: Natural Earth 1:10m (kamu malı), ülke başına bir dosya: public/data/countries/<KOD>.json.
+// Yalnızca boyanacak (gezilen, gitmek istenen, arkadaşın gezdiği) ülkeler indirilir; bir kez indirilen önbellekte kalır.
+const shapeCache = new Map<string, Promise<Feature | null>>();
+
+function loadCountryShape(code: string) {
+  let p = shapeCache.get(code);
+  if (!p) {
+    p = fetch(`${BASE_PATH}/data/countries/${code}.json`)
+      .then((r) => (r.ok ? (r.json() as Promise<Feature>) : null))
+      .catch(() => {
+        shapeCache.delete(code);
+        return null;
+      });
+    shapeCache.set(code, p);
+  }
+  return p;
+}
+
+let shapeRequest = 0;
+
+async function syncCountryShapes(map: MLMap, codes: string[]) {
+  const req = ++shapeRequest;
+  const features = (await Promise.all([...new Set(codes)].map(loadCountryShape))).filter((f): f is Feature => !!f);
+  if (req !== shapeRequest) return; // daha yeni bir istek var
+  const src = map.getSource(COUNTRY_SOURCE) as maplibregl.GeoJSONSource | undefined;
+  src?.setData({ type: "FeatureCollection", features });
+}
+
 function addCountryLayer(map: MLMap, codes: string[], wish: string[], layers: MapLayers) {
   if (map.getSource(COUNTRY_SOURCE)) return;
-  map.addSource(COUNTRY_SOURCE, {
-    type: "geojson",
-    data: new URL(`${BASE_PATH}/data/countries.geojson`, window.location.href).href,
-  });
+  // Başlangıçta boş; gerekli ülkelerin ayrıntılı sınırları syncCountryShapes ile yüklenir.
+  map.addSource(COUNTRY_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   // Altlık haritanın su katmanının altına ekle: denizler boyamanın üstünü örter, kıyılar haritanın kendi
   // ayrıntılı kıyı çizgisiyle birebir çakışır. Su katmanı yoksa ilk yazı katmanından önce ekle.
   const layerList = map.getStyle().layers ?? [];
