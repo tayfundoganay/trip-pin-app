@@ -91,6 +91,9 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 - **Seyahat anketi:** seyahatin Anket sekmesinde ekip "Hangi otel?", "Hangi tarih?" gibi sorular açar; tek ya da çok seçimli oylama,
   canlı yüzde çubukları, kimin neye oy verdiği ve kimin oy vermediği. Soru seyahatin verisinde, oylar `trip_poll_votes` tablosunda
   (herkes yalnızca kendi oy satırını yazar, aynı anda oy verenler birbirini ezmez). [`supabase/migrations/008_trip_polls.sql`](supabase/migrations/008_trip_polls.sql) çalıştırılmalı
+- **Hata ekranı ve hata izleme:** bir bölüm çökerse beyaz sayfa yerine "Bir şeyler ters gitti · Sayfayı yenile" ekranı çıkar.
+  Yakalanmayan hatalar `client_errors` tablosuna yazılır; kullanıcı kimliği, e-posta, konum ve adresteki sorgu gönderilmez,
+  mesajdaki e-posta/anahtar/koordinat benzeri değerler maskelenir (`lib/errorReporting.ts`). [`supabase/migrations/010_client_errors.sql`](supabase/migrations/010_client_errors.sql) çalıştırılmalı
 
 > Yapay zeka planlama servisi (backend) ayrı olarak kurulacak. Hazır olduğunda deponun
 > **Settings → Secrets and variables → Actions → Variables** bölümüne `PLAN_API_URL` değişkeni eklenir;
@@ -108,6 +111,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
    Arkadaşlar, aktivite akışı ve seyahat belgeleri için ardından [`supabase/migrations/006_social_travel.sql`](supabase/migrations/006_social_travel.sql) dosyasını çalıştır
    (`public_profiles`, `friendships`, `activities` tabloları ve `trip-docs` Storage kovası).
    Seyahat anketleri için [`supabase/migrations/008_trip_polls.sql`](supabase/migrations/008_trip_polls.sql) dosyasını çalıştır (`trip_poll_votes` tablosu).
+   Hata kayıtları için [`supabase/migrations/010_client_errors.sql`](supabase/migrations/010_client_errors.sql) dosyasını çalıştır (`client_errors` tablosu; yalnızca ekleme izni var, okuma panelden).
    Mevcut bir kuruluma yalnızca yeni tabloları eklemek için [`supabase/migrations/`](supabase/migrations) içindeki dosyaları çalıştırman yeterli.
 3. **Authentication → URL Configuration** bölümünde:
    - **Site URL:** `https://<kullanıcı>.github.io/trip-pin-app/`

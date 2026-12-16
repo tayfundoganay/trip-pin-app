@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import ErrorBoundary, { GlobalErrorListener } from "@/components/ErrorBoundary";
 import PwaRegister from "@/components/PwaRegister";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -51,7 +52,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body>
-        {children}
+        <GlobalErrorListener />
+        <ErrorBoundary>{children}</ErrorBoundary>
         <PwaRegister />
       </body>
     </html>
