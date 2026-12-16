@@ -303,6 +303,15 @@ button.primary.complete { background: #2a9d8f; }
 .country-list li.territory .country-name { font-style: italic; }
 .country-list .country-chips { padding: 2px 10px 8px 28px; }
 .country-list .chip { font-size: .78rem; padding: 3px 9px; }
+.country-line { display: flex; align-items: center; gap: 2px; }
+.country-line .country-row { flex: 1; min-width: 0; }
+.map-jump {
+  flex: none; border: 0; background: none; padding: 4px 8px; border-radius: 8px; font-size: .9rem; line-height: 1;
+  cursor: pointer; opacity: .7;
+}
+.map-jump:hover, .map-jump:focus-visible { opacity: 1; background: var(--hover); }
+.country-chips .chip.place-chip { cursor: pointer; color: var(--ink); }
+.country-chips .chip.place-chip:hover { border-color: var(--visited); background: var(--hover); }
 
 /* Hazır rotalar */
 .trip-view button { padding: 7px 6px; font-size: .84rem; white-space: nowrap; }
