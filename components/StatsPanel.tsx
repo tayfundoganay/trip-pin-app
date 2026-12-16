@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { Continent } from "@/lib/countries";
 import { continentStats, WORLD_COUNTRY_COUNT, type CountryStat } from "@/lib/stats";
 import type { Pin, Trip } from "@/lib/types";
+import type { DreamPlace } from "@/lib/profile";
 import TravelExtras from "./TravelExtras";
 import TravelGoals from "./TravelGoals";
 import YearSummary from "./YearSummary";
@@ -17,6 +18,8 @@ interface Props {
   onShowPin: (pinId: string) => void;
   /** Ülkenin harita simgesine tıklanınca: ülkeyi ekrana sığdır. */
   onShowCountry: (code: string) => void;
+  /** Profildeki hayalindeki yer (hedef önerisi için). */
+  dream?: DreamPlace;
 }
 
 function toggle<T>(set: Set<T>, v: T) {
@@ -28,7 +31,7 @@ function toggle<T>(set: Set<T>, v: T) {
 
 const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
 
-export default function StatsPanel({ pins, trips, userId, onShowPin, onShowCountry }: Props) {
+export default function StatsPanel({ pins, trips, userId, onShowPin, onShowCountry, dream }: Props) {
   const [open, setOpen] = useState<Set<Continent>>(new Set());
   const [openCountries, setOpenCountries] = useState<Set<string>>(new Set());
   const stats = useMemo(() => continentStats(pins), [pins]);
@@ -75,7 +78,7 @@ export default function StatsPanel({ pins, trips, userId, onShowPin, onShowCount
         </div>
       </div>
 
-      <TravelGoals pins={pins} trips={trips} userId={userId} />
+      <TravelGoals pins={pins} trips={trips} userId={userId} dream={dream} />
 
       <YearSummary pins={pins} trips={trips} />
 

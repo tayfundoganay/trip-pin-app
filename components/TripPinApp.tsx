@@ -9,9 +9,11 @@ import { downloadAllJson, downloadPinsCsv } from "@/lib/exportData";
 import { useOnline } from "@/lib/pwa";
 import { isMobileLayout, useSheetDrag, useSheetKeyboard } from "@/lib/mobileSheet";
 import { useTheme } from "@/lib/theme";
-import { hasPreferences, useProfile } from "@/lib/profile";
+import { hasPreferences, useProfile, type DreamPlace } from "@/lib/profile";
+import { dreamKey } from "@/lib/dream";
 import { buildHistory, ruleBasedRecommender } from "@/lib/recommend";
 import { COUNTRIES } from "@/lib/countries";
+import { haversineKm } from "@/lib/route";
 import { fixCyprus } from "@/lib/cyprus";
 import type { ReadyTrip } from "@/lib/readyTrips";
 import { READY_TRIPS } from "@/lib/readyTrips";
@@ -389,6 +391,42 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     setTripFilterState(id);
     setFitKey(Date.now());
   };
+  // Profildeki hayalindeki yerden hayal seyahati: şehirse o şehir "gitmek istiyorum" pini olarak bağlanır.
+  const createDreamTrip = (d: DreamPlace) => {
+    const id = newId();
+    const now = new Date().toISOString();
+    setTrips((ts) => [...ts, { id, title: `${d.name} hayali`, kind: "dream", dreamOf: dreamKey(d), currency: "TRY", createdAt: now }]);
+    if (d.kind === "city" && typeof d.lat === "number" && typeof d.lng === "number") {
+      const { lat, lng } = d;
+      setPins((ps) => {
+        // Bu şehir zaten istek listesindeyse ve bir seyahate bağlı değilse yenisini eklemek yerine onu bağla.
+        const near = ps.find((p) => p.status === "wishlist" && !p.tripId && haversineKm(p, { lat, lng }) <= 10);
+        if (near) return ps.map((p) => (p.id === near.id ? { ...p, tripId: id } : p));
+        const pin: Pin = {
+          id: newId(),
+          name: d.name,
+          lat,
+          lng,
+          status: "wishlist",
+          category: "city",
+          country: COUNTRIES[d.countryCode]?.[0],
+          countryCode: d.countryCode,
+          tripId: id,
+          createdAt: now,
+        };
+        return [...ps, pin];
+      });
+    }
+    if (user) logActivity("trip_dream", { title: `${d.name} hayali` });
+    openTrip(id, "dream");
+  };
+  const openTrip = (id: string, view?: TripView) => {
+    const t = trips.find((x) => x.id === id);
+    setTab("trips");
+    setTripView(view ?? (t ? viewOf(t) : "dream"));
+    setTripFilterState(id);
+    setFitKey(Date.now());
+  };
   const linkPin = (pinId: string, tid: string | undefined) =>
     setPins((ps) => ps.map((p) => (p.id === pinId ? { ...p, tripId: tid } : p)));
 
@@ -643,6 +681,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onLinkPin={linkPin}
               onUpdatePin={updatePin}
               home={home}
+              spokenLanguages={profile.spokenLanguages}
+              homeCountry={profile.homeCountry}
               onComplete={completeTrip}
               onPlan={planTrip}
               onMarkVisited={markTripVisited}
@@ -667,6 +707,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onThemeMode={theme.setMode}
               onExportJson={() => downloadAllJson({ email: user?.email, displayName, profile, pins, trips, plans: savedPlans })}
               onExportCsv={() => downloadPinsCsv(pins, trips)}
+              onCreateDreamTrip={createDreamTrip}
+              onOpenTrip={(id) => openTrip(id)}
               onOpenReady={(id) => {
                 setTab("trips");
                 setTripView("ready");
@@ -690,6 +732,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               pins={pins}
               trips={trips.filter((t) => isDoneTrip(t))}
               userId={user?.id ?? null}
+              dream={profile.dream}
               onShowPin={showPinFromStats}
               onShowCountry={showCountryFromStats}
             />

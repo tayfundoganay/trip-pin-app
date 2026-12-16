@@ -68,6 +68,9 @@ interface Props {
   onUpdatePin: (pinId: string, patch: Partial<Pin>) => void;
   /** Profildeki ana şehir: rotalar aksi belirtilmedikçe buradan başlar ve burada biter. */
   home?: HomePlace | null;
+  /** Profilde seçilen diller (yerel ipuçlarında "orada anlaşabilir misin?" için). */
+  spokenLanguages?: string[];
+  homeCountry?: string;
   /** Hayal seyahatini gerçekleşmiş seyahate çevirir. */
   onComplete: (id: string) => void;
   /** Hayal seyahatini tarih vererek planlanan seyahate taşır. */
@@ -119,6 +122,8 @@ export default function TripsPanel({
   onLinkPin,
   onUpdatePin,
   home = null,
+  spokenLanguages,
+  homeCountry,
   onComplete,
   onPlan,
   onMarkVisited,
@@ -588,7 +593,7 @@ export default function TripsPanel({
                         people={people}
                       />
                     )}
-                    {section === "tips" && <TripTips pins={ordered} />}
+                    {section === "tips" && <TripTips pins={ordered} spokenLanguages={spokenLanguages} homeCountry={homeCountry} />}
                     {section === "share" &&
                       owner &&
                       (sharedBy ? (

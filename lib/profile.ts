@@ -1,8 +1,9 @@
 "use client";
 
 import type { HomePlace } from "./types";
+import { parseLanguages } from "./languages";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocalStorage } from "./storage";
 import { supabase } from "./supabase";
 
@@ -87,9 +88,13 @@ export interface UserProfile {
   homePlace?: HomePlace;
   birthYear?: number;
   bio?: string;
-  /** Konuşabildiği diller (serbest metin, virgülle). */
+  /** Konuşabildiği diller (lib/languages.ts kodları, ör. ["tr", "en"]). */
+  spokenLanguages?: string[];
+  /** Eski sürümde serbest metin olarak yazılan diller; okunurken spokenLanguages'a çevrilir. */
   languages?: string;
-  /** Ziyaret etmeyi en çok istediği yer (serbest metin). */
+  /** Ziyaret etmeyi en çok istediği yer: bir şehir ya da bir ülke. */
+  dream?: DreamPlace;
+  /** Eski sürümde serbest metin olarak yazılan hayal yeri (dream seçilene kadar gösterilir). */
   dreamPlace?: string;
   interests: Interest[];
   budget?: BudgetLevel;
@@ -102,7 +107,22 @@ export interface UserProfile {
   updatedAt?: string;
 }
 
+/** Hayalindeki yer: ülke (kind "country") ya da şehir (kind "city", koordinatlı). */
+export interface DreamPlace {
+  kind: "city" | "country";
+  name: string;
+  countryCode: string;
+  lat?: number;
+  lng?: number;
+}
+
 export const EMPTY_PROFILE: UserProfile = { interests: [] };
+
+/** Eski serbest metin alanlarını yeni yapıya çevirir (ör. "Türkçe, ingilizce" → ["tr", "en"]). */
+export function normalizeProfile(p: UserProfile): UserProfile {
+  if (p.spokenLanguages || !p.languages) return p;
+  return { ...p, spokenLanguages: parseLanguages(p.languages) };
+}
 
 /** Tercihlerin kaçı dolduruldu (0–1); öneri kalitesini göstermek için. */
 export function profileCompleteness(p: UserProfile) {
@@ -149,7 +169,11 @@ export function useProfile(userId: string | null) {
     };
   }, [userId]);
 
-  const profile = useCloud ? (cloud ?? EMPTY_PROFILE) : { ...EMPTY_PROFILE, ...local };
+  // Her çizimde yeni nesne üretmemek için sabitlenir; aksi hâlde profil formundaki taslak sürekli sıfırlanır.
+  const profile = useMemo(
+    () => normalizeProfile(useCloud ? (cloud ?? EMPTY_PROFILE) : { ...EMPTY_PROFILE, ...local }),
+    [useCloud, cloud, local],
+  );
 
   /** Profili kaydeder; displayName verilirse hesabın görünen adını da günceller. Hata mesajı ya da null döner. */
   const save = useCallback(
