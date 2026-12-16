@@ -89,6 +89,8 @@ interface Props {
   visitedCountries: string[];
   /** Yalnızca gitmek istenen ülkeler. */
   wishCountries?: string[];
+  /** Karşılaştırılan arkadaşın gezdiği ülkeler (mor). */
+  friendCountries?: string[];
   layers?: MapLayers;
   /** Isı haritasında kullanılacak pinler (varsayılan: gösterilen pinler). */
   heatPins?: Pin[];
@@ -113,6 +115,7 @@ export default function MapView({
   pins,
   visitedCountries,
   wishCountries = [],
+  friendCountries = NO_COUNTRIES,
   layers = DEFAULT_LAYERS,
   heatPins,
   route = null,
@@ -141,6 +144,8 @@ export default function MapView({
   countriesRef.current = visitedCountries;
   const wishRef = useRef(wishCountries);
   wishRef.current = wishCountries;
+  const friendRef = useRef(friendCountries);
+  friendRef.current = friendCountries;
   const layersRef = useRef(layers);
   layersRef.current = layers;
   const heatSource = heatPins ?? pins;
@@ -166,6 +171,7 @@ export default function MapView({
     map.on("style.load", () => {
       localizeLabels(map);
       addCountryLayer(map, countriesRef.current, wishRef.current, layersRef.current);
+      addFriendLayer(map, friendRef.current);
       addHeatLayer(map, heatPinsRef.current, layersRef.current.heatmap);
       drawRoute(map, routeRef.current);
       tintForTheme(map, darkRef.current);
@@ -248,6 +254,14 @@ export default function MapView({
       map.setLayoutProperty(WISH_LINE, "visibility", vis(layers.wishCountries));
     }
   }, [visitedCountries, wishCountries, layers.visitedCountries, layers.wishCountries]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map?.getLayer(FRIEND_FILL)) {
+      map.setFilter(FRIEND_FILL, countryFilter(friendCountries));
+      map.setFilter(FRIEND_LINE, countryFilter(friendCountries));
+    }
+  }, [friendCountries]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -344,6 +358,9 @@ const COUNTRY_FILL = "visited-countries-fill";
 const COUNTRY_LINE = "visited-countries-line";
 const WISH_FILL = "wish-countries-fill";
 const WISH_LINE = "wish-countries-line";
+const FRIEND_FILL = "friend-countries-fill";
+const FRIEND_LINE = "friend-countries-line";
+const NO_COUNTRIES: string[] = [];
 const HEAT_SOURCE = "visited-heat";
 const HEAT_LAYER = "visited-heat";
 const ROUTE_SOURCE = "trip-route";
@@ -495,6 +512,37 @@ function addCountryLayer(map: MLMap, codes: string[], wish: string[], layers: Ma
   map.setLayoutProperty(COUNTRY_LINE, "visibility", vis(layers.visitedCountries));
   map.setLayoutProperty(WISH_FILL, "visibility", vis(layers.wishCountries));
   map.setLayoutProperty(WISH_LINE, "visibility", vis(layers.wishCountries));
+}
+
+// Arkadaşın gezdiği ülkeler: mor tarama, kendi ülkelerinin üstünde yarı saydam.
+function addFriendLayer(map: MLMap, codes: string[]) {
+  if (map.getLayer(FRIEND_FILL) || !map.getSource(COUNTRY_SOURCE)) return;
+  const layerList = map.getStyle().layers ?? [];
+  const beforeId = (layerList.find((l) => l.id === "water") ?? layerList.find((l) => l.type === "symbol"))?.id;
+  map.addLayer(
+    {
+      id: FRIEND_FILL,
+      type: "fill",
+      source: COUNTRY_SOURCE,
+      filter: countryFilter(codes),
+      paint: { "fill-color": "#7b2cbf", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 2, 0.24, 6, 0.15, 10, 0.06] },
+    },
+    beforeId,
+  );
+  map.addLayer(
+    {
+      id: FRIEND_LINE,
+      type: "line",
+      source: COUNTRY_SOURCE,
+      filter: countryFilter(codes),
+      paint: {
+        "line-color": "#7b2cbf",
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 3, 0.75, 9, 0.35],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 2, 1.2, 8, 2],
+      },
+    },
+    beforeId,
+  );
 }
 
 function escapeHtml(s: string) {

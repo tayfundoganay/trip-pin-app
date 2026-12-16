@@ -57,6 +57,24 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 - **Telefona yüklenebilir uygulama (PWA):** ana ekrana eklenir, tam ekran açılır. Service worker (`public/sw.js`) uygulama dosyalarını
   ve gezilen harita parçalarını önbelleğe alır; hesaptaki pin, seyahat ve planların son kopyası tarayıcıda tutulur, internet yokken de görünür
 - **Verilerimi indir:** Profil → Verilerim: tüm veriler JSON (tam yedek), pinler CSV (Excel/Google E-Tablolar) olarak iner
+- **Arkadaşlar:** Arkadaşlar sekmesinde herkesin bir arkadaş kodu ve davet bağlantısı (`?friend=KOD`) var; istek kabul edilince
+  arkadaşların gezdiği ülkeler görünür. "Kim daha çok ülke gezdi?" sıralaması, seçilen arkadaşla karşılaştırma (ortak ülkeler,
+  yalnızca sende / yalnızca onda, onun gitmek isteyip senin gittiğin ülkeler) ve arkadaşın ülkelerini haritada mor boyama.
+  Arkadaşlara pinlerin değil yalnızca ülke kodları ve sayılar açılır (`public_profiles`)
+- **Aktivite akışı:** "Ayşe ilk kez yeni bir ülkeye gitti: Japonya" gibi kayıtlar (gittim/gitmek istiyorum pini, yeni ülke,
+  tamamlanan seyahat, hazır rotadan hayal seyahati). Yalnızca arkadaşlar görür; "Arkadaşlarım görsün" ile kapatılabilir
+- **Masraf bölüşme:** Bütçe sekmesinde kişiler eklenir (ortak seyahatte sahibi ve ortaklar önerilir), her harcamada ödeyen ve
+  bölüşülecek kişiler seçilir; kişi başı ödenen/düşen pay ve en az transferle "kim kime ne kadar göndermeli" hesaplanır
+- **Kur çevirici:** Bütçe sekmesinin başında güncel kurla TL, USD ve EUR arasında anlık çeviri (Frankfurter)
+- **Hava durumu:** seyahatin Hava sekmesinde her şehir için seyahat tarihlerindeki hava (Open-Meteo, anahtarsız).
+  Tarih 16 günden yakınsa tahmin, daha uzaksa geçen yılın aynı günleri, geçmişteyse o günlerde gerçekleşen hava.
+  Sıcaklık ve yağışa göre bavul önerileri tek dokunuşla bavul listesine eklenir
+- **Belgeler:** uçak bileti, otel rezervasyonu, vize, sigorta gibi dosyalar seyahate eklenir (PDF, JPEG, PNG, HEIC, Wallet kartı;
+  en fazla 10 MB, seyahat başına 20). Özel `trip-docs` kovasında tutulur; yalnızca sahibi ve ortaklar 5 dakikalık imzalı bağlantıyla açar
+- **Hatırlatmalar:** seyahatin Hatırlat sekmesinde zamanlı hatırlatmalar ve başlangıç tarihine göre öneriler (1 hafta önce,
+  online check-in, bir gün önce "pasaportunu unutma"). Zamanı gelince uygulama açıkken tarayıcı bildirimi ve üstte şerit çıkar.
+  GitHub Pages statik olduğu için push sunucusu yok: uygulama tamamen kapalıyken bildirim gelmez. Bunun için "Takvime ekle (.ics)"
+  hatırlatmaları alarmlı takvim etkinliği olarak indirir; telefonun takvimi zamanında hatırlatır
 - **Paylaşım önizlemesi:** site bağlantısı WhatsApp, Telegram, X gibi uygulamalarda resimli kartla görünür (`public/og-image.jpg`, Open Graph).
   GitHub Pages statik olduğu için kart her bağlantıda aynıdır; seyahat paylaşımında mesaja seyahatin adı eklenir ve WhatsApp düğmesi vardır
 
@@ -73,6 +91,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
    Canlı düello Supabase Realtime (broadcast + presence) kullanır; tablo veya ek ayar gerekmez.
    Fotoğraflar ve seyahat paylaşımı için [`supabase/migrations/005_photos_sharing.sql`](supabase/migrations/005_photos_sharing.sql) dosyasını da çalıştır
    (paylaşım tabloları, ortaklar için RLS kuralları, `trip-photos` Storage kovası ve kuralları).
+   Arkadaşlar, aktivite akışı ve seyahat belgeleri için ardından [`supabase/migrations/006_social_travel.sql`](supabase/migrations/006_social_travel.sql) dosyasını çalıştır
+   (`public_profiles`, `friendships`, `activities` tabloları ve `trip-docs` Storage kovası).
    Mevcut bir kuruluma yalnızca yeni tabloları eklemek için [`supabase/migrations/`](supabase/migrations) içindeki dosyaları çalıştırman yeterli.
 3. **Authentication → URL Configuration** bölümünde:
    - **Site URL:** `https://<kullanıcı>.github.io/trip-pin-app/`

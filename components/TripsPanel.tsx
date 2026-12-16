@@ -9,18 +9,24 @@ import type { Pin, Trip, TripPlan } from "@/lib/types";
 import ReadyTrips, { type ReadyPersonalization } from "./ReadyTrips";
 import TripBudget from "./trip/TripBudget";
 import TripChecklist from "./trip/TripChecklist";
+import TripDocs from "./trip/TripDocs";
+import TripReminders from "./trip/TripReminders";
+import TripWeather from "./trip/TripWeather";
 import TripRoute from "./trip/TripRoute";
 import TripShare from "./trip/TripShare";
 import TripTimeline from "./trip/TripTimeline";
 
-type Section = "info" | "journal" | "route" | "budget" | "list" | "share";
+type Section = "info" | "journal" | "route" | "weather" | "budget" | "list" | "docs" | "reminders" | "share";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "info", label: "Bilgi" },
   { id: "journal", label: "Günlük" },
   { id: "route", label: "Rota" },
+  { id: "weather", label: "Hava" },
   { id: "budget", label: "Bütçe" },
   { id: "list", label: "Liste" },
+  { id: "docs", label: "Belgeler" },
+  { id: "reminders", label: "Hatırlat" },
   { id: "share", label: "Paylaş" },
 ];
 
@@ -49,6 +55,8 @@ interface Props {
   onSelectPin: (id: string) => void;
   /** Başkasının benimle paylaştığı seyahatler: trip id → sahibinin adı. */
   sharedWithMe: Map<string, string>;
+  /** Ortak seyahatlerin sahipleri: trip id → kullanıcı id. */
+  sharedOwners?: Map<string, string>;
   onLeave: (tripId: string) => void;
   /** Paylaşım için: giriş yapan kullanıcı (yoksa paylaşım kapalı). */
   owner: { id: string; name: string } | null;
@@ -88,6 +96,7 @@ export default function TripsPanel({
   onAddReady,
   readyPersonal,
   sharedWithMe,
+  sharedOwners,
   onLeave,
   owner,
   rates,
@@ -366,9 +375,20 @@ export default function TripsPanel({
                     {section === "route" && (
                       <TripRoute trip={t} pins={ordered} onUpdate={(patch) => onUpdate(t.id, patch)} onSelectPin={onSelectPin} />
                     )}
+                    {section === "weather" && <TripWeather trip={t} pins={ordered} onUpdate={(patch) => onUpdate(t.id, patch)} />}
+                    {section === "docs" && (
+                      <TripDocs
+                        trip={t}
+                        ownerId={owner ? (sharedBy ? (sharedOwners?.get(t.id) ?? null) : owner.id) : null}
+                        onUpdate={(patch) => onUpdate(t.id, patch)}
+                      />
+                    )}
+                    {section === "reminders" && <TripReminders trip={t} onUpdate={(patch) => onUpdate(t.id, patch)} />}
                     {section === "budget" && (
                       <TripBudget
                         trip={t}
+                        me={owner}
+                        owner={owner ? (sharedBy ? { id: sharedOwners?.get(t.id) ?? "owner", name: sharedBy } : owner) : null}
                         onUpdate={(patch) => onUpdate(t.id, patch)}
                         rates={rates}
                         displayCurrency={displayCurrency}

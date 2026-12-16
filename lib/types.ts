@@ -57,6 +57,41 @@ export interface Expense {
   currency: string;
   category: ExpenseCategory;
   date?: string; // YYYY-MM-DD
+  /** Ödeyen kişi (Traveler.id). Bütçe bölüşmede kullanılır. */
+  paidBy?: string;
+  /** Harcamanın bölüşüleceği kişiler (Traveler.id). Boşsa herkes. */
+  splitWith?: string[];
+}
+
+/** Bütçe bölüşmede seyahatteki bir kişi. Hesabı olan ortaklarda id kullanıcı id'sidir. */
+export interface Traveler {
+  id: string;
+  name: string;
+}
+
+export type TripDocKind = "flight" | "stay" | "ticket" | "visa" | "insurance" | "other";
+
+/** Seyahate eklenen belge (Supabase Storage, "trip-docs" kovası). */
+export interface TripDoc {
+  id: string;
+  name: string;
+  /** Storage yolu: "<seyahat sahibi>/<seyahat id>/<id>.<uzantı>" */
+  path: string;
+  size: number;
+  type: string;
+  kind: TripDocKind;
+  /** Rezervasyon kodu, koltuk vb. */
+  note?: string;
+  addedAt: string;
+}
+
+/** Seyahat hatırlatması. */
+export interface Reminder {
+  id: string;
+  /** Yerel saat: YYYY-MM-DDTHH:mm */
+  at: string;
+  text: string;
+  done?: boolean;
 }
 
 export interface ChecklistItem {
@@ -94,6 +129,11 @@ export interface Trip {
   travelMode?: TravelMode;
   /** Rota sırası (pin id'leri). Boşsa tarihe göre sıralanır. */
   pinOrder?: string[];
+  /** Bütçeyi bölüşen kişiler. */
+  travelers?: Traveler[];
+  /** Bilet, rezervasyon gibi belgeler. */
+  documents?: TripDoc[];
+  reminders?: Reminder[];
   createdAt: string;
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCloudList } from "@/lib/cloudList";
 import { reverseGeocode, type GeoResult } from "@/lib/geocode";
 import { newId, useLocalStorage } from "@/lib/storage";
@@ -15,9 +15,12 @@ import type { ReadyTrip } from "@/lib/readyTrips";
 import { READY_TRIPS } from "@/lib/readyTrips";
 import { useRates } from "@/lib/money";
 import { removePhotos } from "@/lib/photos";
+import { removeDocs } from "@/lib/docs";
+import { formatReminder, useDueReminders } from "@/lib/reminders";
+import { logActivity, syncMyProfile, type ProfileSnapshot } from "@/lib/social";
 import { legMode, orderTripPins, routeSummary } from "@/lib/route";
 import { acceptInvite, cleanupTripSharing, useSharedTrips, useUrlParam } from "@/lib/sharing";
-import { visitedCountryCodes } from "@/lib/stats";
+import { visitedCountryCodes, visitedPlacesByCountry } from "@/lib/stats";
 import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import LayerControl from "./LayerControl";
 import MapSearch from "./MapSearch";
@@ -27,6 +30,7 @@ import PinsPanel from "./PinsPanel";
 import PlanPanel from "./PlanPanel";
 import ProfilePanel, { Avatar } from "./ProfilePanel";
 import type { ReadyPersonalization } from "./ReadyTrips";
+import FriendsPanel, { type FriendOnMap } from "./FriendsPanel";
 import { useDuelInvite } from "./games/Duel";
 import GamesPanel from "./games/GamesPanel";
 import StatsPanel from "./StatsPanel";
@@ -38,12 +42,13 @@ const MapView = dynamic(() => import("./MapView"), {
 });
 
 /** "profile" üst menüde değil, sağ üstteki avatar düğmesiyle açılır. */
-type Tab = "pins" | "trips" | "stats" | "plan" | "games" | "profile";
+type Tab = "pins" | "trips" | "stats" | "friends" | "plan" | "games" | "profile";
 
 const TABS: { id: Tab; label: string; short: string }[] = [
   { id: "pins", label: "Pinlerim", short: "Pinler" },
   { id: "trips", label: "Seyahatlerim", short: "Seyahat" },
   { id: "stats", label: "İstatistik", short: "İstatistik" },
+  { id: "friends", label: "Arkadaşlar", short: "Arkadaş" },
   { id: "plan", label: "Rota planla", short: "Rota" },
   { id: "games", label: "Oyunlar", short: "Oyun" },
 ];
@@ -174,6 +179,58 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     [pins],
   );
 
+  // Arkadaşlara görünen profil özeti: ad, avatar, gezilen ülkeler ve sayılar (pinlerin kendisi paylaşılmaz).
+  const snapshot = useMemo<ProfileSnapshot>(
+    () => ({
+      name: (displayName || "Gezgin").slice(0, 60),
+      avatar: profile.avatar ?? null,
+      avatar_color: profile.avatarColor ?? null,
+      countries: [...visitedCountries].sort(),
+      wish_countries: [...wishCountries].sort(),
+      pin_count: pins.length,
+      city_count: [...visitedPlacesByCountry(pins).values()].reduce((s, l) => s + l.length, 0),
+    }),
+    [displayName, profile.avatar, profile.avatarColor, visitedCountries, wishCountries, pins],
+  );
+  useEffect(() => {
+    if (!user || !cloudPins.loaded || !profileStore.loaded || !online) return;
+    const key = `tripPin.profileSync.${user.id}`;
+    const json = JSON.stringify(snapshot);
+    if (localStorage.getItem(key) === json) return;
+    const t = window.setTimeout(() => {
+      syncMyProfile(user.id, snapshot)
+        .then(() => localStorage.setItem(key, json))
+        .catch(() => {});
+    }, 3000);
+    return () => window.clearTimeout(t);
+  }, [user, snapshot, cloudPins.loaded, profileStore.loaded, online]);
+
+  // Akış: yeni ülke ilk kez gezildiğinde ayrı kayıt.
+  const visitedRef = useRef<Set<string>>(new Set());
+  visitedRef.current = new Set(visitedCountries);
+  const logPin = useCallback(
+    (name: string, status: PinStatus, cc?: string, country?: string) => {
+      if (!user || !name || name === "Yeni yer") return;
+      const isNew = status === "visited" && !!cc && !visitedRef.current.has(cc);
+      logActivity(isNew ? "country_new" : status === "visited" ? "pin_visited" : "pin_wish", { name, cc, country });
+    },
+    [user],
+  );
+
+  const [friendOnMap, setFriendOnMap] = useState<FriendOnMap | null>(null);
+  const [friendCode, clearFriendCode] = useUrlParam("friend");
+  useEffect(() => {
+    if (friendCode && user) setTab("friends");
+  }, [friendCode, user]);
+
+  const dueReminders = useDueReminders(allTrips);
+  const dismissReminders = (ids: string[]) => {
+    for (const t of allTrips) {
+      if (!t.reminders?.some((r) => ids.includes(r.id))) continue;
+      updateTrip(t.id, { reminders: t.reminders.map((r) => (ids.includes(r.id) ? { ...r, done: true } : r)) });
+    }
+  };
+
   // Açık seyahatin rota çizgisi ve durak numaraları.
   const { route, routeOrder } = useMemo(() => {
     if (!activeTrip || (tab !== "trips" && tab !== "pins") || (tab === "trips" && tripView === "ready"))
@@ -237,6 +294,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     setTrips((ts) => ts.filter((t) => t.id !== id));
     setPins((ps) => ps.map((p) => (p.tripId === id ? { ...p, tripId: undefined } : p)));
     if (tripFilter === id) setTripFilterState(null);
+    const docs = trips.find((t) => t.id === id)?.documents ?? [];
+    if (docs.length) removeDocs(docs.map((d) => d.path)).catch(() => {});
     if (user) cleanupTripSharing(id, user.id).catch(() => {});
   };
   const leaveTrip = async (id: string) => {
@@ -244,6 +303,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     if (tripFilter === id) setTripFilterState(null);
   };
   const completeTrip = (id: string) => {
+    const t = trips.find((x) => x.id === id);
+    if (t) logActivity("trip_done", { title: t.title });
     setTrips((ts) => ts.map((t) => (t.id === id ? { ...t, kind: undefined } : t)));
     setPins((ps) => ps.map((p) => (p.tripId === id ? { ...p, status: "visited" } : p)));
     setTripView("done");
@@ -274,6 +335,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         })),
       ),
     ]);
+    if (user) logActivity("trip_dream", { title: plan.title });
     setReadyPreviewId(null);
     setTripView("dream");
     setTripFilterState(id);
@@ -300,12 +362,13 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         createdAt: new Date().toISOString(),
       };
       setPinsOf(tripId)((ps) => [...ps, pin]);
+      logPin(r.name, status, r.countryCode, r.country);
       setSelectedPinId(pin.id);
       setTab("pins");
       setSheetOpen(true);
       if (fly) flyTo(r.lat, r.lng);
     },
-    [setPins, shared.setPins, sharedTripIds, tripId],
+    [setPins, shared.setPins, sharedTripIds, tripId, logPin],
   );
 
   const handleMapClick = useCallback(
@@ -327,6 +390,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
       if (tab === "pins") setSheetOpen(true);
       const info = await reverseGeocode(lat, lng);
       if (info) {
+        logPin(info.name, pin.status, info.countryCode, info.country);
         set((ps) =>
           ps.map((p) =>
             p.id === id && p.name === "Yeni yer"
@@ -336,12 +400,15 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         );
       }
     },
-    [tab, setPins, shared.setPins, sharedTripIds, tripId, activeTrip?.kind],
+    [tab, setPins, shared.setPins, sharedTripIds, tripId, activeTrip?.kind, logPin],
   );
 
   const pinSetterFor = (id: string) => (shared.pins.some((p) => p.id === id) ? shared.setPins : setPins);
-  const updatePin = (id: string, patch: Partial<Pin>) =>
+  const updatePin = (id: string, patch: Partial<Pin>) => {
+    const before = allPins.find((p) => p.id === id);
+    if (before && patch.status && patch.status !== before.status) logPin(before.name, patch.status, before.countryCode, before.country);
     pinSetterFor(id)((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  };
 
   const deletePin = (id: string) => {
     const pin = allPins.find((p) => p.id === id);
@@ -423,6 +490,26 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           <button type="button" onClick={() => setNotice(null)}>Tamam</button>
         </div>
       )}
+      {dueReminders.length > 0 && (
+        <div className="banner reminder-banner" role="status">
+          <span>
+            {dueReminders.slice(0, 3).map((d) => (
+              <span key={d.reminder.id} className="reminder-line">
+                ⏰ <strong>{d.trip.title || "Seyahat"}:</strong> {d.reminder.text}{" "}
+                <small className="muted">({formatReminder(d.reminder.at)})</small>
+              </span>
+            ))}
+            {dueReminders.length > 3 && <small className="muted">+{dueReminders.length - 3} hatırlatma daha</small>}
+          </span>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => dismissReminders(dueReminders.slice(0, 3).map((d) => d.reminder.id))}
+          >
+            Tamam
+          </button>
+        </div>
+      )}
       {canImport && (
         <div className="banner">
           <span>
@@ -475,6 +562,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               trips={allTrips}
               pins={allPins}
               sharedWithMe={sharedNames}
+              sharedOwners={shared.ownerOf}
               onLeave={leaveTrip}
               owner={user ? { id: user.id, name: user.displayName || user.email.split("@")[0] } : null}
               rates={rates}
@@ -516,6 +604,16 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               }}
             />
           )}
+          {tab === "friends" && (
+            <FriendsPanel
+              userId={user?.id ?? null}
+              snapshot={snapshot}
+              shownFriend={friendOnMap}
+              onShowFriend={setFriendOnMap}
+              pendingCode={friendCode}
+              onPendingCodeHandled={clearFriendCode}
+            />
+          )}
           {tab === "stats" && <StatsPanel pins={pins} trips={trips.filter((t) => t.kind !== "dream")} userId={user?.id ?? null} />}
           {tab === "games" && <GamesPanel visitedCountries={visitedCountries} user={user} inviteCode={inviteCode} onInviteHandled={clearInvite} />}
           {tab === "plan" && (
@@ -546,10 +644,11 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           />
           {!online && <div className="offline-pill">Çevrimdışısın · kayıtlı pinlerin gösteriliyor</div>}
           <MapView
-            pins={tab === "plan" || tab === "stats" || tab === "games" || tab === "profile" ? pins : tab === "trips" && tripView === "ready" ? [] : visiblePins}
+            pins={tab === "plan" || tab === "stats" || tab === "friends" || tab === "games" || tab === "profile" ? pins : tab === "trips" && tripView === "ready" ? [] : visiblePins}
             heatPins={pins}
             layers={layers}
             wishCountries={wishCountries}
+            friendCountries={tab === "friends" && friendOnMap ? friendOnMap.countries : undefined}
             route={route}
             routeOrder={routeOrder}
             visitedCountries={visitedCountries}
