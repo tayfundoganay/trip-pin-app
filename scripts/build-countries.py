@@ -20,8 +20,8 @@ import sys
 
 TOLERANCE = 0.02  # derece (~2 km): 50m verisinin görünür ayrıntısı korunur
 MIN_RING_AREA = 0.0004  # derece² (~5 km²): daha küçük adacıklar atılır (ülkenin tek parçası değilse)
-# Kodu olmayan bölgeler: Somaliland Somali'ye katılır; diğerleri (K. Kıbrıs, Siachen) önceki dosyadaki gibi atlanır.
-EXTRA = {"Somaliland": "SO"}
+# Kodu olmayan bölgeler: Somaliland Somali'ye katılır, Kuzey Kıbrıs KKTC (XC) olur; diğerleri (Siachen, tampon bölge vb.) atlanır.
+EXTRA = {"Somaliland": "SO", "N. Cyprus": "XC"}
 
 
 def perp(p, a, b):

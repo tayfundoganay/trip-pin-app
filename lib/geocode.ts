@@ -1,6 +1,7 @@
 // OpenStreetMap Nominatim ile ücretsiz, anahtarsız yer arama.
 // Kullanım politikası: saniyede en fazla 1 istek. https://operations.osmfoundation.org/policies/nominatim/
 
+import { fixCyprus } from "./cyprus";
 import type { PinCategory } from "./types";
 
 const BASE = "https://nominatim.openstreetmap.org";
@@ -40,6 +41,10 @@ interface NominatimItem {
 const LANG = "tr,en";
 
 function toResult(item: NominatimItem): GeoResult {
+  return fixCyprus(toResultRaw(item));
+}
+
+function toResultRaw(item: NominatimItem): GeoResult {
   const a = item.address ?? {};
   const nd = item.namedetails ?? {};
   const tr = nd["name:tr"];
@@ -105,7 +110,7 @@ export async function reverseGeocode(lat: number, lng: number): Promise<GeoResul
     const data = (await res.json()) as NominatimItem & { error?: string };
     if (data.error) return null;
     // Haritaya tıklanan nokta için kategori/sınır bilgisi anlamlı değil (yakındaki şehir döner).
-    return { ...toResult(data), lat, lng, category: undefined, bbox: undefined };
+    return fixCyprus({ ...toResult(data), lat, lng, category: undefined, bbox: undefined });
   } catch {
     return null;
   }

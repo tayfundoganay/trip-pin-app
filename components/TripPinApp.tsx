@@ -11,6 +11,7 @@ import { useTheme } from "@/lib/theme";
 import { hasPreferences, useProfile } from "@/lib/profile";
 import { buildHistory, ruleBasedRecommender } from "@/lib/recommend";
 import { COUNTRIES } from "@/lib/countries";
+import { fixCyprus } from "@/lib/cyprus";
 import type { ReadyTrip } from "@/lib/readyTrips";
 import { READY_TRIPS } from "@/lib/readyTrips";
 import { useRates } from "@/lib/money";
@@ -83,6 +84,13 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const setSavedPlans = user ? cloudPlans.setItems : setLocalPlans;
   // Başkalarının benimle birlikte düzenlemek için paylaştığı seyahatler.
   const shared = useSharedTrips(user?.id ?? null);
+  // Kıbrıs adasındaki pinleri konuma göre KKTC / Güney Kıbrıs olarak ayır (eski kayıtlar da bir kez düzeltilir).
+  useEffect(() => {
+    if (pins.some((p) => fixCyprus(p) !== p)) setPins((ps) => ps.map(fixCyprus));
+  }, [pins, setPins]);
+  useEffect(() => {
+    if (shared.pins.some((p) => fixCyprus(p) !== p)) shared.setPins((ps) => ps.map(fixCyprus));
+  }, [shared.pins, shared.setPins]);
   const sharedTripIds = useMemo(() => new Set(shared.ownerOf.keys()), [shared.ownerOf]);
   const allTrips = useMemo(() => [...trips, ...shared.trips], [trips, shared.trips]);
   const allPins = useMemo(() => [...pins, ...shared.pins], [pins, shared.pins]);
