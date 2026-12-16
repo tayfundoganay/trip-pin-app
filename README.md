@@ -127,6 +127,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 npm install
 npm run dev     # http://localhost:3000
 npm run lint    # tip kontrolü
+npm test        # birim testleri (Vitest, lib/__tests__)
 npm run build   # statik çıktı: out/
 ```
 
