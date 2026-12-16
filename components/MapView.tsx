@@ -373,17 +373,19 @@ function addCountryLayer(map: MLMap, codes: string[], wish: string[], layers: Ma
     type: "geojson",
     data: new URL(`${BASE_PATH}/data/countries.geojson`, window.location.href).href,
   });
-  // Etiketlerin altına, ilk yazı katmanından önce ekle.
-  const firstSymbol = map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
+  // Altlık haritanın su katmanının altına ekle: denizler boyamanın üstünü örter, kıyılar haritanın kendi
+  // ayrıntılı kıyı çizgisiyle birebir çakışır. Su katmanı yoksa ilk yazı katmanından önce ekle.
+  const layerList = map.getStyle().layers ?? [];
+  const beforeId = (layerList.find((l) => l.id === "water") ?? layerList.find((l) => l.type === "symbol"))?.id;
   map.addLayer(
     {
       id: COUNTRY_FILL,
       type: "fill",
       source: COUNTRY_SOURCE,
       filter: countryFilter(codes),
-      paint: { "fill-color": "#e4572e", "fill-opacity": 0.18 },
+      paint: { "fill-color": "#e4572e", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 2, 0.26, 6, 0.18, 10, 0.08] },
     },
-    firstSymbol,
+    beforeId,
   );
   map.addLayer(
     {
@@ -391,9 +393,13 @@ function addCountryLayer(map: MLMap, codes: string[], wish: string[], layers: Ma
       type: "line",
       source: COUNTRY_SOURCE,
       filter: countryFilter(codes),
-      paint: { "line-color": "#e4572e", "line-opacity": 0.5, "line-width": 1 },
+      paint: {
+        "line-color": "#c2410c",
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 3, 0.55, 9, 0.25],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 2, 0.8, 8, 1.6],
+      },
     },
-    firstSymbol,
+    beforeId,
   );
   const wishOnly = wish.filter((c) => !codes.includes(c));
   map.addLayer(
@@ -402,9 +408,9 @@ function addCountryLayer(map: MLMap, codes: string[], wish: string[], layers: Ma
       type: "fill",
       source: COUNTRY_SOURCE,
       filter: countryFilter(wishOnly),
-      paint: { "fill-color": "#2e86ab", "fill-opacity": 0.13 },
+      paint: { "fill-color": "#2e86ab", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 2, 0.2, 6, 0.13, 10, 0.06] },
     },
-    firstSymbol,
+    beforeId,
   );
   map.addLayer(
     {
@@ -412,9 +418,14 @@ function addCountryLayer(map: MLMap, codes: string[], wish: string[], layers: Ma
       type: "line",
       source: COUNTRY_SOURCE,
       filter: countryFilter(wishOnly),
-      paint: { "line-color": "#2e86ab", "line-opacity": 0.55, "line-width": 1, "line-dasharray": [2, 2] },
+      paint: {
+        "line-color": "#2e86ab",
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 3, 0.6, 9, 0.3],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 2, 0.8, 8, 1.4],
+        "line-dasharray": [2, 2],
+      },
     },
-    firstSymbol,
+    beforeId,
   );
   const vis = (on: boolean) => (on ? "visible" : "none");
   map.setLayoutProperty(COUNTRY_FILL, "visibility", vis(layers.visitedCountries));

@@ -15,6 +15,7 @@ import { acceptInvite, cleanupTripSharing, useSharedTrips, useUrlParam } from "@
 import { visitedCountryCodes } from "@/lib/stats";
 import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import LayerControl from "./LayerControl";
+import SidebarResizer, { SIDEBAR_DEFAULT } from "./SidebarResizer";
 import { DEFAULT_LAYERS, type FocusTarget, type MapLayers, type RouteLine } from "./MapView";
 import PinsPanel from "./PinsPanel";
 import PlanPanel from "./PlanPanel";
@@ -72,6 +73,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const sharedNames = shared.ownerNames;
   const cloudError = cloudPins.error ?? cloudPlans.error ?? cloudTrips.error ?? shared.error;
   const [layers, setLayers] = useLocalStorage<MapLayers>("tripPin.mapLayers.v1", DEFAULT_LAYERS);
+  const [sidebarWidth, setSidebarWidth] = useLocalStorage<number>("tripPin.sidebarWidth.v1", SIDEBAR_DEFAULT);
   const [displayCurrency, setDisplayCurrency] = useLocalStorage<string>("tripPin.displayCurrency.v1", "TRY");
   const rates = useRates();
   const [notice, setNotice] = useState<string | null>(null);
@@ -379,7 +381,10 @@ export default function TripPinApp({ user, onSignOut }: Props) {
       )}
 
       <main className="layout">
-        <aside className={`sidebar${sheetOpen ? " open" : ""}${tab === "games" ? " tall" : ""}`}>
+        <aside
+          className={`sidebar${sheetOpen ? " open" : ""}${tab === "games" ? " tall" : ""}`}
+          style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}
+        >
           <button type="button" className="sheet-handle" onClick={() => setSheetOpen((o) => !o)} aria-label="Paneli aç/kapat">
             <span />
           </button>
@@ -444,6 +449,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
             />
           )}
         </aside>
+        <SidebarResizer width={sidebarWidth} onChange={setSidebarWidth} />
         <section className="map-wrap">
           <LayerControl layers={layers} onChange={setLayers} />
           <MapView
