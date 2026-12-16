@@ -21,6 +21,7 @@ import { logActivity, syncMyProfile, type ProfileSnapshot } from "@/lib/social";
 import { legMode, orderTripPins, routeSummary } from "@/lib/route";
 import { acceptInvite, cleanupTripSharing, useSharedTrips, useUrlParam } from "@/lib/sharing";
 import { visitedCountryCodes, visitedPlacesByCountry } from "@/lib/stats";
+import { isDoneTrip, todayStr, tripStatus } from "@/lib/tripStatus";
 import { countryBounds } from "@/lib/countryBounds";
 import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import LayerControl from "./LayerControl";
@@ -35,7 +36,7 @@ import FriendsPanel, { type FriendOnMap } from "./FriendsPanel";
 import { useDuelInvite } from "./games/Duel";
 import GamesPanel from "./games/GamesPanel";
 import StatsPanel from "./StatsPanel";
-import TripsPanel, { type TripView } from "./TripsPanel";
+import TripsPanel, { viewOf, type TripView } from "./TripsPanel";
 
 const MapView = dynamic(() => import("./MapView"), {
   ssr: false,
@@ -169,7 +170,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const setTripFilter = (id: string | null) => {
     setTripFilterState(id);
     const t = allTrips.find((x) => x.id === id);
-    if (t) setTripView(t.kind === "dream" ? "dream" : "done");
+    if (t) setTripView(viewOf(t));
     if (id && allPins.some((p) => p.tripId === id)) setFitKey(Date.now());
   };
 
@@ -273,16 +274,25 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   // Katılınan ortak seyahat yüklenince doğru görünüme geç.
   useEffect(() => {
     const t = shared.trips.find((x) => x.id === tripFilter);
-    if (t) setTripView(t.kind === "dream" ? "dream" : "done");
+    if (t) setTripView(viewOf(t));
   }, [shared.trips, tripFilter]);
+
+  // Açık seyahatin tarihi değişip başka sekmeye düşerse (ör. ileri tarih girildi) o sekmeye geç.
+  const activeView = activeTrip ? viewOf(activeTrip) : null;
+  useEffect(() => {
+    if (activeView) setTripView((v) => (v === "ready" ? v : activeView));
+  }, [activeView]);
 
   const createTrip = () => {
     const dream = tripView === "dream";
+    // Yaklaşan sekmesinde yeni seyahat bir hafta sonrasına planlanır; tarih sonradan değiştirilebilir.
+    const start = tripView === "upcoming" ? todayStr(new Date(Date.now() + 7 * 86_400_000)) : undefined;
     const trip: Trip = {
       id: newId(),
-      title: dream ? "Hayalimdeki seyahat" : "Yeni seyahat",
+      title: dream ? "Hayalimdeki seyahat" : start ? "Yeni seyahat planı" : "Yeni seyahat",
       currency: "TRY",
       ...(dream ? { kind: "dream" as const } : {}),
+      ...(start ? { startDate: start } : {}),
       createdAt: new Date().toISOString(),
     };
     setTrips((ts) => [...ts, trip]);
@@ -306,10 +316,23 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const completeTrip = (id: string) => {
     const t = trips.find((x) => x.id === id);
     if (t) logActivity("trip_done", { title: t.title });
-    setTrips((ts) => ts.map((t) => (t.id === id ? { ...t, kind: undefined } : t)));
+    // İleri tarihli hayal "gittim" denirse tarihleri silinir; aksi hâlde Yaklaşan'a düşerdi.
+    const today = todayStr();
+    const future = !!t && ((t.startDate ?? "") > today || (t.endDate ?? "") > today);
+    setTrips((ts) =>
+      ts.map((x) => (x.id === id ? { ...x, kind: undefined, ...(future ? { startDate: undefined, endDate: undefined } : {}) } : x)),
+    );
     setPins((ps) => ps.map((p) => (p.tripId === id ? { ...p, status: "visited" } : p)));
     setTripView("done");
   };
+  // Hayal seyahatine tarih verip Yaklaşan'a taşır; bağlı yerler "gitmek istiyorum" olarak kalır.
+  const planTrip = (id: string, startDate: string, endDate?: string) => {
+    const t = trips.find((x) => x.id === id);
+    setTrips((ts) => ts.map((x) => (x.id === id ? { ...x, kind: undefined, startDate, endDate } : x)));
+    setTripView(viewOf({ ...(t as Trip), kind: undefined, startDate, endDate }));
+  };
+  const markTripVisited = (id: string) =>
+    setPinsOf(id)((ps) => ps.map((p) => (p.tripId === id && p.status === "wishlist" ? { ...p, status: "visited" } : p)));
   // Hazır rotayı hayal seyahati olarak ekler; durakları "gitmek istiyorum" pinleri olarak bağlar.
   const addReadyTrip = (rt: ReadyTrip, plan: TripPlan = rt.plan) => {
     const id = newId();
@@ -381,7 +404,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         name: "Yeni yer",
         lat,
         lng,
-        status: activeTrip?.kind === "dream" ? "wishlist" : "visited",
+        status: activeTrip && tripStatus(activeTrip) !== "done" ? "wishlist" : "visited",
         tripId,
         createdAt: new Date().toISOString(),
       };
@@ -598,6 +621,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onDelete={deleteTrip}
               onLinkPin={linkPin}
               onComplete={completeTrip}
+              onPlan={planTrip}
+              onMarkVisited={markTripVisited}
               onSelectPin={(id) => {
                 setTab("pins");
                 selectPin(id);
@@ -640,7 +665,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           {tab === "stats" && (
             <StatsPanel
               pins={pins}
-              trips={trips.filter((t) => t.kind !== "dream")}
+              trips={trips.filter((t) => isDoneTrip(t))}
               userId={user?.id ?? null}
               onShowPin={showPinFromStats}
               onShowCountry={showCountryFromStats}

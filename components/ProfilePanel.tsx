@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
+import { isDoneTrip } from "@/lib/tripStatus";
 import {
   AVATAR_COLORS,
   AVATARS,
@@ -112,7 +113,7 @@ export default function ProfilePanel({
       countries: cs.reduce((s, c) => s + c.countries.length, 0),
       places: cs.reduce((s, c) => s + c.placeCount, 0),
       continents: cs.filter((c) => c.countries.length + c.territories.length > 0).length,
-      trips: trips.filter((t) => t.kind !== "dream").length,
+      trips: trips.filter((t) => isDoneTrip(t)).length,
       dreams: trips.filter((t) => t.kind === "dream").length,
       wish: pins.filter((p) => p.status === "wishlist").length,
       topContinent: [...cs].sort((a, b) => b.placeCount - a.placeCount)[0],

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { CATEGORY_BY_ID, matchesCategory, PIN_CATEGORIES, type CategoryFilter } from "@/lib/categories";
 import type { GeoResult } from "@/lib/geocode";
 import type { Pin, PinStatus, Trip } from "@/lib/types";
+import { tripStatus } from "@/lib/tripStatus";
 import PinPhotos from "./PinPhotos";
 import PlaceSearch from "./PlaceSearch";
 
@@ -140,7 +141,7 @@ export default function PinsPanel({
             <option value="">Tüm pinler</option>
             {trips.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.kind === "dream" ? "✨ " : ""}
+                {tripIcon(t)}
                 {t.title || "Adsız seyahat"}
               </option>
             ))}
@@ -222,7 +223,7 @@ export default function PinsPanel({
                           .filter((t) => !sharedTripIds.has(t.id))
                           .map((t) => (
                             <option key={t.id} value={t.id}>
-                              {t.kind === "dream" ? "✨ " : ""}
+                              {tripIcon(t)}
                               {t.title || "Adsız seyahat"}
                             </option>
                           ))}
@@ -265,4 +266,9 @@ export default function PinsPanel({
       )}
     </div>
   );
+}
+
+function tripIcon(t: Trip) {
+  const s = tripStatus(t);
+  return s === "dream" ? "✨ " : s === "upcoming" ? "🗓️ " : s === "ongoing" ? "🟢 " : "";
 }
