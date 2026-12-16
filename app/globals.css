@@ -997,6 +997,11 @@ body.resizing .map-wrap { pointer-events: none; }
 .data-export .row-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .data-export .row-btns button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 12px; border-radius: 10px; font-size: .86rem; }
 .data-export p { margin: 0; font-size: .8rem; }
+.delete-account { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.delete-account > button.danger, .data-export .row-btns button.danger { align-self: flex-start; border: 1px solid var(--tint-red-line); background: var(--tint-red); color: var(--danger); padding: 8px 12px; border-radius: 10px; font-size: .86rem; }
+.delete-account button:disabled { opacity: .55; cursor: not-allowed; }
+.delete-account label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; }
+.delete-account input { min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 1rem; }
 
 /* Uygulama yükleme ve çevrimdışı */
 .offline-pill {

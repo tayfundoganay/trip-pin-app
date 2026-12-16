@@ -57,6 +57,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 - **Telefona yüklenebilir uygulama (PWA):** ana ekrana eklenir, tam ekran açılır. Service worker (`public/sw.js`) uygulama dosyalarını
   ve gezilen harita parçalarını önbelleğe alır; hesaptaki pin, seyahat ve planların son kopyası tarayıcıda tutulur, internet yokken de görünür
 - **Verilerimi indir:** Profil → Verilerim: tüm veriler JSON (tam yedek), pinler CSV (Excel/Google E-Tablolar) olarak iner
+- **Hesabımı sil (KVKK):** Profil → Verilerim: "SİL" yazarak onaylanan kalıcı silme; tüm tablolar, fotoğraf/belge dosyaları ve giriş kaydı `delete-account` Edge Function ile silinir
 - **Arkadaşlar:** Arkadaşlar sekmesinde herkesin bir arkadaş kodu ve davet bağlantısı (`?friend=KOD`) var; istek kabul edilince
   arkadaşların gezdiği ülkeler görünür. "Kim daha çok ülke gezdi?" sıralaması, seçilen arkadaşla karşılaştırma (ortak ülkeler,
   yalnızca sende / yalnızca onda, onun gitmek isteyip senin gittiğin ülkeler) ve arkadaşın ülkelerini haritada mor boyama.
@@ -125,6 +126,10 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
 5. GitHub deposunda **Settings → Secrets and variables → Actions → Variables** bölümüne ekle:
    `SUPABASE_URL` ve `SUPABASE_KEY`. Sonraki yayında giriş ekranı açılır.
    Yerelde aynı değerleri `.env.local` dosyasına `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_KEY` olarak yaz.
+6. "Hesabımı sil" için Edge Function'ı yayınla (Supabase CLI ile, depo kökünde):
+   `supabase functions deploy delete-account --project-ref <proje-ref>`.
+   `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` Supabase tarafından otomatik verilir; service role anahtarı hiçbir zaman depoya
+   ya da `NEXT_PUBLIC_*` değişkenine yazılmaz.
 
 > Supabase'in ücretsiz e-posta gönderimi saatte birkaç e-postayla sınırlıdır. Çok kullanıcı olacaksa
 > **Authentication → Emails → SMTP Settings** ile kendi e-posta servisini bağla ya da e-posta doğrulamasını kapat.

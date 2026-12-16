@@ -18,6 +18,7 @@ import {
   type Interest,
   type UserProfile,
 } from "@/lib/profile";
+import { DELETE_CONFIRM_WORD } from "@/lib/account";
 import { dreamLabel } from "@/lib/dream";
 import DreamCard from "./DreamCard";
 import LanguagePicker from "./LanguagePicker";
@@ -50,6 +51,8 @@ interface Props {
   /** Hayalindeki yer için hayal seyahati oluşturur. */
   onCreateDreamTrip: (d: DreamPlace) => void;
   onOpenTrip: (id: string) => void;
+  /** Hesabı ve tüm verileri kalıcı olarak siler; hata mesajı ya da null döner. Yalnızca girişli hesapta verilir. */
+  onDeleteAccount?: () => Promise<string | null>;
 }
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -95,8 +98,13 @@ export default function ProfilePanel({
   onExportCsv,
   onCreateDreamTrip,
   onOpenTrip,
+  onDeleteAccount,
 }: Props) {
   const [exporting, setExporting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteText, setDeleteText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const { install, installed } = useInstallPrompt();
   const [ios, setIos] = useState(false);
   useEffect(() => setIos(isIos()), []);
@@ -520,6 +528,64 @@ export default function ProfilePanel({
             📄 Pinlerimi indir (CSV)
           </button>
         </div>
+        {onDeleteAccount && (
+          <div className="delete-account">
+            {!deleteOpen ? (
+              <button type="button" className="danger" onClick={() => setDeleteOpen(true)}>
+                🗑️ Hesabımı sil
+              </button>
+            ) : (
+              <>
+                <p>
+                  <strong>Bu işlem geri alınamaz.</strong> Pinlerin, seyahatlerin, planların, fotoğrafların, belgelerin,
+                  arkadaşlıkların, oyun puanların ve hesabın kalıcı olarak silinir. Önce yukarıdan verilerini indirmen önerilir.
+                </p>
+                <label>
+                  Onaylamak için <strong>{DELETE_CONFIRM_WORD}</strong> yaz
+                  <input
+                    value={deleteText}
+                    onChange={(e) => {
+                      setDeleteText(e.target.value);
+                      setDeleteError(null);
+                    }}
+                    autoComplete="off"
+                    disabled={deleting}
+                  />
+                </label>
+                {deleteError && <p className="error">{deleteError}</p>}
+                <div className="row-btns">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteOpen(false);
+                      setDeleteText("");
+                      setDeleteError(null);
+                    }}
+                    disabled={deleting}
+                  >
+                    Vazgeç
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    disabled={deleting || deleteText.trim().toLocaleUpperCase("tr") !== DELETE_CONFIRM_WORD}
+                    onClick={async () => {
+                      setDeleting(true);
+                      const err = await onDeleteAccount();
+                      // Başarılıysa oturum kapanır ve bu panel kaybolur.
+                      if (err) {
+                        setDeleteError(err);
+                        setDeleting(false);
+                      }
+                    }}
+                  >
+                    {deleting ? "Siliniyor…" : "Hesabımı kalıcı olarak sil"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );
