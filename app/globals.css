@@ -732,4 +732,99 @@ button.small.primary-small { background: var(--accent); color: #fff; border-colo
 .stop-tag.wish { background: #e0f2fe; color: #075985; }
 @media (max-width: 760px) {
   .profile-btn { padding: 2px !important; }
+/* ---------------------------------------------------------------
+   Görünüm iyileştirmeleri: yumuşak gölgeler, geçişler, odak halkaları
+   --------------------------------------------------------------- */
+:root {
+  --bg: #f3f4f6;
+  --shadow-sm: 0 1px 2px rgba(20, 33, 61, .06), 0 1px 3px rgba(20, 33, 61, .07);
+  --shadow-md: 0 6px 18px rgba(20, 33, 61, .10), 0 1px 3px rgba(20, 33, 61, .06);
+  --ring: 0 0 0 3px rgba(46, 134, 171, .18);
+}
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+.topbar {
+  background: linear-gradient(100deg, #14213d 0%, #1b2f55 55%, #22507a 100%);
+  box-shadow: 0 2px 12px rgba(10, 20, 40, .25);
+}
+.brand { display: flex; align-items: center; }
+.logo {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+  background: rgba(255, 255, 255, .14); margin-right: 8px; font-size: 16px;
+}
+.tabs { backdrop-filter: blur(4px); }
+.tabs button { transition: background .15s ease, color .15s ease; }
+.tabs button:hover:not(.on) { background: rgba(255, 255, 255, .12); }
+.tabs button.on { box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+
+.sidebar { background: #fbfbfa; scrollbar-width: thin; scrollbar-color: #d4d8df transparent; }
+.sidebar::-webkit-scrollbar { width: 8px; }
+.sidebar::-webkit-scrollbar-thumb { background: #d4d8df; border-radius: 4px; }
+@media (min-width: 761px) {
+  .sidebar { width: var(--sidebar-w, 390px); border-right: 0; box-shadow: 1px 0 0 var(--line); }
+}
+
+/* Kartlar */
+.stats div {
+  background: #fff; border: 1px solid #eceef2; box-shadow: var(--shadow-sm); transition: transform .15s ease;
+}
+.stats strong { letter-spacing: -.5px; }
+.world-progress, .budget-summary, .share-box, .route-total div { box-shadow: var(--shadow-sm); }
+.world-progress { background: #fff; border: 1px solid #eceef2; }
+.bar > span { background: linear-gradient(90deg, #f08a5d, #e4572e); }
+
+/* Düğmeler ve alanlar */
+button { transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease, transform .1s ease; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button.primary {
+  background: linear-gradient(135deg, #f0703f 0%, #e4572e 55%, #d8481f 100%);
+  box-shadow: 0 2px 10px rgba(228, 87, 46, .28);
+}
+button.primary:hover:not(:disabled) { box-shadow: 0 4px 16px rgba(228, 87, 46, .38); }
+button.primary.complete { background: linear-gradient(135deg, #34b3a4, #2a9d8f); box-shadow: 0 2px 10px rgba(42, 157, 143, .28); }
+.segmented button:hover:not(.on), .filter button:hover:not(.on), .chip:hover:not(.on), .trip-sections button:hover:not(.on) {
+  border-color: #c5cbd6; background: #f8f9fb;
+}
+.search input:focus, .panel input:focus, .panel select:focus, .panel textarea:focus {
+  outline: none; border-color: var(--wishlist); box-shadow: var(--ring);
+}
+button:focus-visible, .photo-add:focus-within { outline: 2px solid var(--wishlist); outline-offset: 2px; }
+
+/* Listeler */
+.pin-list li { transition: background-color .15s ease, box-shadow .15s ease; }
+.pin-list li.selected { background: #fff; box-shadow: var(--shadow-md); }
+.trip-list li { background: #fff; transition: box-shadow .15s ease, border-color .15s ease; }
+.trip-list li:hover { box-shadow: var(--shadow-sm); }
+.trip-list li.selected { background: #fff; border-color: #e3e6eb; box-shadow: var(--shadow-md); }
+.trip-list li.dream.selected { background: #fbfdfe; }
+.continent-row:hover:not(:disabled), .country-row:hover, .pin-row:hover, .trip-row:hover { background: #f3f5f8; }
+
+/* Harita kontrolleri ve işaretçiler */
+.maplibregl-ctrl-group { border-radius: 12px !important; box-shadow: var(--shadow-md) !important; overflow: hidden; }
+.maplibregl-ctrl-group button { width: 34px !important; height: 34px !important; }
+.layer-toggle { box-shadow: var(--shadow-md); }
+.layer-toggle:hover { background: #f8f9fb; }
+.layer-panel { border: 1px solid #eceef2; }
+.pin-marker span { transition: transform .15s ease, box-shadow .15s ease; box-shadow: 0 3px 8px rgba(0, 0, 0, .32); }
+.pin-marker:hover span { transform: rotate(-45deg) scale(1.12); }
+.pin-marker.selected span { box-shadow: 0 0 0 4px rgba(20, 33, 61, .18), 0 4px 10px rgba(0, 0, 0, .35); }
+.maplibregl-popup-content { border-radius: 12px; box-shadow: var(--shadow-md); padding: 10px 14px; }
+
+/* Panel genişliği tutamacı */
+.sidebar-resizer {
+  flex: none; width: 10px; margin: 0 -5px; position: relative; z-index: 3; cursor: col-resize;
+  display: grid; place-items: center; touch-action: none;
+}
+.sidebar-resizer span {
+  width: 4px; height: 44px; border-radius: 3px; background: #c5cbd6; opacity: 0; transition: opacity .15s ease, background-color .15s ease;
+}
+.sidebar-resizer:hover span, .sidebar-resizer:focus-visible span, body.resizing .sidebar-resizer span { opacity: 1; background: var(--wishlist); }
+.sidebar-resizer:focus-visible { outline: none; }
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing .map-wrap { pointer-events: none; }
+@media (max-width: 760px) {
+  .sidebar-resizer { display: none; }
+}
+@media (max-width: 760px) {
+  .sheet-handle { background: #fbfbfa; }
 }
