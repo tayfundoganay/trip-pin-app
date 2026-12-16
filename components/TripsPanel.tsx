@@ -169,6 +169,7 @@ export default function TripsPanel({
   const byDate = useMemo(() => sortTrips(trips, "date", future), [trips, future]);
   const sorted = useMemo(() => (sortBy === "date" ? byDate : sortTrips(trips, sortBy, future)), [byDate, trips, sortBy, future]);
 
+  const tripTitle = useMemo(() => new Map(allTrips.map((t) => [t.id, t.title || "Adsız seyahat"])), [allTrips]);
   const pinsByTrip = useMemo(() => {
     const m = new Map<string, Pin[]>();
     for (const p of pins) if (p.tripId) m.set(p.tripId, [...(m.get(p.tripId) ?? []), p]);
@@ -461,6 +462,7 @@ export default function TripsPanel({
                                   <option key={p.id} value={p.id}>
                                     {p.name}
                                     {p.country ? ` (${p.country})` : ""}
+                                    {p.tripId ? ` · ${tripTitle.get(p.tripId) ?? "başka seyahat"}, kopyası eklenir` : ""}
                                   </option>
                                 ))}
                               </select>

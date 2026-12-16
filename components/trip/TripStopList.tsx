@@ -3,7 +3,7 @@
 import DateInput from "../DateInput";
 import { AGAIN_PREFIX, dayTripBases, isRevisit, outOfDateOrder, placeByDate, realPinId, setDayTrip } from "@/lib/route";
 import { useState } from "react";
-import { stayLabel, tripStays } from "@/lib/stays";
+import { dateOutsideTrip, stayLabel, tripStays } from "@/lib/stays";
 import type { Pin, Trip } from "@/lib/types";
 import { useDragSort } from "@/lib/useDragSort";
 import DayTripSelect from "./DayTripSelect";
@@ -94,6 +94,9 @@ export default function TripStopList({ trip: t, pins, canUnlink, onUpdate, onUpd
                 {p.country && <small className="muted"> · {p.country}</small>}
                 {p.photos?.length ? <small className="muted"> · 📷 {p.photos.length}</small> : null}
                 {stay && <small className="stay-label">{stayLabel(stay)}</small>}
+                {p.visitedOn && dateOutsideTrip(t, p.visitedOn) && (
+                  <small className="order-warn">⚠ Tarihi seyahat tarihlerinin dışında, kalışa sayılmıyor</small>
+                )}
                 {offDate.has(p.id) && <small className="order-warn">⚠ Tarihi, üstündeki yerlerden önce</small>}
               </span>
               <span className="pin-actions">
