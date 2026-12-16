@@ -1320,3 +1320,15 @@ input.pin-day { width: auto !important; flex: none; font-size: .76rem; padding: 
     min-height: 34px; padding: 4px 8px !important;
   }
 }
+
+/* Arama sonucunda ülke bayrağı, dil seçici ve hayalindeki yer */
+.search-flag { width: 18px; height: 13px; border-radius: 2px; object-fit: cover; vertical-align: -1px; box-shadow: 0 0 0 1px var(--line); }
+.lang-picker { display: flex; flex-direction: column; gap: 6px; }
+.lang-picker .chip.on { cursor: pointer; }
+.dream-head { display: flex; align-items: center; gap: 10px; }
+.dream-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dream-flag { width: 40px; height: 30px; border-radius: 4px; object-fit: cover; box-shadow: 0 0 0 1px var(--line); flex: none; }
+.dream-actions { display: flex; gap: 8px; }
+.dream-actions button { flex: 1; }
+.dream-goal { align-self: flex-start; margin-bottom: 6px; }
+.dream-actions button.secondary { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 11px; border-radius: 10px; font-weight: 600; }

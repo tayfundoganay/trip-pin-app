@@ -12,6 +12,8 @@ import {
 import { READY_TRIP_FIT, type ExtraStop, type TripFit } from "./readyTripFit";
 import type { ReadyTrip } from "./readyTrips";
 import { haversineKm } from "./route";
+import { dreamMatch } from "./dream";
+import { spokenIn } from "./languages";
 import type { Pin, PlanDay, PlanStop, Trip, TripPlan } from "./types";
 
 /*
@@ -284,6 +286,22 @@ export function scoreTrip(rt: ReadyTrip, profile: UserProfile, h: TravelHistory,
     reasons.push({ text: `İstek listendeki ${listNames(nearWish.map((p) => p.name))} bu bölgede`, weight: 8 });
   }
 
+  // Hayalindeki yer: o ülkedeki rotalar, şehrin kendisinden geçenler daha çok öne çıkar.
+  const dm = dreamMatch(rt, profile.dream);
+  if (dm && profile.dream) {
+    score += dm === "city" ? 15 : 10;
+    reasons.push({ text: dm === "city" ? `Hayalindeki yer ${profile.dream.name} bu rotada` : `Hayalindeki ülke: ${country}`, weight: 13 });
+  }
+
+  // Dil: yerel dili konuşuyorsan küçük bir artı (kendi ülkende anlamsız olduğu için sayılmaz).
+  if (rt.countryCode !== profile.homeCountry) {
+    const langs = spokenIn(rt.countryCode, profile.spokenLanguages);
+    if (langs.length) {
+      score += 2;
+      reasons.push({ text: `${langs[0].name} bildiğin için orada rahat anlaşırsın`, weight: 2 });
+    }
+  }
+
   // Zaten görülen yerler
   if (h.doneTemplates.has(rt.id)) {
     score *= 0.5;
@@ -298,7 +316,7 @@ export function scoreTrip(rt: ReadyTrip, profile: UserProfile, h: TravelHistory,
   }
 
   // Yalnızca "yenilik" puanı varsa (profil ve geçmiş boş) puan anlamlı değildir.
-  const confident = possible > 10 || wishStops.length > 0 || visitedStops.length > 0 || nearWish.length > 0;
+  const confident = possible > 10 || !!dm || wishStops.length > 0 || visitedStops.length > 0 || nearWish.length > 0;
   score = Math.max(0, Math.min(100, Math.round(score)));
   return {
     id: rt.id,

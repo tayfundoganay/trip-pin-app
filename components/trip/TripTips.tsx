@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
 import { LOCAL_TIPS, localClock, plugFit, timeDiffText, VISA_LABELS, VISA_SOURCE_URL } from "@/lib/localTips";
+import { countryLanguages } from "@/lib/languages";
 import type { Pin } from "@/lib/types";
 
 interface Props {
   /** Seyahatin yerleri (rota sırasıyla). */
   pins: Pin[];
+  spokenLanguages?: string[];
+  homeCountry?: string;
 }
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -19,7 +22,7 @@ const PLUG_TEXT = {
 };
 
 /** Seyahatteki ülkeler için priz, vize, saat farkı ve acil numaralar. */
-export default function TripTips({ pins }: Props) {
+export default function TripTips({ pins, spokenLanguages, homeCountry }: Props) {
   // Saat her dakika güncellensin.
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -54,6 +57,7 @@ export default function TripTips({ pins }: Props) {
             <h4>
               <img className="tips-flag" src={`${BASE_PATH}/flags/${code.toLowerCase()}.svg`} alt="" /> {name}
             </h4>
+            <LanguageRow code={code} spoken={spokenLanguages} home={code === homeCountry} />
             {t.visa !== "home" && (
               <div className="tips-row">
                 <span className="tips-ico">🛂</span>
@@ -116,6 +120,33 @@ export default function TripTips({ pins }: Props) {
         </a>{" "}
         ve ülkenin resmî sitesinden doğrula. Yurt dışında Türk vatandaşları için 7/24 Konsolosluk Çağrı Merkezi: <a href="tel:+903122922929">+90 312 292 29 29</a>.
       </p>
+    </div>
+  );
+}
+
+/** Ülkede konuşulan diller ve kullanıcının bunlardan bildiği. Profilde dil seçilmemişse yalnızca diller gösterilir. */
+function LanguageRow({ code, spoken, home }: { code: string; spoken?: string[]; home: boolean }) {
+  const langs = countryLanguages(code).filter((l) => l.code !== "sgn");
+  if (!langs.length || home) return null;
+  const known = spoken?.length ? langs.filter((l) => spoken.includes(l.code)) : [];
+  const englishOk = !!spoken?.includes("en") && !known.length;
+  return (
+    <div className="tips-row">
+      <span className="tips-ico">🗣️</span>
+      <div>
+        <strong>{langs.slice(0, 3).map((l) => l.name).join(", ")}</strong>
+        {spoken?.length ? (
+          known.length ? (
+            <small>{known.map((l) => l.name).join(", ")} bildiğin için rahat anlaşırsın.</small>
+          ) : (
+            <small className="warn">
+              Yerel dili bilmiyorsun{englishOk ? "; turistik yerlerde İngilizce çoğu zaman işini görür" : ""}. Çevrimdışı çeviri uygulaması indirmen iyi olur.
+            </small>
+          )
+        ) : (
+          <small className="muted">Profilinde konuştuğun dilleri seçersen burada anlaşıp anlaşamayacağını görürsün.</small>
+        )}
+      </div>
     </div>
   );
 }

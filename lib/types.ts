@@ -162,6 +162,8 @@ export interface Trip {
   title: string;
   /** "dream": henüz yapılmamış, hayal edilen/planlanan seyahat. Boşsa gerçekleşmiş seyahat. */
   kind?: "dream";
+  /** Profildeki "hayalindeki yer"den oluşturulduysa o yerin anahtarı (lib/dream.ts dreamKey). */
+  dreamOf?: string;
   /** Hazır rotadan eklendiyse o rotanın id'si (lib/readyTrips.ts). */
   templateId?: string;
   startDate?: string; // YYYY-MM-DD

@@ -5,12 +5,15 @@ import { COUNTRIES } from "@/lib/countries";
 import { GOAL_METRICS, goalProgress, goalTitle, metricInfo, useGoals, type GoalMetric, type TravelGoal } from "@/lib/goals";
 import { newId } from "@/lib/storage";
 import type { Pin, Trip } from "@/lib/types";
+import type { DreamPlace } from "@/lib/profile";
 
 interface Props {
   pins: Pin[];
   /** Gerçekleşmiş seyahatler. */
   trips: Trip[];
   userId: string | null;
+  /** Profildeki hayalindeki yer: henüz hedef değilse tek dokunuşla hedef önerilir. */
+  dream?: DreamPlace;
 }
 
 const collator = new Intl.Collator("tr");
@@ -22,7 +25,7 @@ const COUNTRY_OPTIONS = Object.entries(COUNTRIES)
 const DEFAULT_TARGET: Record<GoalMetric, number> = { newCountries: 5, countries: 30, cities: 20, continents: 4, trips: 4, km: 10000, places: 1 };
 
 /** "2027'de 5 yeni ülke" gibi ziyaret hedefleri ve ilerleme çubukları. */
-export default function TravelGoals({ pins, trips, userId }: Props) {
+export default function TravelGoals({ pins, trips, userId, dream }: Props) {
   const { goals, save, loaded, error } = useGoals(userId);
   const thisYear = new Date().getFullYear();
   const [adding, setAdding] = useState(false);
@@ -61,6 +64,18 @@ export default function TravelGoals({ pins, trips, userId }: Props) {
     reset();
   };
 
+  // Hayalindeki ülke henüz bir hedefte yoksa ve oraya gidilmediyse öner.
+  const dreamCountry = dream?.countryCode && COUNTRIES[dream.countryCode] ? dream.countryCode : null;
+  const suggestDream =
+    loaded &&
+    !!dreamCountry &&
+    !goals.some((g) => g.metric === "places" && g.countries?.includes(dreamCountry)) &&
+    !pins.some((p) => p.status === "visited" && p.countryCode === dreamCountry);
+  const addDreamGoal = () => {
+    if (!dreamCountry) return;
+    save([...goals, { id: newId(), metric: "places", target: 1, countries: [dreamCountry], createdAt: new Date().toISOString() }]);
+  };
+
   const remove = (g: TravelGoal) => {
     if (window.confirm(`"${goalTitle(g)}" hedefi silinsin mi?`)) save(goals.filter((x) => x.id !== g.id));
   };
@@ -83,6 +98,12 @@ export default function TravelGoals({ pins, trips, userId }: Props) {
           </button>
         )}
       </div>
+
+      {suggestDream && !adding && (
+        <button type="button" className="chip dream-goal" onClick={addDreamGoal}>
+          🌟 Hayalindeki {COUNTRIES[dreamCountry!][0]} için hedef koy
+        </button>
+      )}
 
       {!loaded ? (
         <small className="muted">Hedefler yükleniyor…</small>

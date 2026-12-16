@@ -14,9 +14,13 @@ import {
   profileCompleteness,
   SEASONS,
   TRIP_LENGTHS,
+  type DreamPlace,
   type Interest,
   type UserProfile,
 } from "@/lib/profile";
+import { dreamLabel } from "@/lib/dream";
+import DreamCard from "./DreamCard";
+import LanguagePicker from "./LanguagePicker";
 import { topInferred, type Recommendation, type TravelHistory } from "@/lib/recommend";
 import { READY_TRIPS } from "@/lib/readyTrips";
 import { continentStats } from "@/lib/stats";
@@ -43,7 +47,12 @@ interface Props {
   onThemeMode: (m: ThemeMode) => void;
   onExportJson: () => Promise<void>;
   onExportCsv: () => void;
+  /** Hayalindeki yer için hayal seyahati oluşturur. */
+  onCreateDreamTrip: (d: DreamPlace) => void;
+  onOpenTrip: (id: string) => void;
 }
+
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 const collator = new Intl.Collator("tr");
 const COUNTRY_OPTIONS = Object.entries(COUNTRIES)
@@ -84,6 +93,8 @@ export default function ProfilePanel({
   onThemeMode,
   onExportJson,
   onExportCsv,
+  onCreateDreamTrip,
+  onOpenTrip,
 }: Props) {
   const [exporting, setExporting] = useState(false);
   const { install, installed } = useInstallPrompt();
@@ -198,6 +209,19 @@ export default function ProfilePanel({
         </section>
       )}
 
+      {profile.dream && (
+        <DreamCard
+          dream={profile.dream}
+          home={profile.homePlace}
+          history={history}
+          trips={trips}
+          recommendations={recommendations}
+          onOpenReady={onOpenReady}
+          onCreateDreamTrip={onCreateDreamTrip}
+          onOpenTrip={onOpenTrip}
+        />
+      )}
+
       {(inferred.length > 0 || !!stats.topContinent?.placeCount) && (
         <section className="profile-section">
           <h3>🔎 Gezilerinden çıkardıklarımız</h3>
@@ -266,6 +290,7 @@ export default function ProfilePanel({
                 </div>
               ) : (
                 <PlaceSearch
+                  scope="city"
                   placeholder="Yaşadığın şehri ara…"
                   onSelect={(r) =>
                     set({
@@ -306,15 +331,40 @@ export default function ProfilePanel({
                 }}
               />
             </label>
-            <label>
-              Konuştuğun diller
-              <input value={draft.languages ?? ""} maxLength={60} placeholder="ör. Türkçe, İngilizce" onChange={(e) => set({ languages: e.target.value || undefined })} />
-            </label>
+            <div />
           </div>
-          <label>
-            Hayalindeki yer
-            <input value={draft.dreamPlace ?? ""} maxLength={60} placeholder="ör. Patagonya" onChange={(e) => set({ dreamPlace: e.target.value || undefined })} />
-          </label>
+          <div className="field">
+            <span className="label">Konuştuğun diller</span>
+            <LanguagePicker value={draft.spokenLanguages ?? []} onChange={(v) => set({ spokenLanguages: v, languages: undefined })} />
+            <small className="muted">Önerilerde ve seyahatin yerel ipuçlarında orada anlaşıp anlaşamayacağını göstermek için kullanılır.</small>
+          </div>
+          <div className="field">
+            <span className="label">Hayalindeki yer</span>
+            {draft.dream ? (
+              <div className="home-chosen">
+                <strong>
+                  <img className="search-flag" src={`${BASE_PATH}/flags/${draft.dream.countryCode.toLowerCase()}.svg`} alt="" /> {dreamLabel(draft.dream)}
+                </strong>
+                <button type="button" className="link small-link" onClick={() => set({ dream: undefined, dreamPlace: undefined })}>
+                  Değiştir
+                </button>
+              </div>
+            ) : (
+              <>
+                <PlaceSearch
+                  scope="city"
+                  placeholder={draft.dreamPlace ? `"${draft.dreamPlace}" için şehir ya da ülke seç…` : "Bir şehir ya da ülke ara…"}
+                  onSelect={(r) =>
+                    r.countryCode &&
+                    set({ dream: { kind: "city", name: r.name, countryCode: r.countryCode, lat: r.lat, lng: r.lng }, dreamPlace: undefined })
+                  }
+                  onSelectCountry={(code, cname) => set({ dream: { kind: "country", name: cname, countryCode: code }, dreamPlace: undefined })}
+                />
+                {draft.dreamPlace && <small className="muted">Önceden yazdığın: “{draft.dreamPlace}”. Listeden seçersen önerilerde kullanılabilir.</small>}
+              </>
+            )}
+            <small className="muted">O ülkedeki hazır rotalar önerilerde öne çıkar; tek dokunuşla hayal seyahatine ya da hedefe dönüştürebilirsin.</small>
+          </div>
           <label>
             Hakkımda
             <textarea rows={2} maxLength={200} value={draft.bio ?? ""} placeholder="Kısaca nasıl bir gezginsin?" onChange={(e) => set({ bio: e.target.value || undefined })} />
