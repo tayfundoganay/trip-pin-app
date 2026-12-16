@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="flag-icons-xc" viewBox="0 0 640 480">
+  <!-- Kuzey Kıbrıs Türk Cumhuriyeti bayrağı (basitleştirilmiş çizim, kamu malı tasarım) -->
+  <path fill="#fff" d="M0 0h640v480H0z"/>
+  <path fill="#e30a17" d="M0 52h640v30H0zm0 346h640v30H0z"/>
+  <circle cx="300" cy="240" r="78" fill="#e30a17"/>
+  <circle cx="319" cy="240" r="62.5" fill="#fff"/>
+  <path fill="#e30a17" d="M336.0,240.0 354.0,234.2 354.0,215.3 365.1,230.6 383.0,224.7 371.9,240.0 383.0,255.3 365.1,249.4 354.0,264.7 354.0,245.8z"/>
+</svg>

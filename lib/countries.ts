@@ -70,7 +70,7 @@ export const COUNTRIES: Record<string, [string, Continent, 0 | 1]> = {
   CV: ["Yeşil Burun", "AF", 1],
   CW: ["Curaçao", "NA", 0],
   CX: ["Christmas Adası", "OC", 0],
-  CY: ["Kıbrıs", "EU", 1],
+  CY: ["Güney Kıbrıs (Rum Kesimi)", "EU", 1],
   CZ: ["Çekya", "EU", 1],
   DE: ["Almanya", "EU", 1],
   DJ: ["Cibuti", "AF", 1],
@@ -260,6 +260,8 @@ export const COUNTRIES: Record<string, [string, Continent, 0 | 1]> = {
   VU: ["Vanuatu", "OC", 1],
   WF: ["Wallis ve Futuna Adaları Bölgesi", "OC", 0],
   WS: ["Bağımsız Samoa Devleti", "OC", 1],
+  // KKTC: uygulama içi kod (ISO'da kullanıcıya ayrılmış aralık). Kıbrıs adasındaki pinler konuma göre ayrılır (lib/cyprus.ts).
+  XC: ["Kuzey Kıbrıs Türk Cumhuriyeti", "EU", 1],
   XK: ["Kosova", "EU", 0],
   YE: ["Yemen", "AS", 1],
   YT: ["Mayotte", "AF", 0],
