@@ -771,7 +771,10 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           {tab === "games" && <GamesPanel visitedCountries={visitedCountries} user={user} inviteCode={inviteCode} onInviteHandled={clearInvite} />}
           {tab === "plan" && (
             <PlanPanel
-              pins={pins}
+              profile={profile}
+              history={history}
+              signedIn={!!user}
+              onOpenProfile={() => setTab("profile")}
               activePlan={activePlan}
               savedPlans={savedPlans}
               onShowPlan={setActivePlan}

@@ -1,6 +1,6 @@
 # 📍 Trip Pin
 
-Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında) yapay zeka ile gün gün gezi rotası planla.
+Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve yapay zeka ile sana özel, gün gün gezi rotası planla.
 
 ## Özellikler (web MVP)
 
@@ -33,7 +33,12 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
   her rotada "Neden önerildi?" açıklaması, gezilen (✓ gittin) ve istek listesindeki (★ listende) duraklar işaretlenir.
   "Sana göre uyarlanmış" rota daha önce gidilen yerleri çıkarır, ilgi alanına uyan ek duraklar koyar, tempoya göre kısaltır/uzatır ve bütçeye göre ipucu ekler.
   Motor kural tabanlıdır ve tarayıcıda çalışır (`lib/recommend.ts`, rota özellikleri `lib/readyTripFit.ts`); `Recommender` arayüzü ve
-  `recommendationContext()` ile ileride yapay zeka servisine bağlanabilir
+  `recommendationContext()` ile yapay zeka planlayıcıya da bağlam olarak gönderilir
+- **Yapay zeka rota planlayıcı:** Planla sekmesinde hedef, gün sayısı, tempo ve ilgi alanı seçilir; Claude gün gün duraklı bir rota hazırlar,
+  rota haritada çizilir, kaydedilir ve durakları tek dokunuşla pine dönüşür. İstek profille zenginleşir: ilgi alanları, bütçe, yol arkadaşı,
+  konuşulan diller (yerel dili bilmiyorsan işe yarar kelimeler ve rehberli tur önerisi), hayalindeki yer, gidilen yerler (tekrar önerilmez)
+  ve istek listesi (rotaya katılır). Giriş zorunludur, kullanıcı başına günlük kota vardır (varsayılan 5). İş `plan-trip` Edge Function'ında yapılır,
+  Claude API anahtarı yalnızca Supabase secret'ındadır. [`supabase/migrations/014_ai_usage.sql`](supabase/migrations/014_ai_usage.sql) çalıştırılmalı
 - **Kıta istatistikleri:** kıta → ülke → şehir şeklinde açılır kapanır liste, ülke başına gezilen şehir sayısı; gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),
   gezilen ülkeler haritada boyanır (ülke sınırları: Natural Earth 1:10m, ülke başına ayrı dosya ve yalnızca boyanan ülkeler indirilir; oyunlar için tek dosyada 1:50m; `scripts/build-countries.py`; boyama altlık haritanın su katmanının altında kaldığı için kıyılar haritayla birebir çakışır; kıta eşlemesi: mledoze/countries)
 - **Oyunlar:** bayrak, mutfak, neyle meşhur (ve tersi), simge yapılar, başkentler, para ve dil, silüet, haritada bul (km sapmasına göre puan)
@@ -97,9 +102,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
   Yakalanmayan hatalar `client_errors` tablosuna yazılır; kullanıcı kimliği, e-posta, konum ve adresteki sorgu gönderilmez,
   mesajdaki e-posta/anahtar/koordinat benzeri değerler maskelenir (`lib/errorReporting.ts`). [`supabase/migrations/010_client_errors.sql`](supabase/migrations/010_client_errors.sql) çalıştırılmalı
 
-> Yapay zeka planlama servisi (backend) ayrı olarak kurulacak. Hazır olduğunda deponun
-> **Settings → Secrets and variables → Actions → Variables** bölümüne `PLAN_API_URL` değişkeni eklenir;
-> servis `POST` isteğine `{ plan: TripPlan }` döndürmelidir (`lib/types.ts`).
+> Yapay zeka planlayıcı, aşağıdaki kurulumun 7. adımı yapılıp deponun **Settings → Secrets and variables → Actions → Variables**
+> bölümüne `PLAN_API_URL` değişkeni eklenince açılır; o zamana kadar Planla sekmesinde "yakında" yazar.
 
 ## Hesaplar ve veritabanı (Supabase) kurulumu
 
@@ -133,6 +137,13 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve (yakında)
    `supabase functions deploy delete-account --project-ref <proje-ref>`.
    `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` Supabase tarafından otomatik verilir; service role anahtarı hiçbir zaman depoya
    ya da `NEXT_PUBLIC_*` değişkenine yazılmaz.
+7. Yapay zeka rota planlayıcı için:
+   - [`supabase/migrations/014_ai_usage.sql`](supabase/migrations/014_ai_usage.sql) dosyasını çalıştır (günlük kota tablosu).
+   - [console.anthropic.com](https://console.anthropic.com) üzerinden bir Claude API anahtarı al ve Supabase secret'ı olarak kaydet:
+     `supabase secrets set ANTHROPIC_API_KEY=<anahtar> --project-ref <proje-ref>`
+     (isteğe bağlı: `PLAN_DAILY_LIMIT` (varsayılan 5), `PLAN_MODEL` (varsayılan `claude-opus-5-5`), `PLAN_EFFORT` (`low`/`medium`/`high`, varsayılan `low`)).
+   - Fonksiyonu yayınla: `supabase functions deploy plan-trip --project-ref <proje-ref>`.
+   - GitHub deposunun Actions değişkenlerine `PLAN_API_URL` = `https://<proje-ref>.supabase.co/functions/v1/plan-trip` ekle.
 
 > Supabase'in ücretsiz e-posta gönderimi saatte birkaç e-postayla sınırlıdır. Çok kullanıcı olacaksa
 > **Authentication → Emails → SMTP Settings** ile kendi e-posta servisini bağla ya da e-posta doğrulamasını kapat.
