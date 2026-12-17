@@ -20,6 +20,7 @@ const TABLES: [string, string][] = [
   ["friendships", "requester"],
   ["friendships", "addressee"],
   ["quiz_sessions", "user_id"],
+  ["ai_usage", "user_id"],
   ["quiz_scores", "user_id"],
   ["plans", "user_id"],
   ["pins", "user_id"],

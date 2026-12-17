@@ -1,18 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import type { Pin, PlanRequest, SavedPlan, TripPlan } from "@/lib/types";
+import type { PlanRequest, SavedPlan, TripPlan } from "@/lib/types";
 import { newId } from "@/lib/storage";
 import { DAY_COLORS } from "@/lib/mapConfig";
-
-// Yapay zeka rota planlama servisi (backend) ayrı olarak kurulacak.
-// Hazır olduğunda NEXT_PUBLIC_PLAN_API_URL ile adresi verilir.
-const PLAN_API_URL = process.env.NEXT_PUBLIC_PLAN_API_URL ?? "";
+import { PLAN_API_URL, requestAiPlan } from "@/lib/aiPlan";
+import { hasPreferences, type UserProfile } from "@/lib/profile";
+import type { TravelHistory } from "@/lib/recommend";
 
 const INTEREST_OPTIONS = ["Tarih", "Müze", "Doğa", "Yeme-içme", "Alışveriş", "Gece hayatı", "Sanat", "Plaj", "Mimari", "Aile"];
 
 interface Props {
-  pins: Pin[];
+  profile: UserProfile;
+  history: TravelHistory;
+  signedIn: boolean;
+  onOpenProfile: () => void;
   activePlan: TripPlan | null;
   savedPlans: SavedPlan[];
   onShowPlan: (plan: TripPlan | null) => void;
@@ -21,8 +23,26 @@ interface Props {
   onAddStopAsPin: (name: string, lat: number, lng: number) => void;
 }
 
-export default function PlanPanel({ pins, activePlan, savedPlans, onShowPlan, onSavePlan, onDeletePlan, onAddStopAsPin }: Props) {
-  const [form, setForm] = useState<PlanRequest>({ destination: "", days: 3, interests: [], pace: "dengeli", notes: "" });
+export default function PlanPanel({
+  profile,
+  history,
+  signedIn,
+  onOpenProfile,
+  activePlan,
+  savedPlans,
+  onShowPlan,
+  onSavePlan,
+  onDeletePlan,
+  onAddStopAsPin,
+}: Props) {
+  const [form, setForm] = useState<PlanRequest>(() => ({
+    destination: "",
+    days: 3,
+    interests: [],
+    pace: profile.pace ?? "dengeli",
+    notes: "",
+  }));
+  const [remaining, setRemaining] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastRequest, setLastRequest] = useState<PlanRequest | null>(null);
@@ -30,24 +50,16 @@ export default function PlanPanel({ pins, activePlan, savedPlans, onShowPlan, on
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (form.destination.trim().length < 2 || !PLAN_API_URL) return;
+    if (form.destination.trim().length < 2 || !PLAN_API_URL || !signedIn) return;
     setLoading(true);
     setError(null);
     try {
-      const visited = pins
-        .filter((p) => p.status === "visited")
-        .slice(0, 50)
-        .map((p) => ({ name: p.name.slice(0, 120), country: p.country?.slice(0, 80) }));
-      const res = await fetch(PLAN_API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, notes: form.notes || undefined, visited }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { plan?: TripPlan; error?: string };
-      if (!res.ok || !data.plan) throw new Error(data.error ?? "Plan oluşturulamadı.");
+      const result = await requestAiPlan(form, profile, history);
+      if ("error" in result) throw new Error(result.error);
+      setRemaining(result.remaining);
       setLastRequest(form);
       setSavedCurrent(false);
-      onShowPlan(data.plan);
+      onShowPlan(result.plan);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -60,10 +72,21 @@ export default function PlanPanel({ pins, activePlan, savedPlans, onShowPlan, on
 
   return (
     <div className="panel">
-      {!PLAN_API_URL && (
+      {!PLAN_API_URL ? (
         <p className="notice">
           Yapay zeka ile rota planlama çok yakında. Formu şimdiden inceleyebilirsin; servis bağlandığında rotan
           haritada gün gün çizilecek.
+        </p>
+      ) : !signedIn ? (
+        <p className="notice">Yapay zeka ile rota oluşturmak için giriş yapmalısın.</p>
+      ) : (
+        <p className="muted plan-context">
+          {hasPreferences(profile) || profile.spokenLanguages?.length || profile.dream
+            ? "Rotan profiline göre hazırlanır: ilgi alanların, bütçen, konuştuğun diller, hayalindeki yer ve gittiğin yerler. "
+            : "Profilini doldurursan rotan ilgi alanlarına, bütçene ve konuştuğun dillere göre hazırlanır. "}
+          <button type="button" className="link" onClick={onOpenProfile}>
+            Profili düzenle
+          </button>
         </p>
       )}
       <form className="plan-form" onSubmit={submit}>
@@ -121,10 +144,11 @@ export default function PlanPanel({ pins, activePlan, savedPlans, onShowPlan, on
             placeholder="Bütçe, ulaşım tercihi, çocuklarla seyahat…"
           />
         </label>
-        <button type="submit" className="primary" disabled={loading || !PLAN_API_URL}>
+        <button type="submit" className="primary" disabled={loading || !PLAN_API_URL || !signedIn}>
           {loading ? "Rota hazırlanıyor… (bu 1 dakika sürebilir)" : PLAN_API_URL ? "✨ Yapay zeka ile rota oluştur" : "✨ Yapay zeka ile rota oluştur (yakında)"}
         </button>
         {error && <p className="error">{error}</p>}
+        {remaining !== null && !error && <p className="muted">Bugün {remaining} rota hakkın kaldı.</p>}
       </form>
 
       {activePlan && (
