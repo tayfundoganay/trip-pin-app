@@ -24,6 +24,9 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve yapay zeka
 - **Yıllık özet:** İstatistik sekmesinde yıl yıl ülke, şehir, km, seyahat ve gün sayısı; paylaşılabilir 1080×1350 kart (PNG)
 - **Hayalimdeki seyahatler:** gitmek istediğin seyahatler ayrı listede (planlanan tarih, bütçe, gidilecek yerler);
   gidince "Bu seyahate gittim" ile gerçekleşmiş seyahate çevrilir, bağlı yerler "Gittim" olur
+- **Yaklaşan seyahatte gidilecek yerler:** henüz yapılmamış (yaklaşan ya da hayal) seyahate yalnızca "gidilecek" yer eklenir,
+  gidilmemiş yer "Gittim" pini olup istatistiğe girmez. Gidilmiş bir pin bağlanırsa anısı yerinde kalır, seyahate gidilecek kopyası eklenir.
+  Seyahatin tarihi geçince bağlı yerler kendiliğinden "Gittim" pinlerine geçer; kaç yere ilk kez gidildiği bildirilir
 - **Hazır rotalar:** 10 hazır seyahat kartı (İstanbul, Kapadokya, Ege, Roma, Paris, Barselona, Amsterdam, Prag, Londra, Tokyo–Kyoto);
   gün gün duraklar haritada önizlenir, tek dokunuşla hayallere eklenir (`lib/readyTrips.ts`)
 - **Profil:** sağ üstteki avatardan açılır. Görünen ad, avatar (emoji + renk), memleket ve ülke, doğum yılı, diller, hayalindeki yer, kısa tanıtım;
