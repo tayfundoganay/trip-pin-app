@@ -288,7 +288,7 @@ export default function TripsPanel({
           {dream
             ? "Henüz hayal seyahatin yok. Gitmek istediğin bir yolculuğu ekle, gezmek istediğin yerleri bağla; tarihi belli olunca tek tıkla planla."
             : upcoming
-              ? "Yaklaşan seyahatin yok. Tarihi belli bir yolculuk planla ya da bir hayal seyahatine tarih vererek buraya taşı. Tarihi geçince seyahat kendiliğinden Gittiklerim'e geçer."
+              ? "Yaklaşan seyahatin yok. Tarihi belli bir yolculuk planla ya da bir hayal seyahatine tarih vererek buraya taşı. Tarihi geçince seyahat kendiliğinden Gittiklerim'e, gidilecek yerleri de \"Gittim\" pinlerine geçer."
               : "Henüz seyahat yok. Bir seyahat ekle, tarihlerini ve notlarını yaz, gezdiğin yerleri ona bağla."}
         </p>
       ) : (
@@ -441,6 +441,12 @@ export default function TripsPanel({
                           <span className="label">
                             {future ? "Gidilecek yerler" : "Gidilen yerler"} ({tripPins.length})
                           </span>
+                          {status === "upcoming" && (
+                            <small className="muted">
+                              Henüz gitmediğin için yerler &quot;gidilecek&quot; olarak eklenir. Seyahat bitince kendiliğinden
+                              &quot;Gittim&quot; pinlerine geçer; ilk kez gittiğin yerler haritana yeni iz olarak düşer.
+                            </small>
+                          )}
                           {tripPins.length === 0 && (
                             <small className="muted">
                               {unlinked.length > 0 ? "Aşağıdan bir pin seç ya da bu" : "Bu"} seyahat açıkken haritada bir yere dokunup çıkan karttan yeni yer ekle.
@@ -469,7 +475,11 @@ export default function TripsPanel({
                                   <option key={p.id} value={p.id}>
                                     {p.name}
                                     {p.country ? ` (${p.country})` : ""}
-                                    {p.tripId ? ` · ${tripTitle.get(p.tripId) ?? "başka seyahat"}, kopyası eklenir` : ""}
+                                    {p.tripId
+                                      ? ` · ${tripTitle.get(p.tripId) ?? "başka seyahat"}, kopyası eklenir`
+                                      : (status === "upcoming" || dream) && p.status === "visited"
+                                        ? " · gittin, gidilecek kopyası eklenir"
+                                        : ""}
                                   </option>
                                 ))}
                               </select>
