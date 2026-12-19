@@ -27,6 +27,7 @@ import { dateOutsideTrip } from "@/lib/stays";
 import { acceptInvite, cleanupTripSharing, useSharedTrips, useUrlParam } from "@/lib/sharing";
 import { visitedCountryCodes, visitedPlacesByCountry } from "@/lib/stats";
 import { isDoneTrip, todayStr, tripStatus } from "@/lib/tripStatus";
+import { completeDueTrips, finishedNotice, isPlannedTrip } from "@/lib/tripComplete";
 import { countryBounds } from "@/lib/countryBounds";
 import type { Pin, PinStatus, SavedPlan, Trip, TripPlan } from "@/lib/types";
 import LayerControl from "./LayerControl";
@@ -315,6 +316,22 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     if (activeView) setTripView((v) => (v === "ready" ? v : activeView));
   }, [activeView]);
 
+  // Yaklaşan seyahat bitince bağlı "gidilecek" yerleri kendiliğinden "Gittim" pinlerine geçer (bkz. lib/tripComplete.ts).
+  // Ortak seyahatleri sahibinin uygulaması tamamlar; burada yalnızca kendi seyahatlerim ve pinlerim.
+  const dataReady = !user || (cloudTrips.loaded && cloudPins.loaded);
+  useEffect(() => {
+    if (!dataReady) return;
+    const r = completeDueTrips(trips, pins);
+    if (!r) return;
+    const tripPatch = new Map(r.trips.filter((t, i) => t !== trips[i]).map((t) => [t.id, t]));
+    setTrips((ts) => ts.map((t) => tripPatch.get(t.id) ?? t));
+    const visitedIds = new Set(r.finished.flatMap((f) => f.added.map((p) => p.id)));
+    if (visitedIds.size) setPins((ps) => ps.map((p) => (visitedIds.has(p.id) ? { ...p, status: "visited" } : p)));
+    if (user) for (const f of r.finished) logActivity("trip_done", { title: f.trip.title });
+    const msg = finishedNotice(r.finished);
+    if (msg) setNotice(msg);
+  }, [dataReady, trips, pins, setTrips, setPins, user]);
+
   const createTrip = () => {
     const dream = tripView === "dream";
     // Yaklaşan sekmesinde yeni seyahat bir hafta sonrasına planlanır; tarih sonradan değiştirilebilir.
@@ -445,8 +462,20 @@ export default function TripPinApp({ user, onSignOut }: Props) {
       const target = tid ? allTrips.find((t) => t.id === tid) : undefined;
       if (!pin) return ps;
       const date = pin.visitedOn && target && dateOutsideTrip(target, pin.visitedOn) ? undefined : pin.visitedOn;
-      if (tid && pin.tripId && pin.tripId !== tid) {
-        const copy: Pin = { ...pin, id: newId(), tripId: tid, visitedOn: date, photos: undefined, note: undefined, createdAt: new Date().toISOString() };
+      // Gidilmiş bir yer henüz yapılmamış seyahate taşınmaz: anısı yerinde kalır, seyahate "gidilecek" kopyası eklenir.
+      // Seyahat bitince kopya "Gittim" olur (yeniden gidilen yer).
+      const planned = isPlannedTrip(target);
+      if (tid && ((pin.tripId && pin.tripId !== tid) || (planned && pin.status === "visited"))) {
+        const copy: Pin = {
+          ...pin,
+          id: newId(),
+          tripId: tid,
+          visitedOn: planned ? undefined : date,
+          ...(planned ? { status: "wishlist" as const } : {}),
+          photos: undefined,
+          note: undefined,
+          createdAt: new Date().toISOString(),
+        };
         return [...ps, copy];
       }
       return ps.map((p) => (p.id === pinId ? { ...p, tripId: tid, visitedOn: tid ? date : p.visitedOn } : p));
@@ -455,7 +484,9 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const flyTo = (lat: number, lng: number, zoom?: number) => setFocus({ lat, lng, zoom, key: Date.now() });
 
   const addPin = useCallback(
-    (r: GeoResult, status: PinStatus, fly = true) => {
+    (r: GeoResult, wanted: PinStatus, fly = true) => {
+      // Yaklaşan ya da hayal seyahatine yalnızca gidilecek yer eklenir; seyahat bitince "Gittim" olur.
+      const status: PinStatus = isPlannedTrip(activeTrip) ? "wishlist" : wanted;
       const pin: Pin = {
         id: newId(),
         name: r.name,
@@ -476,7 +507,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
       setSheetOpen(true);
       if (fly) flyTo(r.lat, r.lng);
     },
-    [setPins, shared.setPins, sharedTripIds, tripId, logPin],
+    [setPins, shared.setPins, sharedTripIds, tripId, activeTrip, logPin],
   );
 
   // Haritaya dokunmak doğrudan pin eklemez (gezinirken istemeden pin oluşmasın): nokta, aramadaki gibi
@@ -501,6 +532,13 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const pinSetterFor = (id: string) => (shared.pins.some((p) => p.id === id) ? shared.setPins : setPins);
   const updatePin = (id: string, patch: Partial<Pin>) => {
     const before = allPins.find((p) => p.id === id);
+    if (before && patch.tripId && patch.tripId !== before.tripId) {
+      const target = allTrips.find((t) => t.id === patch.tripId);
+      // Gidilmiş yeri yaklaşan seyahate bağlamak: linkPin "gidilecek" kopyasını ekler.
+      if (isPlannedTrip(target) && (patch.status ?? before.status) === "visited") return linkPin(id, patch.tripId);
+    }
+    // Yaklaşan ya da hayal seyahatindeki yer henüz "Gittim" yapılamaz.
+    if (before && patch.status === "visited" && isPlannedTrip(allTrips.find((t) => t.id === (patch.tripId ?? before.tripId)))) return;
     if (before && patch.status && patch.status !== before.status) logPin(before.name, patch.status, before.countryCode, before.country);
     pinSetterFor(id)((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   };
@@ -794,6 +832,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               setSearchHit(r);
               if (r) setFocus({ lat: r.lat, lng: r.lng, bbox: r.bbox, zoom: r.placeType === "country" ? 6 : 14, key: Date.now() });
             }}
+            wishOnly={isPlannedTrip(activeTrip)}
             onPin={(r, status) => {
               addPin(r, status, false);
               setSearchHit(null);

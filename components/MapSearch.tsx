@@ -12,10 +12,12 @@ interface Props {
   onPin: (r: GeoResult, status: PinStatus) => void;
   /** Arama kutusuna girilince (mobilde alttaki paneli indirmek için). */
   onActivate?: () => void;
+  /** Açık seyahat henüz yapılmadıysa (yaklaşan ya da hayal) yalnızca gidilecek yer eklenir. */
+  wishOnly?: boolean;
 }
 
 /** Haritanın üstündeki arama: yeri bulur, haritayı oraya götürür, tek dokunuşla pin bırakır. */
-export default function MapSearch({ selected, onSelect, onPin, onActivate }: Props) {
+export default function MapSearch({ selected, onSelect, onPin, onActivate, wishOnly = false }: Props) {
   const cat = selected?.category ? CATEGORY_BY_ID.get(selected.category) : undefined;
   return (
     <div className="map-search" onFocusCapture={onActivate}>
@@ -34,14 +36,25 @@ export default function MapSearch({ selected, onSelect, onPin, onActivate }: Pro
               ✕
             </button>
           </div>
-          <div className="msc-actions">
-            <button type="button" className="msc-pin visited" onClick={() => onPin(selected, "visited")}>
-              📍 Gittim
-            </button>
-            <button type="button" className="msc-pin wishlist" onClick={() => onPin(selected, "wishlist")}>
-              ⭐ Gitmek istiyorum
-            </button>
-          </div>
+          {wishOnly ? (
+            <>
+              <div className="msc-actions">
+                <button type="button" className="msc-pin wishlist" onClick={() => onPin(selected, "wishlist")}>
+                  ⭐ Gidilecek yer olarak ekle
+                </button>
+              </div>
+              <small className="muted msc-hint">Seyahat bitince bu yer kendiliğinden &quot;Gittim&quot; pinlerine eklenir.</small>
+            </>
+          ) : (
+            <div className="msc-actions">
+              <button type="button" className="msc-pin visited" onClick={() => onPin(selected, "visited")}>
+                📍 Gittim
+              </button>
+              <button type="button" className="msc-pin wishlist" onClick={() => onPin(selected, "wishlist")}>
+                ⭐ Gitmek istiyorum
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

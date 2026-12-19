@@ -172,6 +172,11 @@ export interface Trip {
   title: string;
   /** "dream": henüz yapılmamış, hayal edilen/planlanan seyahat. Boşsa gerçekleşmiş seyahat. */
   kind?: "dream";
+  /**
+   * Yaklaşan ya da devam eden seyahatlere konur; seyahat bitince bağlı "gidilecek" yerleri kendiliğinden "Gittim" olur
+   * ve işaret kalkar (bkz. lib/tripComplete.ts).
+   */
+  autoVisit?: true;
   /** Profildeki "hayalindeki yer"den oluşturulduysa o yerin anahtarı (lib/dream.ts dreamKey). */
   dreamOf?: string;
   /** Hazır rotadan eklendiyse o rotanın id'si (lib/readyTrips.ts). */

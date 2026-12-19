@@ -6,6 +6,7 @@ import { CATEGORY_BY_ID, matchesCategory, PIN_CATEGORIES, type CategoryFilter } 
 import type { GeoResult } from "@/lib/geocode";
 import type { Pin, PinStatus, Trip } from "@/lib/types";
 import { tripStatus } from "@/lib/tripStatus";
+import { isPlannedTrip } from "@/lib/tripComplete";
 import { pinDate, sortPins, type SortBy } from "@/lib/sorting";
 import { useLocalStorage } from "@/lib/storage";
 import SortSelect from "./SortSelect";
@@ -53,6 +54,8 @@ export default function PinsPanel({
   const [newStatus, setNewStatus] = useState<PinStatus>("visited");
   const [sortBy, setSortBy] = useLocalStorage<SortBy>("tripPin.pinSort.v1", "date");
   const tripsById = useMemo(() => new Map(trips.map((t) => [t.id, t])), [trips]);
+  // Seçili seyahat henüz yapılmadıysa yeni yer yalnızca "gidilecek" olarak eklenir.
+  const wishOnly = isPlannedTrip(tripFilter ? tripsById.get(tripFilter) : null);
 
   const stats = useMemo(() => {
     const visited = pins.filter((p) => p.status === "visited");
@@ -96,15 +99,19 @@ export default function PinsPanel({
       </div>
 
       <div className="add-box">
-        <div className="segmented" role="radiogroup" aria-label="Yeni pin türü">
-          <button type="button" className={newStatus === "visited" ? "on" : ""} onClick={() => setNewStatus("visited")}>
-            Gittim
-          </button>
-          <button type="button" className={newStatus === "wishlist" ? "on" : ""} onClick={() => setNewStatus("wishlist")}>
-            Gitmek istiyorum
-          </button>
-        </div>
-        <PlaceSearch onSelect={(r) => onAdd(r, newStatus)} />
+        {wishOnly ? (
+          <p className="hint">Bu seyahate henüz gitmedin: eklediğin yerler &quot;gidilecek&quot; olarak kalır, seyahat bitince kendiliğinden &quot;Gittim&quot; pinlerine geçer.</p>
+        ) : (
+          <div className="segmented" role="radiogroup" aria-label="Yeni pin türü">
+            <button type="button" className={newStatus === "visited" ? "on" : ""} onClick={() => setNewStatus("visited")}>
+              Gittim
+            </button>
+            <button type="button" className={newStatus === "wishlist" ? "on" : ""} onClick={() => setNewStatus("wishlist")}>
+              Gitmek istiyorum
+            </button>
+          </div>
+        )}
+        <PlaceSearch onSelect={(r) => onAdd(r, wishOnly ? "wishlist" : newStatus)} />
         <p className="hint">İpucu: Haritanın üstündeki arama kutusunu da kullanabilir ya da haritada bir yere dokunup çıkan karttan pin ekleyebilirsin.</p>
       </div>
 
@@ -209,9 +216,14 @@ export default function PinsPanel({
                       value={p.status}
                       onChange={(e) => onUpdate(p.id, { status: e.target.value as PinStatus })}
                     >
-                      <option value="visited">Gittim</option>
+                      <option value="visited" disabled={p.status !== "visited" && isPlannedTrip(tripsById.get(p.tripId ?? ""))}>
+                        Gittim
+                      </option>
                       <option value="wishlist">Gitmek istiyorum</option>
                     </select>
+                    {p.status === "wishlist" && isPlannedTrip(tripsById.get(p.tripId ?? "")) && (
+                      <small className="muted">Seyahat bitince kendiliğinden &quot;Gittim&quot; olur.</small>
+                    )}
                   </label>
                   <div className="field">
                     <span className="label">Tür</span>
