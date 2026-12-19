@@ -34,7 +34,8 @@ jobs:
           NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
           # Hata kayıtlarında hangi sürümde oluştuğunu görmek için (commit'in ilk 7 hanesi).
           NEXT_PUBLIC_APP_VERSION: ${{ github.sha }}
-          NEXT_PUBLIC_PLAN_API_URL: ${{ vars.PLAN_API_URL || 'https://lvzivogiugpgwrthrvpu.supabase.co/functions/v1/plan-trip' }}
+          # Yapay zeka rota planlayıcı: değişken tanımlanınca "Rota planla" sekmesi görünür (ör. https://<proje-ref>.supabase.co/functions/v1/plan-trip).
+          NEXT_PUBLIC_PLAN_API_URL: ${{ vars.PLAN_API_URL }}
           # Publishable anahtar herkese açık olacak şekilde tasarlanmıştır; veriler RLS ile korunur.
           # Depo değişkenleri (SUPABASE_URL / SUPABASE_KEY) tanımlanırsa onlar kullanılır.
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://lvzivogiugpgwrthrvpu.supabase.co' }}

@@ -12,6 +12,7 @@ import { useTheme } from "@/lib/theme";
 import { hasPreferences, useProfile, type DreamPlace } from "@/lib/profile";
 import { dreamKey } from "@/lib/dream";
 import { buildHistory, ruleBasedRecommender } from "@/lib/recommend";
+import { PLAN_API_URL } from "@/lib/aiPlan";
 import { COUNTRIES } from "@/lib/countries";
 import { haversineKm } from "@/lib/route";
 import { fixCyprus } from "@/lib/cyprus";
@@ -58,7 +59,7 @@ const ProfilePanel = dynamic(() => import("./ProfilePanel"), { ssr: false, loadi
 /** "profile" üst menüde değil, sağ üstteki avatar düğmesiyle açılır. */
 type Tab = "pins" | "trips" | "stats" | "friends" | "plan" | "games" | "profile";
 
-const TABS: { id: Tab; label: string; short: string }[] = [
+const ALL_TABS: { id: Tab; label: string; short: string }[] = [
   { id: "pins", label: "Pinlerim", short: "Pinler" },
   { id: "trips", label: "Seyahatlerim", short: "Seyahat" },
   { id: "stats", label: "İstatistik", short: "İstatistik" },
@@ -66,6 +67,9 @@ const TABS: { id: Tab; label: string; short: string }[] = [
   { id: "plan", label: "Rota planla", short: "Rota" },
   { id: "games", label: "Oyunlar", short: "Oyun" },
 ];
+
+// Yapay zeka rota planlayıcı yalnızca servis adresi (PLAN_API_URL) tanımlıyken görünür; kod yerinde durur.
+const TABS = PLAN_API_URL ? ALL_TABS : ALL_TABS.filter((t) => t.id !== "plan");
 
 export interface AppUser {
   id: string;
