@@ -1,6 +1,6 @@
 # 📍 Trip Pin
 
-Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve yapay zeka ile sana özel, gün gün gezi rotası planla.
+Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatlerini gün gün planla.
 
 ## Özellikler (web MVP)
 
@@ -37,7 +37,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve yapay zeka
   "Sana göre uyarlanmış" rota daha önce gidilen yerleri çıkarır, ilgi alanına uyan ek duraklar koyar, tempoya göre kısaltır/uzatır ve bütçeye göre ipucu ekler.
   Motor kural tabanlıdır ve tarayıcıda çalışır (`lib/recommend.ts`, rota özellikleri `lib/readyTripFit.ts`); `Recommender` arayüzü ve
   `recommendationContext()` ile yapay zeka planlayıcıya da bağlam olarak gönderilir
-- **Yapay zeka rota planlayıcı:** Planla sekmesinde hedef, gün sayısı, tempo ve ilgi alanı seçilir; Claude gün gün duraklı bir rota hazırlar,
+- **Yapay zeka rota planlayıcı (şimdilik kapalı, `PLAN_API_URL` ile açılır):** Rota planla sekmesinde hedef, gün sayısı, tempo ve ilgi alanı seçilir; Claude gün gün duraklı bir rota hazırlar,
   rota haritada çizilir, kaydedilir ve durakları tek dokunuşla pine dönüşür. İstek profille zenginleşir: ilgi alanları, bütçe, yol arkadaşı,
   konuşulan diller (yerel dili bilmiyorsan işe yarar kelimeler ve rehberli tur önerisi), hayalindeki yer, gidilen yerler (tekrar önerilmez)
   ve istek listesi (rotaya katılır). Giriş zorunludur, kullanıcı başına günlük kota vardır (varsayılan 5). İş `plan-trip` Edge Function'ında yapılır,
@@ -105,8 +105,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve yapay zeka
   Yakalanmayan hatalar `client_errors` tablosuna yazılır; kullanıcı kimliği, e-posta, konum ve adresteki sorgu gönderilmez,
   mesajdaki e-posta/anahtar/koordinat benzeri değerler maskelenir (`lib/errorReporting.ts`). [`supabase/migrations/010_client_errors.sql`](supabase/migrations/010_client_errors.sql) çalıştırılmalı
 
-> Yapay zeka planlayıcı, aşağıdaki kurulumun 7. adımı yapılıp deponun **Settings → Secrets and variables → Actions → Variables**
-> bölümüne `PLAN_API_URL` değişkeni eklenince açılır; o zamana kadar Planla sekmesinde "yakında" yazar.
+> Yapay zeka planlayıcı şu an kapalı: "Rota planla" sekmesi yalnızca deponun **Settings → Secrets and variables → Actions → Variables**
+> bölümünde `PLAN_API_URL` değişkeni tanımlıyken görünür. Açmak için aşağıdaki kurulumun 7. adımını yapıp değişkeni ekle ve yeniden yayınla.
 
 ## Hesaplar ve veritabanı (Supabase) kurulumu
 
