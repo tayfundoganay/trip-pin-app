@@ -47,7 +47,7 @@ Her iş maddesinin GitHub'da bir issue'su vardır (`roadmap` etiketi + iş kolu 
 | A1 | Liderlik hilesini kapat | 1 | Skor doğrudan `quiz_scores`'a yazılamıyor; bir RPC/Edge Function oyun oturumunu (soru sayısı, süre, üst sınır) doğrulayıp yazıyor. Elle atılan 999999 puan reddediliyor |
 | A2 | Bekleyen arkadaşlık isteğinde profil görünürlüğü | 1 | İstek kabul edilmeden karşı taraf yalnızca ad ve avatarı görür; ülke listesi kabulden sonra açılır (RLS testiyle doğrulanır) |
 | A3 | "Hesabımı sil" (KVKK) | 1 | Profil → Verilerim'de onaylı silme; tüm tablolar, Storage dosyaları ve `auth.users` kaydı silinir (Edge Function, service role yalnızca sunucuda) |
-| A4 | Hız sınırlama ve kötüye kullanım | 2 | Yapay zeka ve e-posta uçlarında kullanıcı başına günlük kota |
+| A4 | Hız sınırlama ve kötüye kullanım | 2 | Yapay zeka ve e-posta uçlarında kullanıcı başına günlük kota ✅ bu PR ile (`015_rate_limits.sql`, `_shared/quota.ts`; Auth e-postaları panelden) |
 | A5 | Yedekleme ve geri dönüş notu | 4 | `docs/operasyon.md`: Supabase yedeği, anahtar döndürme, olay anında yapılacaklar |
 
 ### B. 🤖 Yapay Zeka (`ws:yapay-zeka`)

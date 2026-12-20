@@ -71,6 +71,10 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   yalnızca sende / yalnızca onda, onun gitmek isteyip senin gittiğin ülkeler) ve arkadaşın ülkelerini haritada mor boyama.
   Arkadaşlara pinlerin değil yalnızca ülke kodları ve sayılar açılır (`public_profiles`). İstek kabul edilene kadar
   karşı taraf yalnızca adı ve avatarı görür; ülke listesi ve akış kabulden sonra açılır
+- **Hız sınırlama:** kullanıcı başına günlük kota: yapay zeka rota planı 5, arkadaşlık isteği 20, seyahate arkadaş ekleme 30;
+  rota planlayıcıda tüm kullanıcılar için ayrıca günlük üst sınır (varsayılan 200). Kota dolunca uygulama Türkçe mesajla bildirir.
+  Herkesin yazabildiği hata kayıtları dakikada 30 ile sınırlı, aynı hata 10 dakikada bir kez yazılır.
+  Ayrıntılar: [`supabase/migrations/015_rate_limits.sql`](supabase/migrations/015_rate_limits.sql), `supabase/functions/_shared/quota.ts`
 - **Aktivite akışı:** "Ayşe ilk kez yeni bir ülkeye gitti: Japonya" gibi kayıtlar (gittim/gitmek istiyorum pini, yeni ülke,
   tamamlanan seyahat, hazır rotadan hayal seyahati). Yalnızca arkadaşlar görür; "Arkadaşlarım görsün" ile kapatılabilir
 - **Masraf bölüşme:** Bütçe sekmesinde kişiler eklenir (ortak seyahatte sahibi ve ortaklar önerilir), her harcamada ödeyen ve
@@ -141,15 +145,20 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
    `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` Supabase tarafından otomatik verilir; service role anahtarı hiçbir zaman depoya
    ya da `NEXT_PUBLIC_*` değişkenine yazılmaz.
 7. Yapay zeka rota planlayıcı için:
-   - [`supabase/migrations/014_ai_usage.sql`](supabase/migrations/014_ai_usage.sql) dosyasını çalıştır (günlük kota tablosu).
+   - [`supabase/migrations/014_ai_usage.sql`](supabase/migrations/014_ai_usage.sql) ve
+     [`supabase/migrations/015_rate_limits.sql`](supabase/migrations/015_rate_limits.sql) dosyalarını çalıştır (günlük kota tabloları).
+     015 çalıştırılmadan fonksiyonun yeni sürümü yayınlanırsa planlayıcı "kota tablosu yok" der.
    - [console.anthropic.com](https://console.anthropic.com) üzerinden bir Claude API anahtarı al ve Supabase secret'ı olarak kaydet:
      `supabase secrets set ANTHROPIC_API_KEY=<anahtar> --project-ref <proje-ref>`
-     (isteğe bağlı: `PLAN_DAILY_LIMIT` (varsayılan 5), `PLAN_MODEL` (varsayılan `claude-opus-5-5`), `PLAN_EFFORT` (`low`/`medium`/`high`, varsayılan `low`)).
+     (isteğe bağlı: `PLAN_DAILY_LIMIT` (varsayılan 5), `PLAN_GLOBAL_DAILY_LIMIT` (tüm kullanıcılar, varsayılan 200), `PLAN_MODEL` (varsayılan `claude-opus-5-5`), `PLAN_EFFORT` (`low`/`medium`/`high`, varsayılan `low`)).
    - Fonksiyonu yayınla: `supabase functions deploy plan-trip --project-ref <proje-ref>`.
    - GitHub deposunun Actions değişkenlerine `PLAN_API_URL` = `https://<proje-ref>.supabase.co/functions/v1/plan-trip` ekle.
 
 > Supabase'in ücretsiz e-posta gönderimi saatte birkaç e-postayla sınırlıdır. Çok kullanıcı olacaksa
 > **Authentication → Emails → SMTP Settings** ile kendi e-posta servisini bağla ya da e-posta doğrulamasını kapat.
+> Kendi SMTP'ni bağladığında kayıt, doğrulama ve şifre sıfırlama e-postalarının sınırını **Authentication → Rate Limits**
+> bölümünden ayarla (ör. saatte 30 e-posta); aynı adrese 60 saniyeden sık e-posta zaten gönderilmez.
+> Uygulamanın kendi gönderdiği e-postalar (C4) `_shared/quota.ts` ile kullanıcı başına günlük kotaya bağlanır.
 
 ## Geliştirme
 
