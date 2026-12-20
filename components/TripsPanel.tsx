@@ -1,59 +1,20 @@
 "use client";
 
-import DateInput from "./DateInput";
 import { useEffect, useMemo, useState } from "react";
 import { formatMoney, sumByCurrency, totalIn, tripBudget, tripExpenses, type Rates } from "@/lib/money";
 import { formatKm, orderTripPins, tripRoute } from "@/lib/route";
 import { countryName } from "@/lib/stats";
 import type { ReadyTrip } from "@/lib/readyTrips";
 import { countdownText, daysUntil, todayStr, tripStatus } from "@/lib/tripStatus";
+import { formatRange, tripDays, viewOf, type TripView } from "@/lib/tripView";
 import type { HomePlace, Pin, Trip, TripPlan } from "@/lib/types";
 import ReadyTrips, { type ReadyPersonalization } from "./ReadyTrips";
-import TripBudget from "./trip/TripBudget";
-import TripChecklist from "./trip/TripChecklist";
-import TripCrew from "./trip/TripCrew";
 import { useTripPeople } from "@/lib/sharing";
 import { sortTrips, type SortBy } from "@/lib/sorting";
 import SortSelect from "./SortSelect";
 import { useLocalStorage } from "@/lib/storage";
-import { openTasksOf } from "@/lib/tasks";
-import TripDocs from "./trip/TripDocs";
-import TripReminders from "./trip/TripReminders";
-import TripWeather from "./trip/TripWeather";
-import TripRoute from "./trip/TripRoute";
-import TripShare from "./trip/TripShare";
-import TripTimeline from "./trip/TripTimeline";
-import TripStopList from "./trip/TripStopList";
-import TripTips from "./trip/TripTips";
-import TripPolls from "./trip/TripPolls";
-
-type Section = "info" | "crew" | "polls" | "journal" | "route" | "tips" | "weather" | "budget" | "list" | "docs" | "reminders" | "share";
-
-const SECTIONS: { id: Section; label: string }[] = [
-  { id: "info", label: "Bilgi" },
-  { id: "crew", label: "Ekip" },
-  { id: "polls", label: "Anket" },
-  { id: "journal", label: "Günlük" },
-  { id: "route", label: "Rota" },
-  { id: "tips", label: "İpuçları" },
-  { id: "weather", label: "Hava" },
-  { id: "budget", label: "Bütçe" },
-  { id: "list", label: "Liste" },
-  { id: "docs", label: "Belgeler" },
-  { id: "reminders", label: "Hatırlat" },
-  { id: "share", label: "Paylaş" },
-];
-
-/** Yalnızca planlanan (hayal ve yaklaşan) seyahatlerde gösterilen bölümler; Gittiklerim'de görünmez. */
-const PLAN_ONLY = new Set<Section>(["polls", "weather", "budget", "list", "docs", "reminders"]);
-
-export type TripView = "done" | "upcoming" | "dream" | "ready";
-
-/** Seyahatin hangi sekmede listeleneceği. */
-export function viewOf(t: Trip, today = todayStr()): TripView {
-  const s = tripStatus(t, today);
-  return s === "dream" ? "dream" : s === "done" ? "done" : "upcoming";
-}
+import TripDetail, { PLAN_ONLY, type Section } from "./trip/TripDetail";
+import TripInfo from "./trip/TripInfo";
 
 interface Props {
   view: TripView;
@@ -97,19 +58,6 @@ interface Props {
   rates: { rates: Rates; date: string } | null;
   displayCurrency: string;
   onDisplayCurrency: (c: string) => void;
-}
-
-export function formatRange(t: Trip) {
-  const f = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
-  if (t.startDate && t.endDate && t.startDate !== t.endDate) return `${f(t.startDate)} – ${f(t.endDate)}`;
-  if (t.startDate || t.endDate) return f((t.startDate ?? t.endDate)!);
-  return "Tarih yok";
-}
-
-function days(t: Trip) {
-  if (!t.startDate || !t.endDate) return null;
-  const n = Math.round((Date.parse(t.endDate) - Date.parse(t.startDate)) / 86_400_000) + 1;
-  return n > 0 ? n : null;
 }
 
 export default function TripsPanel({
@@ -190,7 +138,7 @@ export default function TripsPanel({
       : own.flatMap(tripExpenses);
     const byCur = sumByCurrency(money);
     const total = totalIn(byCur, displayCurrency, rates?.rates);
-    const dayCount = own.reduce((s, t) => s + (days(t) ?? 0), 0);
+    const dayCount = own.reduce((s, t) => s + (tripDays(t) ?? 0), 0);
     const placeCount = own.reduce((s, t) => s + (pinsByTrip.get(t.id)?.length ?? 0), 0);
     return { count: own.length, byCur, total, dayCount, placeCount };
   }, [trips, pinsByTrip, future, displayCurrency, rates, sharedWithMe]);
@@ -314,14 +262,13 @@ export default function TripsPanel({
             const unlinked = sharedBy ? [] : pins.filter((p) => p.tripId !== t.id && !sharedWithMe.has(p.tripId ?? ""));
             const status = tripStatus(t, today);
             const countdown = countdownText(t, today);
-            const wishLeft = status === "done" ? tripPins.filter((p) => p.status === "wishlist").length : 0;
             return (
               <li key={t.id} className={`${open ? "selected" : ""}${dream ? " dream" : ""}${status === "upcoming" ? " upcoming" : ""}${status === "ongoing" ? " ongoing" : ""}`}>
                 <button type="button" className="trip-row" onClick={() => onOpen(open ? null : t.id)}>
                   <span className="trip-title">{t.title || "Adsız seyahat"}</span>
                   <small className="muted">
                     {dream && !t.startDate && !t.endDate ? "Tarih belli değil" : formatRange(t)}
-                    {days(t) ? ` · ${days(t)} gün` : ""}
+                    {tripDays(t) ? ` · ${tripDays(t)} gün` : ""}
                     {` · ${tripPins.length} yer`}
                     {km >= 1 ? ` · ${formatKm(km)}` : ""}
                     {spentTotal ? ` · ${formatMoney(spentTotal, displayCurrency)}` : ""}
@@ -331,253 +278,58 @@ export default function TripsPanel({
                   {sharedBy && <small className="shared-badge">👥 {sharedBy} seninle paylaştı</small>}
                 </button>
                 {open && (
-                  <div className="pin-edit">
-                    <div className="trip-sections" role="tablist" aria-label="Seyahat bölümleri">
-                      {SECTIONS.filter((x) => ((x.id !== "share" && x.id !== "crew" && x.id !== "polls") || owner) && (future || !PLAN_ONLY.has(x.id))).map((x) => (
-                        <button
-                          key={x.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={section === x.id}
-                          className={section === x.id ? "on" : ""}
-                          onClick={() => setSection(x.id)}
-                        >
-                          {x.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    {section === "info" && (
-                      <>
-                        <p className="notice">Haritada yalnızca bu seyahatin yerleri gösteriliyor.</p>
-                        {(status === "upcoming" || status === "ongoing") && <TripPrep trip={t} placeCount={tripPins.length} meId={owner?.id} />}
-                        {wishLeft > 0 && (
-                          <button type="button" className="primary complete" onClick={() => onMarkVisited(t.id)}>
-                            ✓ Bağlı {wishLeft} yeri &quot;Gittim&quot; olarak işaretle
-                          </button>
-                        )}
-                        {dream && !sharedBy && !planning && (
-                          <button
-                            type="button"
-                            className="primary"
-                            onClick={() => {
-                              setPlanStart(t.startDate && t.startDate > today ? t.startDate : "");
-                              setPlanEnd(t.endDate && t.endDate > today ? t.endDate : "");
-                              setPlanning(true);
-                            }}
-                          >
-                            📅 Planla, tarih ver
-                          </button>
-                        )}
-                        {dream && !sharedBy && planning && (
-                          <div className="plan-move">
-                            <div className="row2">
-                              <label>
-                                Başlangıç
-                                <input type="date" value={planStart} min={today} onChange={(e) => setPlanStart(e.target.value)} />
-                              </label>
-                              <label>
-                                Bitiş
-                                <input type="date" value={planEnd} min={planStart || today} onChange={(e) => setPlanEnd(e.target.value)} />
-                              </label>
-                            </div>
-                            <div className="row-actions">
-                              <button
-                                type="button"
-                                className="primary"
-                                disabled={!planStart}
-                                onClick={() => {
-                                  onPlan(t.id, planStart, planEnd && planEnd >= planStart ? planEnd : undefined);
-                                  setPlanning(false);
-                                }}
-                              >
-                                Yaklaşan seyahatlere taşı
-                              </button>
-                              <button type="button" className="small" onClick={() => setPlanning(false)}>
-                                Vazgeç
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                        {dream && !sharedBy && !planning && (
-                          <button
-                            type="button"
-                            className="primary complete"
-                            onClick={() => {
-                              const ok = window.confirm(
-                                `"${t.title}" gerçekleşmiş seyahatlerine taşınsın mı? Bağlı ${tripPins.length} yer "Gittim" olarak işaretlenir.`,
-                              );
-                              if (ok) onComplete(t.id);
-                            }}
-                          >
-                            ✓ Bu seyahate gittim
-                          </button>
-                        )}
-                        <label>
-                          Başlık
-                          <input value={t.title} onChange={(e) => onUpdate(t.id, { title: e.target.value })} />
-                        </label>
-                        <div className="row2">
-                          <label>
-                            {future ? "Planlanan başlangıç" : "Başlangıç"}
-                            <DateInput value={t.startDate} onCommit={(v) => onUpdate(t.id, { startDate: v })} />
-                          </label>
-                          <label>
-                            {future ? "Planlanan bitiş" : "Bitiş"}
-                            <DateInput value={t.endDate} min={t.startDate} onCommit={(v) => onUpdate(t.id, { endDate: v })} />
-                          </label>
-                        </div>
-                        <label>
-                          {future && status !== "ongoing" ? "Planlar ve notlar" : "Seyahat günlüğü"}
-                          <textarea
-                            rows={5}
-                            value={t.notes ?? ""}
-                            placeholder={future && status !== "ongoing" ? "Neler görmek, yemek, yapmak istiyorsun…" : "Neler yaptın, neler yedin, kimlerle tanıştın…"}
-                            onChange={(e) => onUpdate(t.id, { notes: e.target.value })}
-                          />
-                        </label>
-
-                        <div className="trip-pins">
-                          <span className="label">
-                            {future ? "Gidilecek yerler" : "Gidilen yerler"} ({tripPins.length})
-                          </span>
-                          {status === "upcoming" && (
-                            <small className="muted">
-                              Henüz gitmediğin için yerler &quot;gidilecek&quot; olarak eklenir. Seyahat bitince kendiliğinden
-                              &quot;Gittim&quot; pinlerine geçer; ilk kez gittiğin yerler haritana yeni iz olarak düşer.
-                            </small>
-                          )}
-                          {tripPins.length === 0 && (
-                            <small className="muted">
-                              {unlinked.length > 0 ? "Aşağıdan bir pin seç ya da bu" : "Bu"} seyahat açıkken haritada bir yere dokunup çıkan karttan yeni yer ekle.
-                            </small>
-                          )}
-                          {ordered.length > 1 && (t.startDate || t.endDate) && (
-                            <small className="muted">
-                              Her yere hangi gün vardığını seç; bir sonraki yere geçene kadar orada kalmış sayılırsın. Kalmadan gidip
-                              döndüğün yerleri &quot;Günübirlik&quot; yap, sırayı ⠿ ile sürükleyerek değiştir.
-                            </small>
-                          )}
-                          <TripStopList
-                            trip={t}
-                            pins={ordered}
-                            canUnlink={!sharedBy}
-                            onUpdate={(patch) => onUpdate(t.id, patch)}
-                            onUpdatePin={onUpdatePin}
-                            onSelectPin={onSelectPin}
-                            onUnlink={(id) => onLinkPin(id, undefined)}
-                          />
-                          {unlinked.length > 0 && (
-                            <div className="link-pin">
-                              <select value={linkPick} onChange={(e) => setLinkPick(e.target.value)}>
-                                <option value="">Mevcut bir pini bağla…</option>
-                                {unlinked.map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {p.name}
-                                    {p.country ? ` (${p.country})` : ""}
-                                    {p.tripId
-                                      ? ` · ${tripTitle.get(p.tripId) ?? "başka seyahat"}, kopyası eklenir`
-                                      : (status === "upcoming" || dream) && p.status === "visited"
-                                        ? " · gittin, gidilecek kopyası eklenir"
-                                        : ""}
-                                  </option>
-                                ))}
-                              </select>
-                              <button
-                                type="button"
-                                className="small"
-                                disabled={!linkPick}
-                                onClick={() => {
-                                  onLinkPin(linkPick, t.id);
-                                  setLinkPick("");
-                                }}
-                              >
-                                Bağla
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        {sharedBy ? (
-                          <button
-                            type="button"
-                            className="danger"
-                            onClick={() => window.confirm(`"${t.title}" seyahatinden ayrılmak istiyor musun?`) && onLeave(t.id)}
-                          >
-                            Seyahatten ayrıl
-                          </button>
-                        ) : (
-                          <button type="button" className="danger" onClick={() => remove(t)}>
-                            Seyahati sil
-                          </button>
-                        )}
-                      </>
-                    )}
-                    {section === "journal" && <TripTimeline trip={t} pins={ordered} onSelectPin={onSelectPin} />}
-                    {section === "route" && (
-                      <TripRoute trip={t} pins={ordered} home={home} onUpdate={(patch) => onUpdate(t.id, patch)} onSelectPin={onSelectPin} />
-                    )}
-                    {section === "weather" && future && <TripWeather trip={t} pins={ordered} onUpdate={(patch) => onUpdate(t.id, patch)} />}
-                    {section === "docs" && future && (
-                      <TripDocs
+                  <TripDetail
+                    trip={t}
+                    ordered={ordered}
+                    future={future}
+                    section={section}
+                    onSection={setSection}
+                    sharedBy={sharedBy}
+                    sharedOwners={sharedOwners}
+                    owner={owner}
+                    people={people}
+                    onCrewChanged={() => setCrewKey(Date.now())}
+                    home={home}
+                    spokenLanguages={spokenLanguages}
+                    homeCountry={homeCountry}
+                    rates={rates}
+                    displayCurrency={displayCurrency}
+                    onDisplayCurrency={onDisplayCurrency}
+                    onUpdate={(patch) => onUpdate(t.id, patch)}
+                    onSelectPin={onSelectPin}
+                    info={
+                      <TripInfo
                         trip={t}
-                        ownerId={owner ? (sharedBy ? (sharedOwners?.get(t.id) ?? null) : owner.id) : null}
+                        tripPins={tripPins}
+                        ordered={ordered}
+                        unlinked={unlinked}
+                        tripTitle={tripTitle}
+                        status={status}
+                        today={today}
+                        dream={dream}
+                        future={future}
+                        sharedBy={sharedBy}
+                        meId={owner?.id}
+                        planning={planning}
+                        onPlanning={setPlanning}
+                        planStart={planStart}
+                        onPlanStart={setPlanStart}
+                        planEnd={planEnd}
+                        onPlanEnd={setPlanEnd}
+                        linkPick={linkPick}
+                        onLinkPick={setLinkPick}
                         onUpdate={(patch) => onUpdate(t.id, patch)}
+                        onUpdatePin={onUpdatePin}
+                        onSelectPin={onSelectPin}
+                        onLinkPin={onLinkPin}
+                        onMarkVisited={() => onMarkVisited(t.id)}
+                        onPlan={(start, end) => onPlan(t.id, start, end)}
+                        onComplete={() => onComplete(t.id)}
+                        onLeave={() => onLeave(t.id)}
+                        onDelete={() => remove(t)}
                       />
-                    )}
-                    {section === "reminders" && future && <TripReminders trip={t} onUpdate={(patch) => onUpdate(t.id, patch)} />}
-                    {section === "budget" && future && (
-                      <TripBudget
-                        trip={t}
-                        me={owner}
-                        owner={owner ? (sharedBy ? { id: sharedOwners?.get(t.id) ?? "owner", name: sharedBy } : owner) : null}
-                        onUpdate={(patch) => onUpdate(t.id, patch)}
-                        rates={rates}
-                        displayCurrency={displayCurrency}
-                        onDisplayCurrency={onDisplayCurrency}
-                      />
-                    )}
-                    {section === "list" && future && (
-                      <TripChecklist
-                        trip={t}
-                        onUpdate={(patch) => onUpdate(t.id, patch)}
-                        people={people}
-                        me={owner}
-                        docOwnerId={owner ? (sharedBy ? (sharedOwners?.get(t.id) ?? null) : owner.id) : null}
-                      />
-                    )}
-                    {section === "crew" && owner && (
-                      <TripCrew
-                        trip={t}
-                        people={people}
-                        meId={owner.id}
-                        isOwner={!sharedBy}
-                        ownerId={sharedBy ? (sharedOwners?.get(t.id) ?? "") : owner.id}
-                        onChanged={() => setCrewKey(Date.now())}
-                        onOpenShare={() => setSection("share")}
-                      />
-                    )}
-                    {section === "polls" && future && owner && (sharedBy ? sharedOwners?.get(t.id) : owner.id) && (
-                      <TripPolls
-                        trip={t}
-                        onUpdate={(patch) => onUpdate(t.id, patch)}
-                        me={owner}
-                        ownerId={(sharedBy ? sharedOwners?.get(t.id) : owner.id)!}
-                        people={people}
-                      />
-                    )}
-                    {section === "tips" && <TripTips pins={ordered} spokenLanguages={spokenLanguages} homeCountry={homeCountry} />}
-                    {section === "share" &&
-                      owner &&
-                      (sharedBy ? (
-                        <p className="notice">
-                          Bu seyahat {sharedBy} tarafından seninle paylaşıldı. Yer, not, fotoğraf, bütçe ve listeyi birlikte düzenleyebilirsiniz;
-                          paylaşım ayarlarını seyahatin sahibi yönetir.
-                        </p>
-                      ) : (
-                        <TripShare trip={t} ownerId={owner.id} ownerName={owner.name} />
-                      ))}
-                  </div>
+                    }
+                  />
                 )}
               </li>
             );
@@ -586,61 +338,6 @@ export default function TripsPanel({
         </>
       )}
         </>
-      )}
-    </div>
-  );
-}
-
-/** Yaklaşan seyahat için hazırlık özeti: bavul, yapılacaklar, belgeler, bütçe, sıradaki hatırlatma. */
-function TripPrep({ trip, placeCount, meId }: { trip: Trip; placeCount: number; meId?: string }) {
-  const myTasks = openTasksOf(trip, meId);
-  const pack = (trip.checklist ?? []).filter((c) => c.list === "pack");
-  const todo = (trip.checklist ?? []).filter((c) => c.list === "todo");
-  const budget = tripBudget(trip);
-  const now = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  const nowStr = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}T${p(now.getHours())}:${p(now.getMinutes())}`;
-  const next = (trip.reminders ?? [])
-    .filter((r) => !r.done && r.at >= nowStr)
-    .sort((a, b) => a.at.localeCompare(b.at))[0];
-  const count = (xs: { done: boolean }[]) => (xs.length ? `${xs.filter((x) => x.done).length}/${xs.length}` : "–");
-  const fmtAt = (at: string) =>
-    new Date(at).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  return (
-    <div className="trip-prep">
-      <strong>{countdownText(trip) ?? "Hazırlık"}</strong>
-      <ul>
-        <li>
-          <span>🧳 Bavul</span>
-          <b>{count(pack)}</b>
-        </li>
-        <li>
-          <span>✅ Yapılacaklar</span>
-          <b>{count(todo)}</b>
-        </li>
-        <li>
-          <span>📄 Belgeler</span>
-          <b>{trip.documents?.length ?? 0}</b>
-        </li>
-        <li>
-          <span>📍 Gidilecek yer</span>
-          <b>{placeCount}</b>
-        </li>
-        <li>
-          <span>💰 Bütçe</span>
-          <b>{budget ? formatMoney(budget.amount, budget.currency) : "–"}</b>
-        </li>
-      </ul>
-      {myTasks.length > 0 && (
-        <small className="muted">
-          👤 Sana {myTasks.length} görev düştü: {myTasks.slice(0, 2).map((x) => x.text).join(", ")}
-          {myTasks.length > 2 ? "…" : ""}
-        </small>
-      )}
-      {next && (
-        <small className="muted">
-          ⏰ Sıradaki hatırlatma: {fmtAt(next.at)} · {next.text}
-        </small>
       )}
     </div>
   );
