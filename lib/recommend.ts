@@ -465,6 +465,27 @@ export function personalizePlan(rt: ReadyTrip, profile: UserProfile, h: TravelHi
   return { plan: { ...rt.plan, summary, days, tips }, changes, added, visited };
 }
 
+/**
+ * Plandan daha önce gidilmiş yerleri çıkarır (B2). Yapay zeka planlayıcıdan dönen rotaya uygulanır:
+ * istem "tekrar önerme" dese de model kaçırabilir; burada pinlerin konumu ve adıyla kesin olarak süzülür.
+ * Durağı kalmayan günler atılır, günler yeniden numaralanır. Hiç durak kalmazsa plan olduğu gibi döner.
+ */
+export function removeVisitedStops(plan: TripPlan, h: TravelHistory): { plan: TripPlan; removed: string[] } {
+  if (!h.visitedPins.length) return { plan, removed: [] };
+  const removed: string[] = [];
+  const days: PlanDay[] = [];
+  for (const d of plan.days) {
+    const stops = d.stops.filter((s) => {
+      const seen = h.visitedPins.some((p) => samePlace(p, s));
+      if (seen) removed.push(s.name);
+      return !seen;
+    });
+    if (stops.length) days.push({ ...d, day: days.length + 1, stops });
+  }
+  if (!removed.length || !days.length) return { plan, removed: [] };
+  return { plan: { ...plan, days }, removed };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Değiştirilebilir öneri arayüzü
 // ---------------------------------------------------------------------------------------------

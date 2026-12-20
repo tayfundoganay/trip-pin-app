@@ -43,6 +43,7 @@ export default function PlanPanel({
     notes: "",
   }));
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [removedVisited, setRemovedVisited] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastRequest, setLastRequest] = useState<PlanRequest | null>(null);
@@ -53,10 +54,12 @@ export default function PlanPanel({
     if (form.destination.trim().length < 2 || !PLAN_API_URL || !signedIn) return;
     setLoading(true);
     setError(null);
+    setRemovedVisited([]);
     try {
       const result = await requestAiPlan(form, profile, history);
       if ("error" in result) throw new Error(result.error);
       setRemaining(result.remaining);
+      setRemovedVisited(result.removedVisited);
       setLastRequest(form);
       setSavedCurrent(false);
       onShowPlan(result.plan);
@@ -149,6 +152,11 @@ export default function PlanPanel({
         </button>
         {error && <p className="error">{error}</p>}
         {remaining !== null && !error && <p className="muted">Bugün {remaining} rota hakkın kaldı.</p>}
+        {removedVisited.length > 0 && !error && (
+          <p className="muted">
+            Daha önce gittiğin {removedVisited.length > 3 ? `${removedVisited.slice(0, 3).join(", ")} ve ${removedVisited.length - 3} yer daha` : removedVisited.join(", ")} plandan çıkarıldı.
+          </p>
+        )}
       </form>
 
       {activePlan && (
@@ -167,7 +175,7 @@ export default function PlanPanel({
                   Kaydet
                 </button>
               )}
-              <button type="button" onClick={() => onShowPlan(null)}>
+              <button type="button" onClick={() => { setRemovedVisited([]); onShowPlan(null); }}>
                 Kapat
               </button>
             </div>
@@ -218,7 +226,7 @@ export default function PlanPanel({
           <ul>
             {savedPlans.map((sp) => (
               <li key={sp.id}>
-                <button type="button" className="link" onClick={() => { setLastRequest(null); onShowPlan(sp.plan); }}>
+                <button type="button" className="link" onClick={() => { setLastRequest(null); setRemovedVisited([]); onShowPlan(sp.plan); }}>
                   {sp.plan.title}
                 </button>
                 <small className="muted"> · {sp.request.days} gün</small>

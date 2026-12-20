@@ -39,7 +39,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   `recommendationContext()` ile yapay zeka planlayıcıya da bağlam olarak gönderilir
 - **Yapay zeka rota planlayıcı (şimdilik kapalı, `PLAN_API_URL` ile açılır):** Rota planla sekmesinde hedef, gün sayısı, tempo ve ilgi alanı seçilir; Claude gün gün duraklı bir rota hazırlar,
   rota haritada çizilir, kaydedilir ve durakları tek dokunuşla pine dönüşür. İstek profille zenginleşir: ilgi alanları, bütçe, yol arkadaşı,
-  konuşulan diller (yerel dili bilmiyorsan işe yarar kelimeler ve rehberli tur önerisi), hayalindeki yer, gidilen yerler (tekrar önerilmez)
+  konuşulan diller (yerel dili bilmiyorsan işe yarar kelimeler ve rehberli tur önerisi), hayalindeki yer, gidilen yerler (tekrar önerilmez: dönen plandan konum ve adla eşleşen duraklar çıkarılır ve kullanıcıya hangilerinin çıkarıldığı yazılır)
   ve istek listesi (rotaya katılır). Giriş zorunludur, kullanıcı başına günlük kota vardır (varsayılan 5). İş `plan-trip` Edge Function'ında yapılır,
   Claude API anahtarı yalnızca Supabase secret'ındadır. [`supabase/migrations/014_ai_usage.sql`](supabase/migrations/014_ai_usage.sql) çalıştırılmalı
 - **Kıta istatistikleri:** kıta → ülke → şehir şeklinde açılır kapanır liste, ülke başına gezilen şehir sayısı; gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),

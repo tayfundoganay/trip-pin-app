@@ -5,7 +5,7 @@ import { COUNTRIES } from "./countries";
 import { dreamLabel } from "./dream";
 import { languageName } from "./languages";
 import { interestLabel, type UserProfile } from "./profile";
-import { recommendationContext, type TravelHistory } from "./recommend";
+import { recommendationContext, removeVisitedStops, type TravelHistory } from "./recommend";
 import { supabase } from "./supabase";
 import type { PlanRequest, TripPlan } from "./types";
 
@@ -35,7 +35,8 @@ export function planProfileContext(profile: UserProfile, history: TravelHistory)
   };
 }
 
-export type AiPlanResult = { plan: TripPlan; remaining: number | null } | { error: string };
+/** `removedVisited`: plandan çıkarılan, daha önce gidilmiş durakların adları (kullanıcıya gösterilir). */
+export type AiPlanResult = { plan: TripPlan; remaining: number | null; removedVisited: string[] } | { error: string };
 
 /** Planı ister. Giriş yapılmamışsa ya da servis hata verirse kullanıcıya gösterilecek metni döner. */
 export async function requestAiPlan(req: PlanRequest, profile: UserProfile, history: TravelHistory): Promise<AiPlanResult> {
@@ -57,7 +58,9 @@ export async function requestAiPlan(req: PlanRequest, profile: UserProfile, hist
     });
     const body = (await res.json().catch(() => ({}))) as { plan?: TripPlan; remaining?: number; error?: string };
     if (!res.ok || !body.plan) return { error: body.error ?? "Plan oluşturulamadı. Biraz sonra tekrar dene." };
-    return { plan: body.plan, remaining: typeof body.remaining === "number" ? body.remaining : null };
+    // Gidilmiş yerler önerilmez: model istemi kaçırsa bile pinlerin konumu ve adıyla burada süzülür.
+    const { plan, removed } = removeVisitedStops(body.plan, history);
+    return { plan, remaining: typeof body.remaining === "number" ? body.remaining : null, removedVisited: removed };
   } catch {
     return { error: "Rota servisine ulaşılamadı. İnternet bağlantını kontrol et." };
   }
