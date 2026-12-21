@@ -9,7 +9,8 @@
 //   4. Hiçbir bacak alınamazsa düşülen hak geri verilir.
 //
 // Ayarlar (Supabase secrets, isteğe bağlı olanların varsayılanı parantezde):
-//   ORS_API_KEY (zorunlu, https://openrouteservice.org ücretsiz hesap), ROUTE_DAILY_LIMIT (60), ROUTE_GLOBAL_DAILY_LIMIT (150)
+//   ORS_API_KEY (zorunlu, https://account.heigit.org/signup ücretsiz hesap), ROUTE_DAILY_LIMIT (60), ROUTE_GLOBAL_DAILY_LIMIT (150),
+//   ORS_API_URL (https://api.heigit.org/openrouteservice/v2/directions)
 //   OpenRouteService'in ücretsiz planı günde yaklaşık 2.000 rota isteğine izin verir; istek başına en fazla
 //   MAX_CALLS çağrı yapıldığı için genel sınır bunun altında tutulur.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -17,7 +18,8 @@ import { envLimit, takeDailyQuota } from "../_shared/quota.ts";
 import { decodePolyline, groupRuns, MAX_CALLS, parseInput, splitRoute, type LegRoute, type RoadLegInput } from "./road.ts";
 
 const KIND = "road-route";
-const ORS = "https://api.openrouteservice.org/v2/directions";
+// Eski adres (api.openrouteservice.org) Kasım 2026'da kapandı; servis HeiGIT altında sürüyor. ORS_API_URL ile değiştirilebilir.
+const ORS_DEFAULT = "https://api.heigit.org/openrouteservice/v2/directions";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -32,9 +34,9 @@ function json(body: unknown, status = 200) {
 type OrsRoute = { geometry?: string; way_points?: number[]; segments?: { distance: number; duration: number }[] };
 
 /** Duraklar arasında tek bir rota ister; bulunamazsa null. Kota ya da anahtar hatasında fırlatır. */
-async function orsRoute(apiKey: string, legs: RoadLegInput[]): Promise<LegRoute[] | null> {
+async function orsRoute(base: string, apiKey: string, legs: RoadLegInput[]): Promise<LegRoute[] | null> {
   const coordinates = [legs[0].from, ...legs.map((l) => l.to)];
-  const res = await fetch(`${ORS}/${legs[0].profile}`, {
+  const res = await fetch(`${base}/${legs[0].profile}`, {
     method: "POST",
     headers: { Authorization: apiKey, "Content-Type": "application/json", Accept: "application/json" },
     // Bacak başına mesafe ve süre `segments` içinde gelir; ORS bunu yalnızca adım listesiyle (instructions) döndürür.
@@ -59,6 +61,7 @@ Deno.serve(async (req) => {
   if (!url || !serviceKey || !apiKey) return json({ error: "Yol servisi henüz ayarlanmadı." }, 500);
   const dailyLimit = envLimit("ROUTE_DAILY_LIMIT", 60);
   const globalLimit = envLimit("ROUTE_GLOBAL_DAILY_LIMIT", 150);
+  const base = (Deno.env.get("ORS_API_URL") || ORS_DEFAULT).replace(/\/+$/, "");
 
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return json({ error: "Gerçek yolu görmek için giriş yapmalısın." }, 401);
@@ -92,7 +95,7 @@ Deno.serve(async (req) => {
     for (const run of groupRuns(legs)) {
       if (calls >= MAX_CALLS) break;
       calls++;
-      const got = await orsRoute(apiKey, run.map((i) => legs[i]));
+      const got = await orsRoute(base, apiKey, run.map((i) => legs[i]));
       if (got) {
         run.forEach((i, k) => (routes[i] = got[k]));
         continue;
@@ -104,7 +107,7 @@ Deno.serve(async (req) => {
           continue;
         }
         calls++;
-        const one = await orsRoute(apiKey, [legs[i]]);
+        const one = await orsRoute(base, apiKey, [legs[i]]);
         if (one) routes[i] = one[0];
         else none.push(i);
       }

@@ -164,7 +164,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
    - Fonksiyon 6. adımdaki otomatik yayınla yüklenir (elle: `supabase functions deploy plan-trip --project-ref <proje-ref>`).
    - GitHub deposunun Actions değişkenlerine `PLAN_API_URL` = `https://<proje-ref>.supabase.co/functions/v1/plan-trip` ekle.
 8. Gerçek yol çizgisi için (isteğe bağlı; açılmazsa rota kuş uçuşu çizilir, Google Maps bağlantıları yine çalışır):
-   - [openrouteservice.org](https://openrouteservice.org) üzerinden ücretsiz bir hesap açıp API anahtarı al (ücretsiz planda günde yaklaşık 2.000 rota).
+   - OpenRouteService artık HeiGIT hesabıyla çalışıyor: [account.heigit.org/signup](https://account.heigit.org/signup) üzerinden ücretsiz hesap aç,
+     panelde anahtarı **Copy** düğmesiyle kopyala (yıldızlı görünen kısaltmayı değil). Fonksiyon `api.heigit.org` adresini kullanır.
    - Anahtarı Supabase secret'ı olarak kaydet: `supabase secrets set ORS_API_KEY=<anahtar> --project-ref <proje-ref>`
      (isteğe bağlı: `ROUTE_DAILY_LIMIT` (kullanıcı başına günlük istek, varsayılan 60), `ROUTE_GLOBAL_DAILY_LIMIT` (tüm kullanıcılar, varsayılan 150)).
      Kota tabloları 7. adımdaki `014` ve `015` dosyalarıdır; yeni SQL gerekmez.
