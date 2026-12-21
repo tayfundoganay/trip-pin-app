@@ -1,7 +1,7 @@
 "use client";
 
-import DateInput from "../DateInput";
 import type { TripStatus } from "@/lib/tripStatus";
+import { formatRange } from "@/lib/tripView";
 import type { Pin, Trip } from "@/lib/types";
 import TripPrep from "./TripPrep";
 import TripStopList from "./TripStopList";
@@ -40,6 +40,8 @@ interface Props {
   onComplete: () => void;
   onLeave: () => void;
   onDelete: () => void;
+  /** Başlık, tarih ve notları açılır pencerede düzenler. */
+  onEdit: () => void;
 }
 
 /** Açık seyahatin "Bilgi" bölümü: başlık, tarihler, notlar, bağlı yerler ve seyahat düğmeleri. */
@@ -72,6 +74,7 @@ export default function TripInfo({
   onComplete,
   onLeave,
   onDelete,
+  onEdit,
 }: Props) {
   const wishLeft = status === "done" ? tripPins.filter((p) => p.status === "wishlist").length : 0;
   return (
@@ -140,29 +143,26 @@ export default function TripInfo({
           ✓ Bu seyahate gittim
         </button>
       )}
-      <label>
-        Başlık
-        <input value={t.title} onChange={(e) => onUpdate({ title: e.target.value })} />
-      </label>
-      <div className="row2">
-        <label>
-          {future ? "Planlanan başlangıç" : "Başlangıç"}
-          <DateInput value={t.startDate} onCommit={(v) => onUpdate({ startDate: v })} />
-        </label>
-        <label>
-          {future ? "Planlanan bitiş" : "Bitiş"}
-          <DateInput value={t.endDate} min={t.startDate} onCommit={(v) => onUpdate({ endDate: v })} />
-        </label>
+      <div className="trip-summary">
+        <div className="trip-summary-head">
+          <div>
+            <strong>{t.title || "Adsız seyahat"}</strong>
+            <div className="muted">
+              <small>{t.startDate || t.endDate ? formatRange(t) : "Tarih belli değil"}</small>
+            </div>
+          </div>
+          <button type="button" className="small" onClick={onEdit}>
+            ✏️ Düzenle
+          </button>
+        </div>
+        {t.notes?.trim() ? (
+          <p className="trip-summary-notes">{t.notes}</p>
+        ) : (
+          <button type="button" className="link muted" onClick={onEdit}>
+            {future && status !== "ongoing" ? "+ Plan ve not ekle" : "+ Seyahat günlüğü yaz"}
+          </button>
+        )}
       </div>
-      <label>
-        {future && status !== "ongoing" ? "Planlar ve notlar" : "Seyahat günlüğü"}
-        <textarea
-          rows={5}
-          value={t.notes ?? ""}
-          placeholder={future && status !== "ongoing" ? "Neler görmek, yemek, yapmak istiyorsun…" : "Neler yaptın, neler yedin, kimlerle tanıştın…"}
-          onChange={(e) => onUpdate({ notes: e.target.value })}
-        />
-      </label>
 
       <div className="trip-pins">
         <span className="label">

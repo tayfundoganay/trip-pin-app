@@ -7,7 +7,9 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - **Harita:** MapLibre GL + OpenFreeMap (OpenStreetMap verisi, API anahtarı gerekmez)
 - **Pinler:** "Gittim" / "Gitmek istiyorum" pinleri, yer arama (Nominatim) veya haritada bir yere dokunup çıkan karttan ekleme (dokunmak tek başına pin bırakmaz), tarih ve not
 - **Seyahat günlüğü:** her seyahat ayrı kayıt (başlık, tarih aralığı, günlük notu, harcama). Pinler seyahate bağlanır;
-  bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir
+  bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir.
+  Yeni seyahat ekleme ve Bilgi bölümündeki "✏️ Düzenle" ekranda açılır pencerede açılır (telefonda alttan gelen sayfa);
+  başlık, tarihler ve notlar tek seferde kaydedilir
 - **Seyahat bölümleri:** açılan seyahatte Bilgi, Günlük, Rota, Bütçe, Liste ve Paylaş sekmeleri
   - **Günlük (zaman çizelgesi):** yerler gün gün, notları ve fotoğraflarıyla
   - **Rota:** duraklar sırayla haritada çizgiyle bağlanır (numaralı pinler, uçuşlar kesikli), toplam km ve tahmini yol süresi;

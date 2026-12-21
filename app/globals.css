@@ -1396,3 +1396,33 @@ select.daytrip-pick.on { color: var(--tint-blue-ink); border-color: var(--tint-b
 .error-fallback button {
   border: 0; background: var(--accent); color: #fff; padding: 11px 22px; border-radius: 10px; font-weight: 600; cursor: pointer;
 }
+
+/* Açılır pencere: seyahat ekle / düzenle */
+.modal-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(10, 15, 28, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal { background: var(--panel); color: var(--ink); border-radius: 16px; padding: 16px; width: min(460px, 100%); max-height: calc(100dvh - 32px); overflow: auto;
+  display: flex; flex-direction: column; gap: 12px; box-shadow: 0 18px 48px rgba(0, 0, 0, .28); }
+.modal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.modal-head h2 { margin: 0; font-size: 1.1rem; }
+.modal-close { border: 0; background: none; color: var(--muted); font-size: 1.1rem; width: 36px; height: 36px; border-radius: 50%; flex: none; }
+.modal-close:hover { background: var(--bg); }
+.modal label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--muted); }
+.modal input, .modal textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
+.modal textarea { resize: vertical; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.modal-actions button { flex: 1; }
+.modal-actions button.secondary { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 11px; border-radius: 10px; font-weight: 600; }
+.modal-actions button.primary:disabled { cursor: not-allowed; }
+@media (max-width: 760px) {
+  /* Telefonda alttan açılan sayfa: başparmakla erişilir, klavye açılınca da kaydırılabilir. */
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .modal { width: 100%; border-radius: 18px 18px 0 0; max-height: 92dvh; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .modal input, .modal textarea { font-size: 16px; }
+}
+
+/* Seyahat bilgisi özeti (düzenleme açılır pencerede) */
+.trip-summary { display: flex; flex-direction: column; gap: 6px; background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.trip-summary-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.trip-summary-head strong { font-size: 1rem; color: var(--ink); overflow-wrap: anywhere; }
+.trip-summary-head button { flex: none; }
+.trip-summary-notes { margin: 0; white-space: pre-wrap; font-size: .88rem; color: var(--text-2); overflow-wrap: anywhere; }
+.modal input:focus, .modal textarea:focus { outline: none; border-color: var(--wishlist); box-shadow: var(--ring); }
