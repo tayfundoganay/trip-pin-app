@@ -1,6 +1,7 @@
 // Ülke başına yerel ipuçları: priz tipi, Türk vatandaşı için vize durumu, saat farkı, acil numaralar, trafik yönü.
 // Statik veri; vize kuralları sık değiştiği için uygulama her zaman resmi kaynağa (konsolosluk.gov.tr) yönlendirir.
 // Vize bilgisi umuma mahsus (bordo) pasaport içindir. Saat farkı IANA saat dilimiyle tarayıcıda hesaplanır (yaz saati dahil).
+// Son genel kontrol: Aralık 2026, Dışişleri Bakanlığı "Türk Vatandaşlarının Tabi Olduğu Vize Uygulamaları" sayfasına göre.
 
 export type VisaKind = "free" | "id" | "evisa" | "arrival" | "required" | "home";
 
@@ -21,7 +22,7 @@ export interface LocalTips {
 }
 
 export const VISA_LABELS: Record<VisaKind, string> = {
-  free: "Vizesiz",
+  free: "Vizesiz (pasaportla)",
   id: "Vizesiz, kimlik kartıyla da girilir",
   evisa: "e-Vize (internetten, önceden)",
   arrival: "Kapıda vize",
@@ -48,7 +49,7 @@ export const LOCAL_TIPS: Record<string, LocalTips> = {
     plugs: "G",
     volts: 230,
     visa: "id",
-    visaNote: "Kimlik kartı yeterli.",
+    visaNote: "Yeni tip çipli kimlik kartı yeterli; eski nüfus cüzdanı kabul edilmez.",
     zones: [{ tz: "Europe/Istanbul" }],
     emergency: [["Polis", "155"], ["Ambulans", "112"], ["İtfaiye", "199"]],
     leftHand: true,
@@ -115,24 +116,24 @@ export const LOCAL_TIPS: Record<string, LocalTips> = {
     emergency: EU112,
     leftHand: true,
   },
-  GE: { plugs: "C, F", volts: 220, visa: "id", visaNote: "Kimlik kartıyla girilir, 1 yıla kadar kalış.", zones: [{ tz: "Asia/Tbilisi" }], emergency: [["Acil (tümü)", "112"]] },
-  AZ: { plugs: "C, F", volts: 220, visa: "id", visaNote: "90 güne kadar vizesiz; kimlik kartı yeterli.", zones: [{ tz: "Asia/Baku" }], emergency: [["Acil (tümü)", "112"], ["Polis", "102"], ["Ambulans", "103"]] },
-  UA: { plugs: "C, F", volts: 230, visa: "id", visaNote: "90 güne kadar vizesiz; kimlik kartı yeterli.", zones: [{ tz: "Europe/Kyiv" }], emergency: [["Acil (tümü)", "112"], ["Polis", "102"], ["Ambulans", "103"]] },
-  MD: { plugs: "C, F", volts: 230, visa: "id", visaNote: "90 güne kadar vizesiz; kimlik kartı yeterli.", zones: [{ tz: "Europe/Chisinau" }], emergency: [["Acil (tümü)", "112"]] },
+  GE: { plugs: "C, F", volts: 220, visa: "id", visaNote: "Yeni tip çipli kimlik kartıyla girilir, 1 yıla kadar kalış. 1 Ocak 2026'dan beri seyahat sağlık sigortası zorunlu.", zones: [{ tz: "Asia/Tbilisi" }], emergency: [["Acil (tümü)", "112"]] },
+  AZ: { plugs: "C, F", volts: 220, visa: "id", visaNote: "90 güne kadar vizesiz. Türkiye'den doğrudan turistik gidişte yeni tip kimlik kartı yeterli; 15 günü aşan kalışta adres kaydı gerekir.", zones: [{ tz: "Asia/Baku" }], emergency: [["Acil (tümü)", "112"], ["Polis", "102"], ["Ambulans", "103"]] },
+  UA: { plugs: "C, F", volts: 230, visa: "id", visaNote: "180 günde 90 güne kadar vizesiz. Seyahat Türkiye'den başlıyorsa çipli kimlik kartı yeterli; aktarmalı yolculukta pasaport gerekebilir.", zones: [{ tz: "Europe/Kyiv" }], emergency: [["Acil (tümü)", "112"], ["Polis", "102"], ["Ambulans", "103"]] },
+  MD: { plugs: "C, F", volts: 230, visa: "id", visaNote: "180 günde 90 güne kadar vizesiz; yeni tip kimlik kartı yeterli. AB uyumu nedeniyle vize politikası gözden geçiriliyor, gitmeden kontrol et.", zones: [{ tz: "Europe/Chisinau" }], emergency: [["Acil (tümü)", "112"]] },
   RU: {
     plugs: "C, F",
     volts: 220,
-    visa: "free",
-    visaNote: "Bir girişte 30 güne kadar vizesiz (180 günde en fazla 90 gün).",
+    visa: "evisa",
+    visaNote: "Bordo pasaporta vize gerekir. En az 4 gün önce başvurulan e-Vize ile 30 güne kadar kalınır.",
     zones: [{ tz: "Europe/Moscow", label: "Moskova" }, { tz: "Asia/Yekaterinburg", label: "Yekaterinburg" }, { tz: "Asia/Vladivostok", label: "Vladivostok" }],
     emergency: [["Acil (tümü)", "112"], ["Polis", "102"], ["Ambulans", "103"]],
   },
-  AL: { plugs: "C, F", volts: 230, visa: "id", visaNote: "90 güne kadar vizesiz.", zones: [{ tz: "Europe/Tirane" }], emergency: [["Acil", "112"], ["Polis", "129"], ["Ambulans", "127"]] },
-  BA: { plugs: "C, F", volts: 230, visa: "id", visaNote: "90 güne kadar vizesiz; kimlik kartı yeterli.", zones: [{ tz: "Europe/Sarajevo" }], emergency: [["Polis", "122"], ["Ambulans", "124"], ["İtfaiye", "123"]] },
-  RS: { plugs: "C, F", volts: 230, visa: "id", visaNote: "90 güne kadar vizesiz; kimlik kartı yeterli.", zones: [{ tz: "Europe/Belgrade" }], emergency: [["Acil", "112"], ["Polis", "192"], ["Ambulans", "194"]] },
-  MK: { plugs: "C, F", volts: 230, visa: "id", visaNote: "90 güne kadar vizesiz; kimlik kartı yeterli.", zones: [{ tz: "Europe/Skopje" }], emergency: [["Acil", "112"], ["Polis", "192"], ["Ambulans", "194"]] },
-  ME: { plugs: "C, F", volts: 230, visa: "id", visaNote: "90 güne kadar vizesiz; kimlik kartı yeterli.", zones: [{ tz: "Europe/Podgorica" }], emergency: [["Acil", "112"], ["Polis", "122"], ["Ambulans", "124"]] },
-  XK: { plugs: "C, F", volts: 230, visa: "id", visaNote: "90 güne kadar vizesiz; kimlik kartı yeterli.", zones: [{ tz: "Europe/Belgrade" }], emergency: [["Acil", "112"], ["Polis", "192"], ["Ambulans", "194"]] },
+  AL: { plugs: "C, F", volts: 230, visa: "free", visaNote: "90 güne kadar vizesiz. Kimlik kartıyla girilmez, pasaport gerekir.", zones: [{ tz: "Europe/Tirane" }], emergency: [["Acil", "112"], ["Polis", "129"], ["Ambulans", "127"]] },
+  BA: { plugs: "C, F", volts: 230, visa: "free", visaNote: "180 günde 90 güne kadar vizesiz. Kimlik kartıyla girilmez, pasaport gerekir.", zones: [{ tz: "Europe/Sarajevo" }], emergency: [["Polis", "122"], ["Ambulans", "124"], ["İtfaiye", "123"]] },
+  RS: { plugs: "C, F", volts: 230, visa: "free", visaNote: "180 günde 90 güne kadar vizesiz. Kimlik kartıyla girilmez, pasaport gerekir. (Kimlikle seyahat anlaşması henüz yürürlükte değil.)", zones: [{ tz: "Europe/Belgrade" }], emergency: [["Acil", "112"], ["Polis", "192"], ["Ambulans", "194"]] },
+  MK: { plugs: "C, F", volts: 230, visa: "free", visaNote: "90 güne kadar vizesiz. Kimlik kartıyla girilmez, pasaport gerekir.", zones: [{ tz: "Europe/Skopje" }], emergency: [["Acil", "112"], ["Polis", "192"], ["Ambulans", "194"]] },
+  ME: { plugs: "C, F", volts: 230, visa: "required", visaNote: "1 Kasım 2026'dan beri vize gerekir. Geçerli Schengen, ABD, İngiltere, Kanada, Avustralya, Japonya, İrlanda ya da Yeni Zelanda vizesi veya oturumu olanlar 30 güne kadar vizesiz girer.", zones: [{ tz: "Europe/Podgorica" }], emergency: [["Acil", "112"], ["Polis", "122"], ["Ambulans", "124"]] },
+  XK: { plugs: "C, F", volts: 230, visa: "free", visaNote: "180 günde 90 güne kadar vizesiz. Kimlik kartıyla girilmez, pasaport gerekir.", zones: [{ tz: "Europe/Belgrade" }], emergency: [["Acil", "112"], ["Polis", "192"], ["Ambulans", "194"]] },
 
   // Kuzey Amerika
   US: {
@@ -155,11 +156,11 @@ export const LOCAL_TIPS: Record<string, LocalTips> = {
     plugs: "A, B",
     volts: 127,
     visa: "required",
-    visaNote: "Meksika vizesi. Geçerli ABD, Kanada, İngiltere, Japonya ya da Schengen vizesi veya oturumu olanlar vizesiz girebilir.",
+    visaNote: "Meksika vizesi. Uçakla gidişte INM sitesinden 30 günlük tek girişli e-Vize alınabilir. Geçerli ABD, Kanada, İngiltere, Japonya ya da Schengen vizesi veya oturumu olanlar vizesiz girebilir.",
     zones: [{ tz: "America/Mexico_City", label: "Mexico City" }, { tz: "America/Cancun", label: "Cancún" }],
     emergency: [["Acil (tümü)", "911"]],
   },
-  CU: { plugs: "A, B, C, L", volts: 110, visa: "required", visaNote: "Turist kartı (tarjeta del turista) gerekir; havayolu ya da acenteden alınır.", zones: [{ tz: "America/Havana" }], emergency: [["Polis", "106"], ["Ambulans", "104"], ["İtfaiye", "105"]] },
+  CU: { plugs: "A, B, C, L", volts: 110, visa: "required", visaNote: "Turist kartı (tarjeta del turista) gerekir; havayolu ya da acenteden alınır. Uçuştan en geç 48 saat önce D'Viajeros formu doldurulur.", zones: [{ tz: "America/Havana" }], emergency: [["Polis", "106"], ["Ambulans", "104"], ["İtfaiye", "105"]] },
 
   // Güney Amerika
   BR: {
@@ -178,23 +179,23 @@ export const LOCAL_TIPS: Record<string, LocalTips> = {
   JP: { plugs: "A, B", volts: 100, visa: "free", visaNote: "90 güne kadar vizesiz.", zones: [{ tz: "Asia/Tokyo" }], emergency: [["Polis", "110"], ["Ambulans ve itfaiye", "119"]], leftHand: true },
   KR: { plugs: "C, F", volts: 220, visa: "free", visaNote: "90 güne kadar vizesiz; uçuştan önce K-ETA başvurusu gerekir.", zones: [{ tz: "Asia/Seoul" }], emergency: [["Polis", "112"], ["Ambulans ve itfaiye", "119"], ["Turist hattı", "1330"]] },
   CN: { plugs: "A, C, I", volts: 220, visa: "required", visaNote: "Çin vizesi gerekir.", zones: [{ tz: "Asia/Shanghai" }], emergency: [["Polis", "110"], ["Ambulans", "120"], ["İtfaiye", "119"]] },
-  HK: { plugs: "G", volts: 220, visa: "free", visaNote: "Vizesiz girilir (Çin anakarası vizesi ayrıdır).", zones: [{ tz: "Asia/Hong_Kong" }], emergency: [["Acil (tümü)", "999"]], leftHand: true },
+  HK: { plugs: "G", volts: 220, visa: "free", visaNote: "90 güne kadar vizesiz; pasaport en az 6 ay geçerli olmalı (Çin anakarası vizesi ayrıdır).", zones: [{ tz: "Asia/Hong_Kong" }], emergency: [["Acil (tümü)", "999"]], leftHand: true },
   TH: {
     plugs: "A, B, C, O",
     volts: 230,
     visa: "free",
-    visaNote: "Vizesiz girilir (kalış süresi dönem dönem değişiyor). Gelişten önce çevrimiçi TDAC varış kartı doldurulur.",
+    visaNote: "30 güne kadar vizesiz (15 Eylül 2026'dan beri). Gelişten önce çevrimiçi TDAC varış kartı doldurulur.",
     zones: [{ tz: "Asia/Bangkok" }],
     emergency: [["Polis", "191"], ["Ambulans", "1669"], ["Turist polisi", "1155"]],
     leftHand: true,
   },
   VN: { plugs: "A, C", volts: 220, visa: "evisa", visaNote: "e-Vize, 90 güne kadar.", zones: [{ tz: "Asia/Ho_Chi_Minh" }], emergency: [["Polis", "113"], ["Ambulans", "115"], ["İtfaiye", "114"]] },
-  ID: { plugs: "C, F", volts: 230, visa: "arrival", visaNote: "Kapıda vize ya da önceden e-VOA, 30 gün. Bali'de ayrıca turist vergisi alınır.", zones: [{ tz: "Asia/Jakarta", label: "Cakarta" }, { tz: "Asia/Makassar", label: "Bali" }], emergency: [["Acil (tümü)", "112"], ["Polis", "110"], ["Ambulans", "118"]], leftHand: true },
-  MY: { plugs: "G", volts: 240, visa: "free", visaNote: "90 güne kadar vizesiz; gelişten önce çevrimiçi MDAC kartı doldurulur.", zones: [{ tz: "Asia/Kuala_Lumpur" }], emergency: [["Acil (tümü)", "999"]], leftHand: true },
-  SG: { plugs: "G", volts: 230, visa: "free", visaNote: "30 güne kadar vizesiz; gelişten önce SG Arrival Card doldurulur.", zones: [{ tz: "Asia/Singapore" }], emergency: [["Polis", "999"], ["Ambulans ve itfaiye", "995"]], leftHand: true },
+  ID: { plugs: "C, F", volts: 230, visa: "free", visaNote: "30 güne kadar vizesiz; gelişten önce All Indonesia (allindonesia.imigrasi.go.id) kaydı yapılır, QR kod girişte gösterilir. Bali'de ayrıca turist vergisi alınır.", zones: [{ tz: "Asia/Jakarta", label: "Cakarta" }, { tz: "Asia/Makassar", label: "Bali" }], emergency: [["Acil (tümü)", "112"], ["Polis", "110"], ["Ambulans", "118"]], leftHand: true },
+  MY: { plugs: "G", volts: 240, visa: "free", visaNote: "Girişte ücretsiz 90 günlük izin verilir; gelişten önce çevrimiçi MDAC kartı doldurulur.", zones: [{ tz: "Asia/Kuala_Lumpur" }], emergency: [["Acil (tümü)", "999"]], leftHand: true },
+  SG: { plugs: "G", volts: 230, visa: "free", visaNote: "30 güne kadar vizesiz (başvuruyla 90 güne uzatılabilir); gelişten önce SG Arrival Card doldurulur.", zones: [{ tz: "Asia/Singapore" }], emergency: [["Polis", "999"], ["Ambulans ve itfaiye", "995"]], leftHand: true },
   PH: { plugs: "A, B, C", volts: 220, visa: "free", visaNote: "30 güne kadar vizesiz; eTravel kaydı gerekir.", zones: [{ tz: "Asia/Manila" }], emergency: [["Acil (tümü)", "911"]] },
   IN: { plugs: "C, D, M", volts: 230, visa: "evisa", visaNote: "e-Vize.", zones: [{ tz: "Asia/Kolkata" }], emergency: [["Acil (tümü)", "112"]], leftHand: true },
-  LK: { plugs: "D, G, M", volts: 230, visa: "evisa", visaNote: "Gelişten önce ETA (elektronik seyahat izni).", zones: [{ tz: "Asia/Colombo" }], emergency: [["Polis", "119"], ["Ambulans", "1990"]], leftHand: true },
+  LK: { plugs: "D, G, M", volts: 230, visa: "evisa", visaNote: "25 Mayıs 2026'dan beri gelişten önce internetten ücretsiz 30 günlük turist vizesi alınır.", zones: [{ tz: "Asia/Colombo" }], emergency: [["Polis", "119"], ["Ambulans", "1990"]], leftHand: true },
   MV: { plugs: "D, G, J, K, L", volts: 230, visa: "arrival", visaNote: "Kapıda ücretsiz 30 günlük vize; gelişten önce IMUGA formu doldurulur.", zones: [{ tz: "Indian/Maldives" }], emergency: [["Polis", "119"], ["Ambulans", "102"]], leftHand: true },
   NP: { plugs: "C, D, M", volts: 230, visa: "arrival", visaNote: "Kapıda ücretli vize.", zones: [{ tz: "Asia/Kathmandu" }], emergency: [["Polis", "100"], ["Ambulans", "102"], ["Turist polisi", "1144"]], leftHand: true },
   AE: {
@@ -205,16 +206,16 @@ export const LOCAL_TIPS: Record<string, LocalTips> = {
     zones: [{ tz: "Asia/Dubai" }],
     emergency: [["Polis", "999"], ["Ambulans", "998"], ["İtfaiye", "997"]],
   },
-  QA: { plugs: "G, D", volts: 240, visa: "free", visaNote: "30 güne kadar vizesiz.", zones: [{ tz: "Asia/Qatar" }], emergency: [["Acil (tümü)", "999"]] },
-  OM: { plugs: "G", volts: 240, visa: "free", visaNote: "14 güne kadar vizesiz.", zones: [{ tz: "Asia/Muscat" }], emergency: [["Acil (tümü)", "9999"]] },
+  QA: { plugs: "G, D", volts: 240, visa: "free", visaNote: "180 günde 90 güne kadar vizesiz.", zones: [{ tz: "Asia/Qatar" }], emergency: [["Acil (tümü)", "999"]] },
+  OM: { plugs: "G", volts: 240, visa: "free", visaNote: "Her girişte 30 güne kadar vizesiz (180 günde en fazla 90 gün).", zones: [{ tz: "Asia/Muscat" }], emergency: [["Acil (tümü)", "9999"]] },
   SA: { plugs: "G", volts: 230, visa: "evisa", visaNote: "Turist e-Vizesi.", zones: [{ tz: "Asia/Riyadh" }], emergency: [["Acil (tümü)", "911"], ["Polis", "999"], ["Ambulans", "997"]] },
-  JO: { plugs: "C, D, F, G, J", volts: 230, visa: "free", visaNote: "Vizesiz girilir. Jordan Pass, birçok müze ve Petra girişini kapsar.", zones: [{ tz: "Asia/Amman" }], emergency: [["Acil (tümü)", "911"]] },
+  JO: { plugs: "C, D, F, G, J", volts: 230, visa: "free", visaNote: "180 günde 90 güne kadar vizesiz. Jordan Pass, birçok müze ve Petra girişini kapsar.", zones: [{ tz: "Asia/Amman" }], emergency: [["Acil (tümü)", "911"]] },
   IR: { plugs: "C, F", volts: 220, visa: "free", visaNote: "90 güne kadar vizesiz. Resmî uyarılar için Dışişleri'nin seyahat duyurularına bak.", zones: [{ tz: "Asia/Tehran" }], emergency: [["Polis", "110"], ["Ambulans", "115"], ["İtfaiye", "125"]] },
-  UZ: { plugs: "C, F", volts: 220, visa: "free", visaNote: "30 güne kadar vizesiz.", zones: [{ tz: "Asia/Tashkent" }], emergency: [["Polis", "102"], ["Ambulans", "103"], ["İtfaiye", "101"]] },
-  KZ: { plugs: "C, F", volts: 220, visa: "free", visaNote: "30 güne kadar vizesiz.", zones: [{ tz: "Asia/Almaty" }], emergency: [["Acil (tümü)", "112"], ["Polis", "102"], ["Ambulans", "103"]] },
+  UZ: { plugs: "C, F", volts: 220, visa: "free", visaNote: "30 güne kadar vizesiz; 3 günü aşan kalışta kayıt gerekir.", zones: [{ tz: "Asia/Tashkent" }], emergency: [["Polis", "102"], ["Ambulans", "103"], ["İtfaiye", "101"]] },
+  KZ: { plugs: "C, F", volts: 220, visa: "free", visaNote: "180 günde 90 güne kadar vizesiz. 1 Kasım 2026'dan beri gidişten en az 72 saat önce ücretsiz elektronik izin (qazeta.kz) alınır; 1 Temmuz 2027'den itibaren zorunlu.", zones: [{ tz: "Asia/Almaty" }], emergency: [["Acil (tümü)", "112"], ["Polis", "102"], ["Ambulans", "103"]] },
 
   // Afrika
-  EG: { plugs: "C, F", volts: 220, visa: "evisa", visaNote: "e-Vize ya da koşullara göre kapıda vize.", zones: [{ tz: "Africa/Cairo" }], emergency: [["Polis", "122"], ["Ambulans", "123"], ["Turist polisi", "126"]] },
+  EG: { plugs: "C, F", volts: 220, visa: "arrival", visaNote: "Kapıda vize alınır (önceden e-Vize de alınabilir).", zones: [{ tz: "Africa/Cairo" }], emergency: [["Polis", "122"], ["Ambulans", "123"], ["Turist polisi", "126"]] },
   MA: { plugs: "C, E", volts: 220, visa: "free", visaNote: "90 güne kadar vizesiz.", zones: [{ tz: "Africa/Casablanca" }], emergency: [["Polis", "19"], ["Ambulans ve itfaiye", "15"], ["Cep telefonundan", "112"]] },
   TN: { plugs: "C, E", volts: 230, visa: "free", visaNote: "90 güne kadar vizesiz.", zones: [{ tz: "Africa/Tunis" }], emergency: [["Polis", "197"], ["Ambulans", "190"], ["İtfaiye", "198"]] },
   KE: { plugs: "G", volts: 240, visa: "evisa", visaNote: "Gelişten önce eTA (elektronik seyahat izni).", zones: [{ tz: "Africa/Nairobi" }], emergency: [["Acil (tümü)", "999 / 112"]], leftHand: true },
