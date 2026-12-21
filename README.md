@@ -37,7 +37,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - **Hayalimdeki seyahatler:** gitmek istediğin seyahatler ayrı listede (planlanan tarih, bütçe, gidilecek yerler);
   gidince "Bu seyahate gittim" ile gerçekleşmiş seyahate çevrilir, bağlı yerler "Gittim" olur
 - **Yaklaşan seyahatte gidilecek yerler:** henüz yapılmamış (yaklaşan ya da hayal) seyahate yalnızca "gidilecek" yer eklenir,
-  gidilmemiş yer "Gittim" pini olup istatistiğe girmez. Gidilmiş bir pin bağlanırsa anısı yerinde kalır, seyahate gidilecek kopyası eklenir.
+  gidilmemiş yer "Gittim" pini olup istatistiğe girmez. Henüz pini olmayan yer, seyahatin Bilgi bölümündeki "+ Gidilecek yer ara ve ekle"
+  kutusundan doğrudan seyahate eklenir (aynı yerde seyahatsiz bir "gidilecek" pini varsa yenisi açılmaz, o bağlanır). Gidilmiş bir pin bağlanırsa anısı yerinde kalır, seyahate gidilecek kopyası eklenir.
   Seyahatin tarihi geçince bağlı yerler kendiliğinden "Gittim" pinlerine geçer; kaç yere ilk kez gidildiği bildirilir
 - **Hazır rotalar:** 10 hazır seyahat kartı (İstanbul, Kapadokya, Ege, Roma, Paris, Barselona, Amsterdam, Prag, Londra, Tokyo–Kyoto);
   gün gün duraklar haritada önizlenir, tek dokunuşla hayallere eklenir (`lib/readyTrips.ts`)
@@ -113,7 +114,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   Giriş yapılmışsa hesabın kullanıcı verisinde saklanır, ek tablo gerekmez (`lib/goals.ts`)
 - **Yerel ipuçları:** seyahatin İpuçları sekmesinde seyahatteki her ülke için Türk vatandaşına vize durumu, priz tipi ve gerilim
   (Türkiye fişleri uyar mı), anlık saat ve Türkiye ile saat farkı (yaz saati dahil, tarayıcı hesaplar), tıklanınca aranan acil numaralar ve
-  soldan akan trafik uyarısı. 80 ülkelik statik veri (`lib/localTips.ts`); vize kuralları değişebildiği için konsolosluk.gov.tr'ye yönlendirir
+  soldan akan trafik uyarısı. 80 ülkelik statik veri (`lib/localTips.ts`); kimlikle girilen ülkeler (KKTC, Gürcistan, Azerbaycan, Ukrayna, Moldova) ayrıca belirtilir; vize kuralları değişebildiği için konsolosluk.gov.tr'ye yönlendirir
 - **Seyahat anketi:** seyahatin Anket sekmesinde ekip "Hangi otel?", "Hangi tarih?" gibi sorular açar; tek ya da çok seçimli oylama,
   canlı yüzde çubukları, kimin neye oy verdiği ve kimin oy vermediği. Soru seyahatin verisinde, oylar `trip_poll_votes` tablosunda
   (herkes yalnızca kendi oy satırını yazar, aynı anda oy verenler birbirini ezmez). [`supabase/migrations/008_trip_polls.sql`](supabase/migrations/008_trip_polls.sql) çalıştırılmalı

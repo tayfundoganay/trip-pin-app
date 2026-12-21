@@ -19,7 +19,7 @@ import { cleanupTripSharing, useUrlParam } from "@/lib/sharing";
 import { visitedCountryCodes } from "@/lib/stats";
 import { isDoneTrip, todayStr } from "@/lib/tripStatus";
 import { completeDueTrips, finishedNotice, isPlannedTrip } from "@/lib/tripComplete";
-import { dreamTripRecords, linkPinIn, newTripFor, readyTripRecords, tripRouteLine } from "@/lib/tripActions";
+import { addPlaceIn, dreamTripRecords, linkPinIn, newTripFor, readyTripRecords, tripRouteLine } from "@/lib/tripActions";
 import { useRoadRoutes } from "@/lib/roadRoute";
 import { viewOf, type TripView } from "@/lib/tripView";
 import { countryBounds } from "@/lib/countryBounds";
@@ -293,6 +293,20 @@ export default function TripPinApp({ user, onSignOut }: Props) {
 
   const flyTo = (lat: number, lng: number, zoom?: number) => setFocus({ lat, lng, zoom, key: Date.now() });
 
+  /** Seyahatin Bilgi bölümündeki aramadan seçilen yeri seyahate durak olarak ekler; Seyahatler sekmesinde kalınır. */
+  const addPlaceToTrip = (r: GeoResult, tid: string) => {
+    const t = allTrips.find((x) => x.id === tid);
+    if (!t) return;
+    const current = isSharedTrip(tid) ? shared.pins : pins;
+    const res = addPlaceIn(current, r, t);
+    if (res.added) {
+      setPinsOf(tid)((ps) => (ps === current ? res.pins : addPlaceIn(ps, r, t).pins));
+      const added = res.pins.find((p) => p.id === res.pinId);
+      if (added) logPin(added.name, added.status, added.countryCode, added.country);
+    }
+    flyTo(r.lat, r.lng, 11);
+  };
+
   const addPin = useCallback(
     (r: GeoResult, wanted: PinStatus, fly = true) => {
       // Yaklaşan ya da hayal seyahatine yalnızca gidilecek yer eklenir; seyahat bitince "Gittim" olur.
@@ -525,6 +539,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onUpdate={updateTrip}
               onDelete={deleteTrip}
               onLinkPin={linkPin}
+              onAddPlace={addPlaceToTrip}
               onUpdatePin={updatePin}
               home={home}
               spokenLanguages={profile.spokenLanguages}
