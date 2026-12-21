@@ -109,7 +109,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   Giriş yapılmışsa hesabın kullanıcı verisinde saklanır, ek tablo gerekmez (`lib/goals.ts`)
 - **Yerel ipuçları:** seyahatin İpuçları sekmesinde seyahatteki her ülke için Türk vatandaşına vize durumu, priz tipi ve gerilim
   (Türkiye fişleri uyar mı), anlık saat ve Türkiye ile saat farkı (yaz saati dahil, tarayıcı hesaplar), tıklanınca aranan acil numaralar ve
-  soldan akan trafik uyarısı. 80 ülkelik statik veri (`lib/localTips.ts`); vize kuralları değişebildiği için konsolosluk.gov.tr'ye yönlendirir
+  soldan akan trafik uyarısı. 80 ülkelik statik veri (`lib/localTips.ts`); kimlikle girilen ülkeler (KKTC, Gürcistan, Azerbaycan, Ukrayna, Moldova) ayrıca belirtilir; vize kuralları değişebildiği için konsolosluk.gov.tr'ye yönlendirir
 - **Seyahat anketi:** seyahatin Anket sekmesinde ekip "Hangi otel?", "Hangi tarih?" gibi sorular açar; tek ya da çok seçimli oylama,
   canlı yüzde çubukları, kimin neye oy verdiği ve kimin oy vermediği. Soru seyahatin verisinde, oylar `trip_poll_votes` tablosunda
   (herkes yalnızca kendi oy satırını yazar, aynı anda oy verenler birbirini ezmez). [`supabase/migrations/008_trip_polls.sql`](supabase/migrations/008_trip_polls.sql) çalıştırılmalı
