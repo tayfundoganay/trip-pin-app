@@ -50,3 +50,35 @@ test("giriş yapmadan pin ekle, seyahat oluştur, rota bölümünü aç", async 
 
   expect(errors).toEqual([]);
 });
+
+// Arayüz kolaylıkları: silinen pin "Geri al" ile döner, sayaçlar listeyi süzer, "/" haritadaki aramaya odaklanır.
+test("silinen pin geri alınır, sayaç listeyi süzer, / kısayolu", async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await page.addInitScript(() => {
+    if (localStorage.getItem("e2e.seeded")) return;
+    const at = new Date().toISOString();
+    const pin = (id: string, name: string, status: string) => ({ id, name, lat: 41, lng: 29, status, country: "Türkiye", countryCode: "TR", createdAt: at });
+    localStorage.setItem("tripPin.pins.v1", JSON.stringify([pin("a", "Bursa", "visited"), pin("b", "Mardin", "wishlist")]));
+    localStorage.setItem("e2e.seeded", "1");
+  });
+  await page.goto("./");
+  await expect(page.locator(".pin-row", { hasText: "Bursa" })).toBeVisible();
+
+  // "gidilecek" sayacı listeyi yalnızca gidileceklere süzer.
+  await page.locator(".stats .stat-btn", { hasText: "gidilecek" }).click();
+  await expect(page.locator(".pin-row", { hasText: "Bursa" })).toHaveCount(0);
+  await expect(page.locator(".pin-row", { hasText: "Mardin" })).toBeVisible();
+  await page.locator(".stats .stat-btn", { hasText: "gidilecek" }).click();
+
+  // Sil → Geri al.
+  await page.locator(".pin-row", { hasText: "Bursa" }).click();
+  await page.getByRole("button", { name: "Pini sil" }).click();
+  await expect(page.locator(".pin-row", { hasText: "Bursa" })).toHaveCount(0);
+  await page.locator(".undo-toast").getByRole("button", { name: "Geri al" }).click();
+  await expect(page.locator(".pin-row", { hasText: "Bursa" })).toBeVisible();
+  await expect(page.locator(".undo-toast")).toHaveCount(0);
+
+  // "/" haritadaki aramaya odaklanır.
+  await page.keyboard.press("/");
+  await expect(page.getByRole("searchbox", { name: /Haritada ara/ })).toBeFocused();
+});
