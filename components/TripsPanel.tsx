@@ -26,6 +26,10 @@ import TripTimeline from "./trip/TripTimeline";
 import TripStopList from "./trip/TripStopList";
 import TripTips from "./trip/TripTips";
 import TripPolls from "./trip/TripPolls";
+import dynamic from "next/dynamic";
+
+// Hikâye çizimi yalnızca Paylaş sekmesinde gerekir; ayrı parçada yüklenir.
+const TripStory = dynamic(() => import("./share/TripStory"), { ssr: false });
 
 type Section = "info" | "crew" | "polls" | "journal" | "route" | "tips" | "weather" | "budget" | "list" | "docs" | "reminders" | "share";
 
@@ -333,7 +337,7 @@ export default function TripsPanel({
                 {open && (
                   <div className="pin-edit">
                     <div className="trip-sections" role="tablist" aria-label="Seyahat bölümleri">
-                      {SECTIONS.filter((x) => ((x.id !== "share" && x.id !== "crew" && x.id !== "polls") || owner) && (future || !PLAN_ONLY.has(x.id))).map((x) => (
+                      {SECTIONS.filter((x) => ((x.id !== "crew" && x.id !== "polls") || owner) && (future || !PLAN_ONLY.has(x.id))).map((x) => (
                         <button
                           key={x.id}
                           type="button"
@@ -567,16 +571,21 @@ export default function TripsPanel({
                       />
                     )}
                     {section === "tips" && <TripTips pins={ordered} spokenLanguages={spokenLanguages} homeCountry={homeCountry} />}
-                    {section === "share" &&
-                      owner &&
-                      (sharedBy ? (
-                        <p className="notice">
-                          Bu seyahat {sharedBy} tarafından seninle paylaşıldı. Yer, not, fotoğraf, bütçe ve listeyi birlikte düzenleyebilirsiniz;
-                          paylaşım ayarlarını seyahatin sahibi yönetir.
-                        </p>
-                      ) : (
-                        <TripShare trip={t} ownerId={owner.id} ownerName={owner.name} />
-                      ))}
+                    {section === "share" && (
+                      <div className="share">
+                        <TripStory title={t.title} dateText={formatRange(t)} days={days(t)} km={km} pins={ordered} />
+                        {!owner ? (
+                          <p className="notice">Bağlantıyla paylaşmak ya da birlikte düzenlemeye davet etmek için giriş yap.</p>
+                        ) : sharedBy ? (
+                          <p className="notice">
+                            Bu seyahat {sharedBy} tarafından seninle paylaşıldı. Yer, not, fotoğraf, bütçe ve listeyi birlikte düzenleyebilirsiniz;
+                            paylaşım ayarlarını seyahatin sahibi yönetir.
+                          </p>
+                        ) : (
+                          <TripShare trip={t} ownerId={owner.id} ownerName={owner.name} />
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </li>

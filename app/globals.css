@@ -1234,6 +1234,19 @@ button.link.danger-link { color: var(--danger); font-size: .8rem; align-self: fl
 .anim-result { display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .anim-video { width: 100%; max-height: 40vh; border-radius: 10px; background: #000; }
 
+/* ------------------------------------------------------------------
+   Seyahat hikâyesi (9:16 kareler)
+------------------------------------------------------------------ */
+.story-modal { width: min(420px, 100%); }
+.story-wait { text-align: center; padding: 40px 0; }
+.story-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 0; border-radius: 12px; background: #14213d; scrollbar-width: none; }
+.story-strip::-webkit-scrollbar { display: none; }
+.story-strip img { flex: 0 0 100%; width: 100%; aspect-ratio: 9 / 16; max-height: 64vh; object-fit: contain; scroll-snap-align: center; }
+.story-dots { display: flex; justify-content: center; gap: 8px; }
+.story-dots button { width: 10px; height: 10px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: var(--line); }
+.story-dots button.on { background: var(--accent, #e4572e); }
+.story-actions { justify-content: center; flex-wrap: wrap; }
+
 /* Seyahat içinde yerlerin günleri */
 .trip-pin-days li { align-items: center; }
 .trip-pin-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 2px; }

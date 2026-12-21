@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DARK_STYLE_URL, localizeLabels, STYLE_URL } from "../MapView";
 import { formatKm, MODE_ICONS } from "@/lib/route";
+import { fileSlug } from "@/lib/tripStory";
 import { buildAnimPlan, pointOnLeg, recordingMime, stateAt, type AnimPlan, type Vehicle } from "@/lib/routeAnimation";
 import type { Pin, Trip } from "@/lib/types";
 
@@ -242,18 +243,6 @@ function drawComposite(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, ti
   ctx.font = `400 ${2.2 * u}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
   ctx.fillText(ATTRIBUTION, W - 4 * u, H - 9 * u);
   ctx.globalAlpha = 1;
-}
-
-function fileSlug(s: string) {
-  const map: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", İ: "i" };
-  return (
-    s
-      .toLocaleLowerCase("tr")
-      .replace(/[çğıöşüİ]/g, (c) => map[c] ?? c)
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 40) || "seyahat"
-  );
 }
 
 /** Seyahatin rotası haritada uçak/araba simgesiyle oynatılır; istenirse video olarak kaydedilip paylaşılır. */
