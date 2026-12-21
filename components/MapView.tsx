@@ -387,7 +387,7 @@ function drawRoute(map: MLMap, route: RouteLine | null) {
       features.push({
         type: "Feature",
         properties: { air: route.flights[i - 1] ? 1 : 0 },
-        geometry: { type: "LineString", coordinates: [route.coords[i - 1], route.coords[i]] },
+        geometry: { type: "LineString", coordinates: route.paths?.[i - 1] ?? [route.coords[i - 1], route.coords[i]] },
       });
     }
   }

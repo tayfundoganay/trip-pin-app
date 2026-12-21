@@ -3,7 +3,7 @@ import { dreamKey } from "./dream";
 import type { DreamPlace } from "./profile";
 import type { ReadyTrip } from "./readyTrips";
 import type { RouteLine } from "./mapConfig";
-import { haversineKm, orderTripPins, tripRoute } from "./route";
+import { haversineKm, orderTripPins, tripRoute, type RouteLeg } from "./route";
 import { newId } from "./storage";
 import { dateOutsideTrip } from "./stays";
 import { isPlannedTrip } from "./tripComplete";
@@ -113,14 +113,14 @@ export function tripRouteLine(
   trip: Trip,
   pins: Pin[],
   home: HomePlace | null,
-): { route: RouteLine | null; routeOrder: Map<string, number> | undefined } {
+): { route: RouteLine | null; routeOrder: Map<string, number> | undefined; legs: RouteLeg[] } {
   const ordered = orderTripPins(trip, pins);
   // Rota ana şehirden (ya da seyahatte seçilen yerden) başlar ve orada biter.
   const { stops, summary } = tripRoute(trip, ordered, home);
-  if (stops.length < 2) return { route: null, routeOrder: undefined };
+  if (stops.length < 2) return { route: null, routeOrder: undefined, legs: [] };
   const line: RouteLine = {
     coords: stops.map((p) => [p.lng, p.lat]),
     flights: summary.legs.map((l) => l.mode === "flight"),
   };
-  return { route: line, routeOrder: new Map(ordered.map((p, i) => [p.id, i + 1])) };
+  return { route: line, routeOrder: new Map(ordered.map((p, i) => [p.id, i + 1])), legs: summary.legs };
 }

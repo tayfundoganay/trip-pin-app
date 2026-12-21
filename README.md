@@ -12,6 +12,12 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   - **Günlük (zaman çizelgesi):** yerler gün gün, notları ve fotoğraflarıyla
   - **Rota:** duraklar sırayla haritada çizgiyle bağlanır (numaralı pinler, uçuşlar kesikli), toplam km ve tahmini yol süresi;
     sıra tarihe göre gelir, ok tuşlarıyla değiştirilebilir; ulaşım otomatik (mesafeye göre), araba, toplu taşıma, yürüyüş veya uçak
+  - **Google Maps yol tarifi:** her bacakta "Yol tarifi ↗" bağlantısı bacağı Google Maps'te açar (araba, yürüyüş; tren, otobüs ve
+    toplu taşımada sefer ve aktarmalarla). Arka arkaya arabayla gidilen duraklar tek yol tarifinde açılır (bağlantı başına masaüstünde 9,
+    mobilde 3 ara durak; fazlası bölümlere ayrılır). Anahtar ve kota gerekmez
+  - **Gerçek yol çizgisi (`ROUTE_API_URL` ile açılır):** giriş yapılmışsa araba, otobüs ve yürüyüş bacakları haritada kuş uçuşu yerine
+    gerçek yoldan çizilir, mesafe ve süre gerçek yoldan gösterilir (🛣️). Yol `road-route` Edge Function'ında OpenRouteService'ten
+    alınır, her bacak bir kez sorulup cihazda saklanır. Tren ve uçak bacakları kavisli çizgi olarak kalır
   - **Bütçe:** planlanan bütçe ve kategorili harcama kalemleri; TL, USD ve EUR karışık girilebilir, toplamlar seçilen para biriminde
     güncel kurla gösterilir (Frankfurter: Avrupa Merkez Bankası/TCMB kurları, anahtarsız; kurlar 12 saat önbellekte tutulur)
   - **Liste:** bavul listesi ve yapılacaklar, önerilen maddelerle
@@ -157,6 +163,14 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
      (isteğe bağlı: `PLAN_DAILY_LIMIT` (varsayılan 5), `PLAN_GLOBAL_DAILY_LIMIT` (tüm kullanıcılar, varsayılan 200), `PLAN_MODEL` (varsayılan `claude-opus-5-5`), `PLAN_EFFORT` (`low`/`medium`/`high`, varsayılan `low`)).
    - Fonksiyon 6. adımdaki otomatik yayınla yüklenir (elle: `supabase functions deploy plan-trip --project-ref <proje-ref>`).
    - GitHub deposunun Actions değişkenlerine `PLAN_API_URL` = `https://<proje-ref>.supabase.co/functions/v1/plan-trip` ekle.
+8. Gerçek yol çizgisi için (isteğe bağlı; açılmazsa rota kuş uçuşu çizilir, Google Maps bağlantıları yine çalışır):
+   - OpenRouteService artık HeiGIT hesabıyla çalışıyor: [account.heigit.org/signup](https://account.heigit.org/signup) üzerinden ücretsiz hesap aç,
+     panelde anahtarı **Copy** düğmesiyle kopyala (yıldızlı görünen kısaltmayı değil). Fonksiyon `api.heigit.org` adresini kullanır.
+   - Anahtarı Supabase secret'ı olarak kaydet: `supabase secrets set ORS_API_KEY=<anahtar> --project-ref <proje-ref>`
+     (isteğe bağlı: `ROUTE_DAILY_LIMIT` (kullanıcı başına günlük istek, varsayılan 60), `ROUTE_GLOBAL_DAILY_LIMIT` (tüm kullanıcılar, varsayılan 150)).
+     Kota tabloları 7. adımdaki `014` ve `015` dosyalarıdır; yeni SQL gerekmez.
+   - Fonksiyon 6. adımdaki otomatik yayınla yüklenir (elle: `supabase functions deploy road-route --project-ref <proje-ref>`).
+   - GitHub deposunun Actions değişkenlerine `ROUTE_API_URL` = `https://<proje-ref>.supabase.co/functions/v1/road-route` ekle.
 
 > Supabase'in ücretsiz e-posta gönderimi saatte birkaç e-postayla sınırlıdır. Çok kullanıcı olacaksa
 > **Authentication → Emails → SMTP Settings** ile kendi e-posta servisini bağla ya da e-posta doğrulamasını kapat.
