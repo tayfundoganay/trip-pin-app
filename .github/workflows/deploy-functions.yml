@@ -56,5 +56,6 @@ jobs:
             # _shared gibi alt çizgiyle başlayan klasörler fonksiyon değil, ortak koddur.
             case "$name" in _*) continue ;; esac
             echo "Yükleniyor: $name"
-            supabase functions deploy "$name" --project-ref "$PROJECT_REF" --use-api
+            # CI terminal olmadığı için onay sorusunu --yes ile geçiyoruz.
+            supabase functions deploy "$name" --project-ref "$PROJECT_REF" --use-api --yes
           done
