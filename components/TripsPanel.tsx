@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatMoney, sumByCurrency, totalIn, tripBudget, tripExpenses, type Rates } from "@/lib/money";
 import { formatKm, orderTripPins, tripRoute } from "@/lib/route";
 import { countryName } from "@/lib/stats";
+import type { GeoResult } from "@/lib/geocode";
 import type { ReadyTrip } from "@/lib/readyTrips";
 import { countdownText, daysUntil, todayStr, tripStatus } from "@/lib/tripStatus";
 import { formatRange, tripDays, viewOf, type TripView } from "@/lib/tripView";
@@ -31,6 +32,8 @@ interface Props {
   onUpdate: (id: string, patch: Partial<Trip>) => void;
   onDelete: (id: string) => void;
   onLinkPin: (pinId: string, tripId: string | undefined) => void;
+  /** Aramadan seçilen yeri seyahate yeni durak olarak ekler. */
+  onAddPlace: (r: GeoResult, tripId: string) => void;
   /** Pinin seyahat içindeki tarihini değiştirmek için. */
   onUpdatePin: (pinId: string, patch: Partial<Pin>) => void;
   /** Profildeki ana şehir: rotalar aksi belirtilmedikçe buradan başlar ve burada biter. */
@@ -74,6 +77,7 @@ export default function TripsPanel({
   onUpdate,
   onDelete,
   onLinkPin,
+  onAddPlace,
   onUpdatePin,
   home = null,
   spokenLanguages,
@@ -328,6 +332,7 @@ export default function TripsPanel({
                         onUpdatePin={onUpdatePin}
                         onSelectPin={onSelectPin}
                         onLinkPin={onLinkPin}
+                        onAddPlace={(r) => onAddPlace(r, t.id)}
                         onMarkVisited={() => onMarkVisited(t.id)}
                         onPlan={(start, end) => onPlan(t.id, start, end)}
                         onComplete={() => onComplete(t.id)}
