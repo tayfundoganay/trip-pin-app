@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { CATEGORY_BY_ID } from "@/lib/categories";
 import type { GeoResult } from "@/lib/geocode";
 import type { PinStatus } from "@/lib/types";
@@ -19,9 +20,33 @@ interface Props {
 /** Haritanın üstündeki arama: yeri bulur, haritayı oraya götürür, tek dokunuşla pin bırakır. */
 export default function MapSearch({ selected, onSelect, onPin, onActivate, wishOnly = false }: Props) {
   const cat = selected?.category ? CATEGORY_BY_ID.get(selected.category) : undefined;
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  // Klavye: "/" haritada aramaya odaklanır, Esc açık yer kartını kapatır.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+      if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector(".modal-backdrop")) {
+        const input = boxRef.current?.querySelector("input");
+        if (!input) return;
+        e.preventDefault();
+        input.focus();
+        input.select();
+      } else if (e.key === "Escape" && selected && !document.querySelector(".modal-backdrop")) {
+        onSelect(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected, onSelect]);
+
   return (
-    <div className="map-search" onFocusCapture={onActivate}>
+    <div className="map-search" ref={boxRef} onFocusCapture={onActivate}>
       <PlaceSearch placeholder="🔍 Haritada ara: şehir, ülke, yer…" onSelect={onSelect} />
+      <kbd className="kbd-hint" title="Aramaya odaklanmak için / tuşuna bas" aria-hidden>
+        /
+      </kbd>
       {selected && (
         <div className="map-search-card" role="dialog" aria-label={`${selected.name} için pin`}>
           <div className="msc-head">

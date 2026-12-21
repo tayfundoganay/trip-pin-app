@@ -353,11 +353,45 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     pinSetterFor(id)((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   };
 
+  // Silinen pin birkaç saniye "Geri al" ile geri getirilebilir; fotoğrafları süre dolunca silinir.
+  const [undoPin, setUndoPin] = useState<{ pin: Pin; index: number; shared: boolean } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishUndo = useCallback((u: { pin: Pin } | null) => {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = null;
+    if (u?.pin.photos?.length) removePhotos(u.pin.photos).catch(() => {});
+    setUndoPin(null);
+  }, []);
   const deletePin = (id: string) => {
     const pin = allPins.find((p) => p.id === id);
+    const isShared = shared.pins.some((p) => p.id === id);
+    const list = isShared ? shared.pins : pins;
     pinSetterFor(id)((ps) => ps.filter((p) => p.id !== id));
     setSelectedPinId(null);
-    if (pin?.photos?.length) removePhotos(pin.photos).catch(() => {});
+    if (!pin) return;
+    // Önceki geri alma süresi bitmeden yeni pin silinirse öncekinin silinmesi kesinleşir.
+    finishUndo(undoPin);
+    const u = { pin, index: list.findIndex((p) => p.id === id), shared: isShared };
+    setUndoPin(u);
+    undoTimer.current = setTimeout(() => finishUndo(u), 7000);
+  };
+  // Sayfa kapanırken bekleyen silme kesinleşir (fotoğraflar depoda sahipsiz kalmasın).
+  useEffect(() => {
+    if (!undoPin) return;
+    const onHide = () => finishUndo(undoPin);
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+  }, [undoPin, finishUndo]);
+  const restorePin = () => {
+    if (!undoPin) return;
+    const { pin, index, shared: isShared } = undoPin;
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = null;
+    (isShared ? shared.setPins : setPins)((ps) =>
+      ps.some((p) => p.id === pin.id) ? ps : [...ps.slice(0, Math.max(index, 0)), pin, ...ps.slice(Math.max(index, 0))],
+    );
+    setUndoPin(null);
+    setSelectedPinId(pin.id);
   };
 
   const selectPin = (id: string | null) => {
@@ -615,6 +649,19 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           />
         </section>
       </main>
+      {undoPin && (
+        <div className="undo-toast" role="status">
+          <span>
+            <strong>{undoPin.pin.name}</strong> silindi
+          </span>
+          <button type="button" onClick={restorePin}>
+            Geri al
+          </button>
+          <button type="button" className="undo-close" onClick={() => finishUndo(undoPin)} aria-label="Kapat">
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }

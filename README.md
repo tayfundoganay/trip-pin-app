@@ -6,6 +6,10 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 
 - **Harita:** MapLibre GL + OpenFreeMap (OpenStreetMap verisi, API anahtarı gerekmez)
 - **Pinler:** "Gittim" / "Gitmek istiyorum" pinleri, yer arama (Nominatim; seçilen yer "Pin eklensin mi?" kartında Gittim / Gitmek istiyorum ile onaylanınca eklenir) veya haritada bir yere dokunup çıkan karttan ekleme (dokunmak tek başına pin bırakmaz), tarih ve not
+- **Pin listesi kolaylıkları:** 6 ve üzeri pinde "Pinlerimde ara" kutusu (ad, ülke ve nota göre, Türkçe karakterlere duyarsız);
+  Tümü / Gezdiklerim / Gidilecekler düğmelerinde sayılar; "gezilen yer" ve "gidilecek" sayaçlarına dokununca liste o duruma süzülür.
+  Silinen pin 7 saniye boyunca alttaki bildirimden "Geri al" ile geri getirilir (fotoğrafları süre dolunca silinir)
+- **Klavye kısayolları:** masaüstünde `/` haritadaki arama kutusuna odaklanır, `Esc` açık yer kartını ya da pin aramasını kapatır
 - **Seyahat günlüğü:** her seyahat ayrı kayıt (başlık, tarih aralığı, günlük notu, harcama). Pinler seyahate bağlanır;
   bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir.
   Yeni seyahat ekleme ve Bilgi bölümündeki "✏️ Düzenle" ekranda açılır pencerede açılır (telefonda alttan gelen sayfa);
