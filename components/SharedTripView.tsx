@@ -6,7 +6,7 @@ import { formatKm, formatHours, legMode, orderTripPins, routeSummary } from "@/l
 import { fetchSharedTrip, type PublicTrip } from "@/lib/sharing";
 import { useTheme } from "@/lib/theme";
 import { countryName, visitedCountryCodes } from "@/lib/stats";
-import { formatRange } from "./TripsPanel";
+import { formatRange } from "@/lib/tripView";
 import TripTimeline from "./trip/TripTimeline";
 import type { FocusTarget, RouteLine } from "@/lib/mapConfig";
 
