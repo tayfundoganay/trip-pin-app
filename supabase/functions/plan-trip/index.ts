@@ -3,14 +3,17 @@
 //
 // Akış:
 //   1. Giriş zorunlu: kimlik oturum anahtarından doğrulanır.
-//   2. Günlük kota: ai_quota_take() (014_ai_usage.sql) kullanıcının o günkü hakkından bir tane düşer.
+//   2. Günlük kota (A4): kullanıcının o günkü hakkından ve tüm kullanıcıların ortak günlük hakkından
+//      birer tane düşülür (_shared/quota.ts, 014_ai_usage.sql ve 015_rate_limits.sql).
 //   3. Claude, PLAN_SCHEMA'ya uyan JSON döndürür; validatePlan() değerleri ayrıca denetler.
 //   4. Bir hata olursa düşülen hak geri verilir.
 //
 // Ayarlar (Supabase secrets, isteğe bağlı olanların varsayılanı parantezde):
-//   ANTHROPIC_API_KEY (zorunlu), PLAN_DAILY_LIMIT (5), PLAN_MODEL (claude-opus-5-5), PLAN_EFFORT (low)
+//   ANTHROPIC_API_KEY (zorunlu), PLAN_DAILY_LIMIT (5), PLAN_GLOBAL_DAILY_LIMIT (200),
+//   PLAN_MODEL (claude-opus-5-5), PLAN_EFFORT (low)
 import Anthropic from "npm:@anthropic-ai/sdk@1.22.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { envLimit, takeDailyQuota } from "../_shared/quota.ts";
 import { buildUserPrompt, parseInput, PLAN_SCHEMA, SYSTEM_PROMPT, validatePlan } from "./plan.ts";
 
 const KIND = "plan-trip";
@@ -35,7 +38,8 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!url || !serviceKey || !apiKey) return json({ error: "Rota servisi henüz ayarlanmadı." }, 500);
-  const dailyLimit = Math.max(1, Number(Deno.env.get("PLAN_DAILY_LIMIT")) || 5);
+  const dailyLimit = envLimit("PLAN_DAILY_LIMIT", 5);
+  const globalLimit = envLimit("PLAN_GLOBAL_DAILY_LIMIT", 200);
   const model = Deno.env.get("PLAN_MODEL") || "claude-opus-5-5";
   const effortEnv = Deno.env.get("PLAN_EFFORT");
   const effort: Effort = effortEnv === "medium" || effortEnv === "high" ? effortEnv : "low";
@@ -57,19 +61,18 @@ Deno.serve(async (req) => {
   const input = parseInput(body);
   if (typeof input === "string") return json({ error: input }, 400);
 
-  const { data: used, error: quotaError } = await admin.rpc("ai_quota_take", {
-    p_user: uid,
-    p_kind: KIND,
-    p_limit: dailyLimit,
-  });
-  if (quotaError) {
-    console.error("plan-trip kota", quotaError);
+  const quota = await takeDailyQuota(admin, uid, KIND, dailyLimit, globalLimit);
+  if (!quota.ok) {
+    if (quota.reason === "user") {
+      return json({ error: `Bugünkü ${dailyLimit} rota hakkını kullandın. Yarın tekrar deneyebilirsin.` }, 429);
+    }
+    if (quota.reason === "global") {
+      return json({ error: "Rota servisi bugünlük çok yoğun. Yarın tekrar deneyebilirsin." }, 503);
+    }
+    console.error("plan-trip kota", quota.error);
     return json({ error: "Rota servisi henüz ayarlanmadı (kota tablosu yok)." }, 500);
   }
-  if (typeof used !== "number" || used < 0) {
-    return json({ error: `Bugünkü ${dailyLimit} rota hakkını kullandın. Yarın tekrar deneyebilirsin.` }, 429);
-  }
-  const refund = () => admin.rpc("ai_quota_refund", { p_user: uid, p_kind: KIND });
+  const { refund } = quota;
 
   try {
     const client = new Anthropic({ apiKey });
@@ -93,7 +96,7 @@ Deno.serve(async (req) => {
     const plan = validatePlan(JSON.parse(text), input.days);
     if (typeof plan === "string") throw new Error(plan);
 
-    return json({ plan, remaining: Math.max(0, dailyLimit - used) });
+    return json({ plan, remaining: quota.remaining });
   } catch (e) {
     await refund();
     console.error("plan-trip", uid, e);

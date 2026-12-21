@@ -341,7 +341,12 @@ export function useSharedTrips(userId: string | null) {
   return { trips, setTrips, pins, setPins, ownerOf, ownerNames, leave, reload, error, clearError };
 }
 
-export type AddFriendResult = { status: "added" | "not_found" | "not_friend"; name?: string | null };
+export type AddFriendResult = {
+  status: "added" | "not_found" | "not_friend" | "rate_limited";
+  name?: string | null;
+  /** rate_limited: günlük ekleme hakkı (bkz. 015_rate_limits.sql). */
+  limit?: number;
+};
 
 /** Arkadaşlar listesindeki birini davet bağlantısı olmadan seyahate ortak yapar (bkz. 007_trip_friends.sql). */
 export async function addTripFriend(tripId: string, friendId: string): Promise<AddFriendResult> {
