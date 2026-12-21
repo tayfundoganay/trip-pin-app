@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatMoney, sumByCurrency, totalIn, tripBudget, tripExpenses, type Rates } from "@/lib/money";
 import { formatKm, orderTripPins, tripRoute } from "@/lib/route";
 import { countryName } from "@/lib/stats";
@@ -13,8 +13,10 @@ import { useTripPeople } from "@/lib/sharing";
 import { sortTrips, type SortBy } from "@/lib/sorting";
 import SortSelect from "./SortSelect";
 import { useLocalStorage } from "@/lib/storage";
+import { newTripFor } from "@/lib/tripActions";
 import TripDetail, { PLAN_ONLY, type Section } from "./trip/TripDetail";
 import TripInfo from "./trip/TripInfo";
+import TripFormModal, { type TripFields } from "./trip/TripFormModal";
 
 interface Props {
   view: TripView;
@@ -24,7 +26,8 @@ interface Props {
   pins: Pin[];
   openTripId: string | null;
   onOpen: (id: string | null) => void;
-  onCreate: () => void;
+  /** Açılır penceredeki formdan yeni seyahat oluşturur. */
+  onCreate: (fields: TripFields) => void;
   onUpdate: (id: string, patch: Partial<Trip>) => void;
   onDelete: (id: string) => void;
   onLinkPin: (pinId: string, tripId: string | undefined) => void;
@@ -96,6 +99,9 @@ export default function TripsPanel({
   const [planStart, setPlanStart] = useState("");
   const [planEnd, setPlanEnd] = useState("");
   const [planning, setPlanning] = useState(false);
+  /** Açık form: yeni seyahat ya da düzenlenen seyahatin id'si. */
+  const [form, setForm] = useState<{ mode: "create"; draft: Trip } | { mode: "edit"; id: string } | null>(null);
+  const closeForm = useCallback(() => setForm(null), []);
   useEffect(() => {
     setSection("info");
     setPlanning(false);
@@ -227,7 +233,7 @@ export default function TripsPanel({
         </div>
       </div>
 
-      <button type="button" className="primary" onClick={onCreate}>
+      <button type="button" className="primary" onClick={() => setForm({ mode: "create", draft: newTripFor(view) })}>
         {dream ? "+ Yeni hayal seyahati ekle" : upcoming ? "+ Yeni seyahat planla" : "+ Yeni seyahat ekle"}
       </button>
 
@@ -327,6 +333,7 @@ export default function TripsPanel({
                         onComplete={() => onComplete(t.id)}
                         onLeave={() => onLeave(t.id)}
                         onDelete={() => remove(t)}
+                        onEdit={() => setForm({ mode: "edit", id: t.id })}
                       />
                     }
                   />
@@ -339,6 +346,39 @@ export default function TripsPanel({
       )}
         </>
       )}
+
+      {form && (() => {
+        const editing = form.mode === "edit" ? allTrips.find((t) => t.id === form.id) : undefined;
+        // Yeni seyahat bulunduğun sekmenin varsayılanlarıyla başlar (ör. Yaklaşan'da bir hafta sonrası).
+        const base = editing ?? (form.mode === "create" ? form.draft : null);
+        if (!base) return null;
+        const baseView = viewOf(base, today);
+        const isFuture = baseView === "dream" || baseView === "upcoming";
+        return (
+          <TripFormModal
+            key={editing?.id ?? "new"}
+            mode={form.mode}
+            heading={
+              editing
+                ? "Seyahati düzenle"
+                : dream
+                  ? "Yeni hayal seyahati"
+                  : upcoming
+                    ? "Yeni seyahat planla"
+                    : "Yeni seyahat ekle"
+            }
+            initial={{ title: base.title, startDate: base.startDate, endDate: base.endDate, notes: base.notes }}
+            future={isFuture}
+            journal={!isFuture || tripStatus(base, today) === "ongoing"}
+            onClose={closeForm}
+            onSave={(fields) => {
+              if (editing) onUpdate(editing.id, fields);
+              else onCreate(fields);
+              setForm(null);
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }

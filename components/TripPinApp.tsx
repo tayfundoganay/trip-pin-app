@@ -220,8 +220,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     if (msg) setNotice(msg);
   }, [dataReady, trips, pins, setTrips, setPins, user]);
 
-  const createTrip = () => {
-    const trip = newTripFor(tripView);
+  const createTrip = (fields: Partial<Trip>) => {
+    const trip = { ...newTripFor(tripView), ...fields };
     setTrips((ts) => [...ts, trip]);
     setTripFilterState(trip.id);
   };

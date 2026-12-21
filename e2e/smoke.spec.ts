@@ -25,6 +25,10 @@ test("giriş yapmadan pin ekle, seyahat oluştur, rota bölümünü aç", async 
   // 2) Seyahat oluştur.
   await tabs.getByRole("button", { name: /Seyahatlerim/ }).click();
   await page.getByRole("button", { name: "+ Yeni seyahat ekle" }).click();
+  const form = page.getByRole("dialog", { name: "Yeni seyahat ekle" });
+  await expect(form).toBeVisible();
+  await form.getByRole("button", { name: "Seyahati ekle" }).click();
+  await expect(form).toBeHidden();
   await expect(page.locator(".trip-row", { hasText: "Yeni seyahat" })).toBeVisible();
 
   // 3) Rota bölümü açılır.
