@@ -51,7 +51,8 @@ export default function PinsPanel({
   onCategoryFilter,
 }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
-  const [newStatus, setNewStatus] = useState<PinStatus>("visited");
+  // Aramada seçilen ama henüz pinlenmemiş yer: kullanıcı onaylayınca eklenir.
+  const [pending, setPending] = useState<GeoResult | null>(null);
   const [sortBy, setSortBy] = useLocalStorage<SortBy>("tripPin.pinSort.v1", "date");
   const tripsById = useMemo(() => new Map(trips.map((t) => [t.id, t])), [trips]);
   // Seçili seyahat henüz yapılmadıysa yeni yer yalnızca "gidilecek" olarak eklenir.
@@ -81,6 +82,12 @@ export default function PinsPanel({
     sortBy,
   );
 
+  const add = (status: PinStatus) => {
+    if (!pending) return;
+    onAdd(pending, wishOnly ? "wishlist" : status);
+    setPending(null);
+  };
+
   return (
     <div className="panel">
       <div className="stats">
@@ -99,19 +106,48 @@ export default function PinsPanel({
       </div>
 
       <div className="add-box">
-        {wishOnly ? (
+        {wishOnly && (
           <p className="hint">Bu seyahate henüz gitmedin: eklediğin yerler &quot;gidilecek&quot; olarak kalır, seyahat bitince kendiliğinden &quot;Gittim&quot; pinlerine geçer.</p>
-        ) : (
-          <div className="segmented" role="radiogroup" aria-label="Yeni pin türü">
-            <button type="button" className={newStatus === "visited" ? "on" : ""} onClick={() => setNewStatus("visited")}>
-              Gittim
-            </button>
-            <button type="button" className={newStatus === "wishlist" ? "on" : ""} onClick={() => setNewStatus("wishlist")}>
-              Gitmek istiyorum
+        )}
+        <PlaceSearch onSelect={setPending} />
+        {pending && (
+          <div className="map-search-card pin-confirm" role="dialog" aria-label={`${pending.name} pin olarak eklensin mi?`}>
+            <div className="msc-head">
+              <div className="msc-title">
+                <span className="pin-confirm-q">Pin eklensin mi?</span>
+                <strong>
+                  {pending.category && CATEGORY_BY_ID.get(pending.category) && (
+                    <span aria-hidden>{CATEGORY_BY_ID.get(pending.category)!.emoji} </span>
+                  )}
+                  {pending.name}
+                </strong>
+                <small className="muted">{pending.displayName}</small>
+              </div>
+              <button type="button" className="msc-close" onClick={() => setPending(null)} aria-label="Vazgeç">
+                ✕
+              </button>
+            </div>
+            <div className="msc-actions">
+              {wishOnly ? (
+                <button type="button" className="msc-pin wishlist" onClick={() => add("wishlist")}>
+                  ⭐ Gidilecek yer olarak ekle
+                </button>
+              ) : (
+                <>
+                  <button type="button" className="msc-pin visited" onClick={() => add("visited")}>
+                    📍 Gittim
+                  </button>
+                  <button type="button" className="msc-pin wishlist" onClick={() => add("wishlist")}>
+                    ⭐ Gitmek istiyorum
+                  </button>
+                </>
+              )}
+            </div>
+            <button type="button" className="link pin-confirm-cancel" onClick={() => setPending(null)}>
+              Vazgeç
             </button>
           </div>
         )}
-        <PlaceSearch onSelect={(r) => onAdd(r, wishOnly ? "wishlist" : newStatus)} />
         <p className="hint">İpucu: Haritanın üstündeki arama kutusunu da kullanabilir ya da haritada bir yere dokunup çıkan karttan pin ekleyebilirsin.</p>
       </div>
 

@@ -16,10 +16,14 @@ test("giriş yapmadan pin ekle, seyahat oluştur, rota bölümünü aç", async 
   const tabs = page.locator("nav.tabs");
   await expect(tabs.getByRole("button", { name: /Pinlerim/ })).toBeVisible();
 
-  // 1) Pin ekle: "Gittim" seçili, arama kutusuna şehir yaz, sonuçtan seç.
-  await page.getByRole("button", { name: "Gittim", exact: true }).click();
+  // 1) Pin ekle: arama kutusuna şehir yaz, sonuçtan seç, onay kartında "Gittim" de.
   await page.getByRole("searchbox", { name: /Şehir, ülke veya yer ara/ }).fill("Roma");
   await page.locator(".search-results button", { hasText: "Roma" }).first().click();
+  const confirm = page.locator(".pin-confirm");
+  await expect(confirm).toContainText("Pin eklensin mi?");
+  await expect(page.locator(".pin-row", { hasText: "Roma" })).toHaveCount(0);
+  await confirm.getByRole("button", { name: /Gittim/ }).click();
+  await expect(confirm).toHaveCount(0);
   await expect(page.locator(".pin-row", { hasText: "Roma" })).toBeVisible();
 
   // 2) Seyahat oluştur.
