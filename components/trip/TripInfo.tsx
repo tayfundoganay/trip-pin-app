@@ -1,8 +1,10 @@
 "use client";
 
+import type { GeoResult } from "@/lib/geocode";
 import type { TripStatus } from "@/lib/tripStatus";
 import { formatRange } from "@/lib/tripView";
 import type { Pin, Trip } from "@/lib/types";
+import PlaceSearch from "../PlaceSearch";
 import TripPrep from "./TripPrep";
 import TripStopList from "./TripStopList";
 
@@ -35,6 +37,8 @@ interface Props {
   onUpdatePin: (pinId: string, patch: Partial<Pin>) => void;
   onSelectPin: (id: string) => void;
   onLinkPin: (pinId: string, tripId: string | undefined) => void;
+  /** Aramadan seçilen yeri (henüz pini olmasa da) seyahate durak olarak ekler. */
+  onAddPlace: (r: GeoResult) => void;
   onMarkVisited: () => void;
   onPlan: (startDate: string, endDate?: string) => void;
   onComplete: () => void;
@@ -69,6 +73,7 @@ export default function TripInfo({
   onUpdatePin,
   onSelectPin,
   onLinkPin,
+  onAddPlace,
   onMarkVisited,
   onPlan,
   onComplete,
@@ -176,7 +181,8 @@ export default function TripInfo({
         )}
         {tripPins.length === 0 && (
           <small className="muted">
-            {unlinked.length > 0 ? "Aşağıdan bir pin seç ya da bu" : "Bu"} seyahat açıkken haritada bir yere dokunup çıkan karttan yeni yer ekle.
+            Aşağıdaki aramadan gideceğin şehri ya da yeri bul{unlinked.length > 0 ? ", mevcut bir pini bağla" : ""} ya da haritada bir
+            yere dokunup çıkan karttan ekle.
           </small>
         )}
         {ordered.length > 1 && (t.startDate || t.endDate) && (
@@ -194,6 +200,12 @@ export default function TripInfo({
           onSelectPin={onSelectPin}
           onUnlink={(id) => onLinkPin(id, undefined)}
         />
+        <div className="trip-add-place">
+          <PlaceSearch
+            placeholder={future ? "+ Gidilecek yer ara ve ekle…" : "+ Gidilen yer ara ve ekle…"}
+            onSelect={onAddPlace}
+          />
+        </div>
         {unlinked.length > 0 && (
           <div className="link-pin">
             <select value={linkPick} onChange={(e) => setLinkPick(e.target.value)}>

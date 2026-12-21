@@ -1,5 +1,6 @@
 import { COUNTRIES } from "./countries";
 import { dreamKey } from "./dream";
+import type { GeoResult } from "./geocode";
 import type { DreamPlace } from "./profile";
 import type { ReadyTrip } from "./readyTrips";
 import type { RouteLine } from "./mapConfig";
@@ -106,6 +107,34 @@ export function linkPinIn(ps: Pin[], pinId: string, tid: string | undefined, tri
     return [...ps, copy];
   }
   return ps.map((p) => (p.id === pinId ? { ...p, tripId: tid, visitedOn: tid ? date : p.visitedOn } : p));
+}
+
+/**
+ * Aramadan seçilen yeri seyahate yeni durak olarak ekler. Planlanan (yaklaşan ya da hayal) seyahatte yer "gidilecek",
+ * gerçekleşmiş seyahatte "gittim" olur. Aynı yer (1 km içinde, aynı durumda) seyahatsiz bir pin olarak zaten varsa yenisi
+ * eklenmez, o pin bağlanır; seyahatte zaten varsa hiçbir şey değişmez. Dönen `pinId` eklenen ya da bağlanan pindir.
+ */
+export function addPlaceIn(ps: Pin[], r: GeoResult, trip: Trip, today = todayStr()): { pins: Pin[]; pinId: string; added: boolean } {
+  const status = isPlannedTrip(trip, today) ? ("wishlist" as const) : ("visited" as const);
+  const near = (p: Pin) => haversineKm(p, r) <= 1;
+  const inTrip = ps.find((p) => p.tripId === trip.id && near(p));
+  if (inTrip) return { pins: ps, pinId: inTrip.id, added: false };
+  const free = ps.find((p) => !p.tripId && p.status === status && near(p));
+  if (free) return { pins: ps.map((p) => (p.id === free.id ? { ...p, tripId: trip.id } : p)), pinId: free.id, added: true };
+  const pin: Pin = {
+    id: newId(),
+    name: r.name,
+    ...(r.nameEn ? { nameEn: r.nameEn } : {}),
+    lat: r.lat,
+    lng: r.lng,
+    status,
+    ...(r.category ? { category: r.category } : {}),
+    country: r.country,
+    countryCode: r.countryCode,
+    tripId: trip.id,
+    createdAt: new Date().toISOString(),
+  };
+  return { pins: [...ps, pin], pinId: pin.id, added: true };
 }
 
 /** Seyahatin haritadaki rota çizgisi ve durak numaraları; iki duraktan azsa çizgi yok. */

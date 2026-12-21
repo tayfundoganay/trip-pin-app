@@ -33,7 +33,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - **Hayalimdeki seyahatler:** gitmek istediğin seyahatler ayrı listede (planlanan tarih, bütçe, gidilecek yerler);
   gidince "Bu seyahate gittim" ile gerçekleşmiş seyahate çevrilir, bağlı yerler "Gittim" olur
 - **Yaklaşan seyahatte gidilecek yerler:** henüz yapılmamış (yaklaşan ya da hayal) seyahate yalnızca "gidilecek" yer eklenir,
-  gidilmemiş yer "Gittim" pini olup istatistiğe girmez. Gidilmiş bir pin bağlanırsa anısı yerinde kalır, seyahate gidilecek kopyası eklenir.
+  gidilmemiş yer "Gittim" pini olup istatistiğe girmez. Henüz pini olmayan yer, seyahatin Bilgi bölümündeki "+ Gidilecek yer ara ve ekle"
+  kutusundan doğrudan seyahate eklenir (aynı yerde seyahatsiz bir "gidilecek" pini varsa yenisi açılmaz, o bağlanır). Gidilmiş bir pin bağlanırsa anısı yerinde kalır, seyahate gidilecek kopyası eklenir.
   Seyahatin tarihi geçince bağlı yerler kendiliğinden "Gittim" pinlerine geçer; kaç yere ilk kez gidildiği bildirilir
 - **Hazır rotalar:** 10 hazır seyahat kartı (İstanbul, Kapadokya, Ege, Roma, Paris, Barselona, Amsterdam, Prag, Londra, Tokyo–Kyoto);
   gün gün duraklar haritada önizlenir, tek dokunuşla hayallere eklenir (`lib/readyTrips.ts`)
