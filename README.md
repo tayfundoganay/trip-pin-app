@@ -140,7 +140,11 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 5. GitHub deposunda **Settings → Secrets and variables → Actions → Variables** bölümüne ekle:
    `SUPABASE_URL` ve `SUPABASE_KEY`. Sonraki yayında giriş ekranı açılır.
    Yerelde aynı değerleri `.env.local` dosyasına `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_KEY` olarak yaz.
-6. "Hesabımı sil" için Edge Function'ı yayınla (Supabase CLI ile, depo kökünde):
+6. Edge Function'ların otomatik yayınlanması için bir kez: Supabase'de **Account → Access Tokens** bölümünden bir token oluştur,
+   GitHub deposunda **Settings → Secrets and variables → Actions → Secrets** bölümüne `SUPABASE_ACCESS_TOKEN` adıyla ekle.
+   Bundan sonra `supabase/functions` altında değişiklik main'e birleştiğinde fonksiyonlar
+   ([`deploy-functions.yml`](.github/workflows/deploy-functions.yml) ile) kendiliğinden yüklenir; Actions sekmesinden elle de çalıştırılabilir.
+   Elle yüklemek istersen (Supabase CLI ile, depo kökünde):
    `supabase functions deploy delete-account --project-ref <proje-ref>`.
    `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` Supabase tarafından otomatik verilir; service role anahtarı hiçbir zaman depoya
    ya da `NEXT_PUBLIC_*` değişkenine yazılmaz.
@@ -151,7 +155,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
    - [console.anthropic.com](https://console.anthropic.com) üzerinden bir Claude API anahtarı al ve Supabase secret'ı olarak kaydet:
      `supabase secrets set ANTHROPIC_API_KEY=<anahtar> --project-ref <proje-ref>`
      (isteğe bağlı: `PLAN_DAILY_LIMIT` (varsayılan 5), `PLAN_GLOBAL_DAILY_LIMIT` (tüm kullanıcılar, varsayılan 200), `PLAN_MODEL` (varsayılan `claude-opus-5-5`), `PLAN_EFFORT` (`low`/`medium`/`high`, varsayılan `low`)).
-   - Fonksiyonu yayınla: `supabase functions deploy plan-trip --project-ref <proje-ref>`.
+   - Fonksiyon 6. adımdaki otomatik yayınla yüklenir (elle: `supabase functions deploy plan-trip --project-ref <proje-ref>`).
    - GitHub deposunun Actions değişkenlerine `PLAN_API_URL` = `https://<proje-ref>.supabase.co/functions/v1/plan-trip` ekle.
 
 > Supabase'in ücretsiz e-posta gönderimi saatte birkaç e-postayla sınırlıdır. Çok kullanıcı olacaksa
@@ -179,5 +183,8 @@ pin ekler, seyahat oluşturur ve seyahatin Rota bölümünün açıldığını d
 
 `main` dalına her push'ta GitHub Actions uygulamayı derleyip GitHub Pages'e yayınlar
 (`.github/workflows/deploy-pages.yml`). Adres: `https://<kullanıcı>.github.io/trip-pin-app/`
+
+`supabase/functions` altında değişiklik içeren her birleştirmede Edge Function'lar da Supabase'e yüklenir
+(`.github/workflows/deploy-functions.yml`, `SUPABASE_ACCESS_TOKEN` secret'ı gerekir).
 
 Teknolojiler: Next.js (statik export), React, TypeScript, MapLibre GL.
