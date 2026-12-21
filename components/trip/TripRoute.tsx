@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { countryName } from "@/lib/stats";
 import {
   dayTripBases,
@@ -21,6 +21,8 @@ import {
   tripRoute,
   HOME_START_ID,
 } from "@/lib/route";
+import { drivingParts, legDirectionsUrl, MAX_WAYPOINTS_DESKTOP, MAX_WAYPOINTS_MOBILE } from "@/lib/googleMaps";
+import { useRoadRoutes, type RoadInfo } from "@/lib/roadRoute";
 import { stayLabel, tripStays } from "@/lib/stays";
 import { useDragSort } from "@/lib/useDragSort";
 import DayTripSelect from "./DayTripSelect";
@@ -106,21 +108,38 @@ function RouteLeg({
   trip,
   leg,
   mode,
+  road,
   onSetMode,
 }: {
   trip: Trip;
   leg: RouteLegT;
   mode: TravelMode;
+  /** Bacağın gerçek yolu (varsa): mesafe ve süre tahmin yerine buradan gösterilir. */
+  road: RoadInfo | null;
   onSetMode: (toId: string, m: LegMode | "") => void;
 }) {
   const homeOff = trip.homeKmOff && (isHomeStop(leg.from) || isHomeStop(leg.to)) ? " (toplama katılmıyor)" : "";
+  const gmaps = legDirectionsUrl(leg);
+  const distance = road ? (
+    <span title="Gerçek yol üzerinden mesafe ve süre">
+      🛣️ {formatKm(road.km)} · {formatHours(road.hours)}
+    </span>
+  ) : (
+    <span>
+      {formatKm(leg.km)} · ~{formatHours(leg.hours)}
+    </span>
+  );
+  const link = gmaps && (
+    <a className="route-gmaps" href={gmaps} target="_blank" rel="noopener noreferrer" title="Bu bacağın yol tarifini Google Maps'te aç">
+      Yol tarifi ↗
+    </a>
+  );
   if (isBackStop(leg.to)) {
     return (
       <div className="route-leg">
         <span className="route-leg-mode">{MODE_ICONS[leg.mode]} dönüş</span>
-        <span>
-          {formatKm(leg.km)} · ~{formatHours(leg.hours)}
-        </span>
+        {distance}
+        {link}
       </div>
     );
   }
@@ -141,10 +160,9 @@ function RouteLeg({
           </option>
         ))}
       </select>
-      <span>
-        {formatKm(leg.km)} · ~{formatHours(leg.hours)}
-        {homeOff}
-      </span>
+      {distance}
+      {homeOff && <span>{homeOff.trim()}</span>}
+      {link}
     </div>
   );
 }
@@ -154,7 +172,17 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
   const mode = trip.travelMode ?? "auto";
   const drag = useDragSort(pins, (ids) => onUpdate({ pinOrder: ids }));
   const view = drag.view;
-  const { stops, summary, km, hours } = tripRoute(trip, view, home);
+  const { stops, summary } = tripRoute(trip, view, home);
+  const roadFor = useRoadRoutes(summary.legs);
+  // Toplam: gerçek yolu bilinen bacaklarda onun mesafe ve süresi, diğerlerinde tahmin.
+  const counted = trip.homeKmOff ? summary.legs.filter((l) => !isHomeStop(l.from) && !isHomeStop(l.to)) : summary.legs;
+  const km = counted.reduce((s, l) => s + (roadFor(l)?.km ?? l.km), 0);
+  const hours = counted.reduce((s, l) => s + (roadFor(l)?.hours ?? l.hours), 0);
+  const anyRoad = summary.legs.some((l) => roadFor(l));
+  // Google Maps mobilde bir bağlantıda 3, diğerlerinde 9 ara durak kabul eder.
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => setCoarse(window.matchMedia("(pointer: coarse)").matches), []);
+  const parts = drivingParts(summary.legs, coarse ? MAX_WAYPOINTS_MOBILE : MAX_WAYPOINTS_DESKTOP);
   const stays = tripStays(trip, view);
   const bases = dayTripBases(trip, view);
   const baseCandidates = view.filter((p) => !bases.has(p.id));
@@ -217,6 +245,15 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
       <button type="button" className="primary route-play" onClick={() => setPlaying(true)}>
         🎬 Rotayı oynat, video olarak paylaş
       </button>
+      {parts.length > 0 && (
+        <div className="route-gmaps-parts">
+          {parts.map((part, i) => (
+            <a key={part.url} className="route-gmaps-part" href={part.url} target="_blank" rel="noopener noreferrer">
+              🗺️ {parts.length > 1 ? `Arabalı bölüm ${i + 1}: ${part.from} → ${part.to}` : "Arabalı rotayı Google Maps'te aç"} ↗
+            </a>
+          ))}
+        </div>
+      )}
       {playing && <RouteAnimation trip={trip} pins={stops} dateText={dateRange(trip)} onClose={() => setPlaying(false)} />}
       {endPickers}
       {hasHome && (
@@ -255,7 +292,7 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
                     <small className="muted"> · üsse dönüş</small>
                   </span>
                 </div>
-                {leg && <RouteLeg trip={trip} leg={leg} mode={mode} onSetMode={setLegMode} />}
+                {leg && <RouteLeg trip={trip} leg={leg} mode={mode} road={roadFor(leg)} onSetMode={setLegMode} />}
               </li>
             );
           }
@@ -307,7 +344,7 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
                   onChange={(b) => onUpdate({ dayTrips: setDayTrip(trip, p.id, b) })}
                 />
               )}
-              {leg && <RouteLeg trip={trip} leg={leg} mode={mode} onSetMode={setLegMode} />}
+              {leg && <RouteLeg trip={trip} leg={leg} mode={mode} road={roadFor(leg)} onSetMode={setLegMode} />}
             </li>
           );
         })}
@@ -319,8 +356,11 @@ export default function TripRoute({ trip, pins, onUpdate, onSelectPin, home = nu
       ) : null}
       <p className="hint">
         Durakları ⠿ tutamacından sürükleyerek sırala. Kalmadan gidip döndüğün yerleri &quot;Günübirlik&quot; yap: gece saymaz, rota
-        üsten gidip üsse döner ve iki yön de mesafeye katılır. Mesafeler kuş uçuşu; süre yol kıvrımı ve ortalama hızla kabaca
-        tahmin edilir (uçakta havalimanı için 1 saat eklenir). Her bacağın ulaşımını ayrı seçebilirsin.
+        üsten gidip üsse döner ve iki yön de mesafeye katılır. {anyRoad
+          ? "🛣️ işaretli bacaklarda mesafe ve süre gerçek yoldan gelir; diğerleri kuş uçuşu mesafe ve ortalama hızla kabaca tahmin edilir"
+          : "Mesafeler kuş uçuşu; süre yol kıvrımı ve ortalama hızla kabaca tahmin edilir"}{" "}
+        (uçakta havalimanı için 1 saat eklenir). Her bacağın ulaşımını ayrı seçebilirsin; &quot;Yol tarifi ↗&quot; bacağı
+        Google Maps&apos;te açar (tren ve otobüste sefer ve aktarmalarla).
       </p>
     </div>
   );

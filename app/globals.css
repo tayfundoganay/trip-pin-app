@@ -1278,6 +1278,15 @@ input.pin-day { width: auto !important; flex: none; font-size: .76rem; padding: 
 .route-list li.back-stop { margin-left: 18px; padding-left: 8px; border-left: 2px solid var(--tint-blue-line2); font-size: .84rem; color: var(--muted); }
 .route-list li.back-stop .route-no { background: none; color: var(--wishlist); font-size: .95rem; }
 .route-leg-mode { font-weight: 600; }
+/* Google Maps yol tarifi bağlantıları (E1) */
+.route-gmaps { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.route-gmaps:hover, .route-gmaps:focus-visible { text-decoration: underline; }
+.route-gmaps-parts { display: flex; flex-direction: column; gap: 6px; }
+.route-gmaps-part {
+  display: block; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  color: var(--ink); font-weight: 600; font-size: .85rem; text-decoration: none; text-align: center;
+}
+.route-gmaps-part:hover, .route-gmaps-part:focus-visible { border-color: var(--line-strong); }
 .daytrip-row { flex-basis: 100%; display: flex; min-width: 0; }
 select.daytrip-pick { width: auto !important; max-width: 100%; font-size: .76rem; padding: 2px 6px; color: var(--muted); }
 select.daytrip-pick:not(.on) { border-color: transparent; background-color: transparent; }

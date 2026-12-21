@@ -20,6 +20,7 @@ import { visitedCountryCodes } from "@/lib/stats";
 import { isDoneTrip, todayStr } from "@/lib/tripStatus";
 import { completeDueTrips, finishedNotice, isPlannedTrip } from "@/lib/tripComplete";
 import { dreamTripRecords, linkPinIn, newTripFor, readyTripRecords, tripRouteLine } from "@/lib/tripActions";
+import { useRoadRoutes } from "@/lib/roadRoute";
 import { viewOf, type TripView } from "@/lib/tripView";
 import { countryBounds } from "@/lib/countryBounds";
 import type { Pin, PinStatus, Trip, TripPlan } from "@/lib/types";
@@ -169,11 +170,17 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   };
 
   // Açık seyahatin rota çizgisi ve durak numaraları.
-  const { route, routeOrder } = useMemo(() => {
+  const { route: straightRoute, routeOrder, legs: routeLegs } = useMemo(() => {
     if (!activeTrip || (tab !== "trips" && tab !== "pins") || (tab === "trips" && tripView === "ready"))
-      return { route: null, routeOrder: undefined };
+      return { route: null, routeOrder: undefined, legs: [] };
     return tripRouteLine(activeTrip, allPins, home);
   }, [activeTrip, allPins, tab, tripView, home]);
+  // Araba ve yürüyüş bacakları gerçek yol üzerinden çizilir (E1, servis açıksa ve giriş yapılmışsa).
+  const roadFor = useRoadRoutes(routeLegs);
+  const route = useMemo(
+    () => straightRoute && { ...straightRoute, paths: routeLegs.map((l) => roadFor(l)?.coords ?? null) },
+    [straightRoute, routeLegs, roadFor],
+  );
 
   // Birlikte düzenleme daveti (?join=...): giriş yapınca seyahate katıl.
   useJoinInvite(

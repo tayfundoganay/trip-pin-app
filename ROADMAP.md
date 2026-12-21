@@ -93,6 +93,15 @@ Her iş maddesinin GitHub'da bir issue'su vardır (`roadmap` etiketi + iş kolu 
 | D7 | Gizlilik dostu analitik | 4 | Çerezsiz sayım (ör. Plausible/Umami ya da kendi `events` tablosu); kayıt, pin, seyahat, paylaşım hunisi |
 | D8 | Erişilebilirlik turu | 4 | Klavyeyle gezinme, kontrast, ekran okuyucu etiketleri; Lighthouse erişilebilirlik ≥ 90 |
 
+### E. 🗺️ Harita ve Rota (`ws:harita`)
+
+**Kapsam:** Seyahat rotasının haritada çizimi, mesafe/süre, dış harita uygulamalarına bağlantı.
+**Dosyalar:** `components/trip/TripRoute.tsx`, `components/MapView.tsx`, `lib/route.ts`, `lib/googleMaps.ts`, `lib/roadRoute.ts`, `supabase/functions/road-route/`.
+
+| # | İş | Faz | Kabul ölçütü |
+|---|---|---|---|
+| E1 | Gerçek yol tarifi ve yol çizgisi | 2 | Her bacak Google Maps'te açılır (araba, yürüyüş, tren/toplu taşıma); arabalı bölümler tek bağlantıda. `ROUTE_API_URL` tanımlıysa araba ve yürüyüş bacakları OpenRouteService ile gerçek yoldan çizilir, km ve süre gerçek yoldan gelir; anahtar Supabase secret'ında, günlük kota (A4) ✅ bu PR ile |
+
 ## Çalışma kuralları (insan ve ajanlar için)
 
 1. **Birleştirme (merge) her zaman Tayfun'un onayıyla.** Ajanlar PR açar, birleştirmez.

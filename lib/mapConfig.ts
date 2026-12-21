@@ -29,6 +29,8 @@ export const DEFAULT_LAYERS: MapLayers = { visitedCountries: true, wishCountries
 export interface RouteLine {
   coords: [number, number][];
   flights: boolean[];
+  /** Bacakların gerçek yol çizgisi (E1); olmayan bacak düz çizilir. */
+  paths?: ([number, number][] | null)[];
 }
 
 export interface FocusTarget {
