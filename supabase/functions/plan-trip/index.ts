@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
     }
     if (response.stop_reason === "max_tokens") throw new Error("Yanıt yarıda kesildi");
     const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-    const plan = validatePlan(JSON.parse(text), input.days);
+    const plan = validatePlan(JSON.parse(text), input.days, input.profile.visitedPlaces);
     if (typeof plan === "string") throw new Error(plan);
 
     return json({ plan, remaining: quota.remaining });

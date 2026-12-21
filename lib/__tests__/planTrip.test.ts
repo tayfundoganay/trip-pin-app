@@ -76,6 +76,25 @@ describe("plan-trip çıktısı", () => {
     expect(plan.tips).toEqual(["Bileti önceden al"]);
   });
 
+  it("gidilen yerlerle aynı adlı durakları atar", () => {
+    const plan = validatePlan(
+      {
+        title: "Roma",
+        summary: "Özet",
+        days: [
+          { day: 1, title: "Antik", stops: [stop("Kolezyum"), stop("Roma Forumu")] },
+          { day: 2, title: "Çeşme", stops: [stop("trevi  çeşmesi!")] },
+        ],
+        tips: [],
+      },
+      2,
+      [{ name: "KOLEZYUM", country: "İtalya" }, { name: "Trevi Çeşmesi", country: null }],
+    );
+    if (typeof plan === "string") throw new Error(plan);
+    expect(plan.days).toHaveLength(1);
+    expect(plan.days[0].stops.map((s) => s.name)).toEqual(["Roma Forumu"]);
+  });
+
   it("eksik planı reddeder", () => {
     expect(validatePlan(null, 3)).toBeTypeOf("string");
     expect(validatePlan({ title: "", summary: "x", days: [], tips: [] }, 3)).toBeTypeOf("string");
