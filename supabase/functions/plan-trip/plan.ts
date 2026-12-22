@@ -188,11 +188,21 @@ export function buildUserPrompt(i: PlanInput): string {
 const isText = (v: unknown, max: number): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max;
 const isCoord = (v: unknown, lim: number): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim;
 
+const nameKey = (s: string) =>
+  s
+    .toLocaleLowerCase("tr")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
 /**
  * Claude'un döndürdüğü planı doğrular ve temizler. Yapılandırılmış çıktı şekli garanti etse de
- * değerleri (koordinat aralığı, gün sayısı, boş durak) burada da kontrol ederiz.
+ * değerleri (koordinat aralığı, gün sayısı, boş durak) burada da kontrol ederiz. Kullanıcının daha önce
+ * gittiği yerlerle adı birebir aynı olan duraklar da atılır (B2); istemci ayrıca konuma göre süzer.
  */
-export function validatePlan(raw: unknown, days: number): TripPlan | string {
+export function validatePlan(raw: unknown, days: number, visited: Place[] = []): TripPlan | string {
+  const seen = new Set(visited.map((p) => nameKey(p.name)).filter((k) => k.length >= 3));
   const r = raw as Partial<TripPlan> | null;
   if (!r || typeof r !== "object") return "Plan boş geldi.";
   if (!isText(r.title, 200) || !isText(r.summary, 2000)) return "Planın başlığı ya da özeti eksik.";
@@ -204,6 +214,7 @@ export function validatePlan(raw: unknown, days: number): TripPlan | string {
     for (const s of d.stops.slice(0, 8)) {
       if (!isText(s?.name, 200) || !isCoord(s.lat, 90) || !isCoord(s.lng, 180)) continue;
       if (s.lat === 0 && s.lng === 0) continue;
+      if (seen.has(nameKey(s.name))) continue;
       stops.push({
         name: s.name.trim(),
         description: typeof s.description === "string" ? s.description.trim().slice(0, 1000) : "",

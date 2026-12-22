@@ -67,7 +67,15 @@ export default function TripCrew({ trip, people, meId, isOwner, ownerId, onChang
         setPick("");
         onChanged();
       } else {
-        setMsg({ ok: false, text: r.status === "not_friend" ? "Yalnızca arkadaşlarını ekleyebilirsin." : "Seyahat bulunamadı. Biraz sonra tekrar dene." });
+        setMsg({
+          ok: false,
+          text:
+            r.status === "not_friend"
+              ? "Yalnızca arkadaşlarını ekleyebilirsin."
+              : r.status === "rate_limited"
+                ? `Bugün en fazla ${r.limit ?? 30} kişiyi seyahatlere ekleyebilirsin. Yarın tekrar dene.`
+                : "Seyahat bulunamadı. Biraz sonra tekrar dene.",
+        });
       }
     } catch {
       setMsg({ ok: false, text: "Eklenemedi. Veritabanı güncellemesi (007 SQL) çalıştırılmış olmalı." });

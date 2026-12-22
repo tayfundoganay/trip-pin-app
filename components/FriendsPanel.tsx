@@ -155,6 +155,10 @@ export default function FriendsPanel({ userId, snapshot, shownFriend, onShowFrie
     setInfo(null);
     try {
       const r = await sendFriendRequest(c);
+      if (r.status === "rate_limited") {
+        setError(`Bugün en fazla ${r.limit ?? 20} arkadaşlık isteği gönderebilirsin. Yarın tekrar dene.`);
+        return;
+      }
       const n = r.name?.trim() || "Bu kişi";
       setInfo(
         r.status === "sent"

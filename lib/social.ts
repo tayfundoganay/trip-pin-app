@@ -96,7 +96,12 @@ export async function fetchProfiles(ids: string[]): Promise<PublicProfile[]> {
   ];
 }
 
-export type RequestResult = { status: "sent" | "accepted" | "already" | "self" | "not_found"; name?: string | null };
+export type RequestResult = {
+  status: "sent" | "accepted" | "already" | "self" | "not_found" | "rate_limited";
+  name?: string | null;
+  /** rate_limited: günlük istek hakkı (bkz. 015_rate_limits.sql). */
+  limit?: number;
+};
 
 export async function sendFriendRequest(code: string): Promise<RequestResult> {
   if (!supabase) throw new Error("no-supabase");

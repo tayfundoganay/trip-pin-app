@@ -47,7 +47,7 @@ Her iş maddesinin GitHub'da bir issue'su vardır (`roadmap` etiketi + iş kolu 
 | A1 | Liderlik hilesini kapat | 1 | Skor doğrudan `quiz_scores`'a yazılamıyor; bir RPC/Edge Function oyun oturumunu (soru sayısı, süre, üst sınır) doğrulayıp yazıyor. Elle atılan 999999 puan reddediliyor |
 | A2 | Bekleyen arkadaşlık isteğinde profil görünürlüğü | 1 | İstek kabul edilmeden karşı taraf yalnızca ad ve avatarı görür; ülke listesi kabulden sonra açılır (RLS testiyle doğrulanır) |
 | A3 | "Hesabımı sil" (KVKK) | 1 | Profil → Verilerim'de onaylı silme; tüm tablolar, Storage dosyaları ve `auth.users` kaydı silinir (Edge Function, service role yalnızca sunucuda) |
-| A4 | Hız sınırlama ve kötüye kullanım | 2 | Yapay zeka ve e-posta uçlarında kullanıcı başına günlük kota |
+| A4 | Hız sınırlama ve kötüye kullanım | 2 | Yapay zeka ve e-posta uçlarında kullanıcı başına günlük kota ✅ bu PR ile (`015_rate_limits.sql`, `_shared/quota.ts`; Auth e-postaları panelden) |
 | A5 | Yedekleme ve geri dönüş notu | 4 | `docs/operasyon.md`: Supabase yedeği, anahtar döndürme, olay anında yapılacaklar |
 
 ### B. 🤖 Yapay Zeka (`ws:yapay-zeka`)
@@ -92,6 +92,15 @@ Her iş maddesinin GitHub'da bir issue'su vardır (`roadmap` etiketi + iş kolu 
 | D6 | `TripPinApp.tsx` ve `TripsPanel.tsx`'i bölme | 2 | 800+ satırlık dosyalar davranış değişmeden daha küçük bileşenlere ayrılır |
 | D7 | Gizlilik dostu analitik | 4 | Çerezsiz sayım (ör. Plausible/Umami ya da kendi `events` tablosu); kayıt, pin, seyahat, paylaşım hunisi |
 | D8 | Erişilebilirlik turu | 4 | Klavyeyle gezinme, kontrast, ekran okuyucu etiketleri; Lighthouse erişilebilirlik ≥ 90 |
+
+### E. 🗺️ Harita ve Rota (`ws:harita`)
+
+**Kapsam:** Seyahat rotasının haritada çizimi, mesafe/süre, dış harita uygulamalarına bağlantı.
+**Dosyalar:** `components/trip/TripRoute.tsx`, `components/MapView.tsx`, `lib/route.ts`, `lib/googleMaps.ts`, `lib/roadRoute.ts`, `supabase/functions/road-route/`.
+
+| # | İş | Faz | Kabul ölçütü |
+|---|---|---|---|
+| E1 | Gerçek yol tarifi ve yol çizgisi | 2 | Her bacak Google Maps'te açılır (araba, yürüyüş, tren/toplu taşıma); arabalı bölümler tek bağlantıda. `ROUTE_API_URL` tanımlıysa araba ve yürüyüş bacakları OpenRouteService ile gerçek yoldan çizilir, km ve süre gerçek yoldan gelir; anahtar Supabase secret'ında, günlük kota (A4) ✅ bu PR ile |
 
 ## Çalışma kuralları (insan ve ajanlar için)
 

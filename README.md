@@ -5,13 +5,25 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 ## Özellikler (web MVP)
 
 - **Harita:** MapLibre GL + OpenFreeMap (OpenStreetMap verisi, API anahtarı gerekmez)
-- **Pinler:** "Gittim" / "Gitmek istiyorum" pinleri, yer arama (Nominatim) veya haritada bir yere dokunup çıkan karttan ekleme (dokunmak tek başına pin bırakmaz), tarih ve not
+- **Pinler:** "Gittim" / "Gitmek istiyorum" pinleri, yer arama (Nominatim; seçilen yer "Pin eklensin mi?" kartında Gittim / Gitmek istiyorum ile onaylanınca eklenir) veya haritada bir yere dokunup çıkan karttan ekleme (dokunmak tek başına pin bırakmaz), tarih ve not
+- **Pin listesi kolaylıkları:** 6 ve üzeri pinde "Pinlerimde ara" kutusu (ad, ülke ve nota göre, Türkçe karakterlere duyarsız);
+  Tümü / Gezdiklerim / Gidilecekler düğmelerinde sayılar; "gezilen yer" ve "gidilecek" sayaçlarına dokununca liste o duruma süzülür.
+  Silinen pin 7 saniye boyunca alttaki bildirimden "Geri al" ile geri getirilir (fotoğrafları süre dolunca silinir)
+- **Klavye kısayolları:** masaüstünde `/` haritadaki arama kutusuna odaklanır, `Esc` açık yer kartını ya da pin aramasını kapatır
 - **Seyahat günlüğü:** her seyahat ayrı kayıt (başlık, tarih aralığı, günlük notu, harcama). Pinler seyahate bağlanır;
-  bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir
+  bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir.
+  Yeni seyahat ekleme ve Bilgi bölümündeki "✏️ Düzenle" ekranda açılır pencerede açılır (telefonda alttan gelen sayfa);
+  başlık, tarihler ve notlar tek seferde kaydedilir
 - **Seyahat bölümleri:** açılan seyahatte Bilgi, Günlük, Rota, Bütçe, Liste ve Paylaş sekmeleri
   - **Günlük (zaman çizelgesi):** yerler gün gün, notları ve fotoğraflarıyla
   - **Rota:** duraklar sırayla haritada çizgiyle bağlanır (numaralı pinler, uçuşlar kesikli), toplam km ve tahmini yol süresi;
     sıra tarihe göre gelir, ok tuşlarıyla değiştirilebilir; ulaşım otomatik (mesafeye göre), araba, toplu taşıma, yürüyüş veya uçak
+  - **Google Maps yol tarifi:** her bacakta "Yol tarifi ↗" bağlantısı bacağı Google Maps'te açar (araba, yürüyüş; tren, otobüs ve
+    toplu taşımada sefer ve aktarmalarla). Arka arkaya arabayla gidilen duraklar tek yol tarifinde açılır (bağlantı başına masaüstünde 9,
+    mobilde 3 ara durak; fazlası bölümlere ayrılır). Anahtar ve kota gerekmez
+  - **Gerçek yol çizgisi (`ROUTE_API_URL` ile açılır):** giriş yapılmışsa araba, otobüs ve yürüyüş bacakları haritada kuş uçuşu yerine
+    gerçek yoldan çizilir, mesafe ve süre gerçek yoldan gösterilir (🛣️). Yol `road-route` Edge Function'ında OpenRouteService'ten
+    alınır, her bacak bir kez sorulup cihazda saklanır. Tren ve uçak bacakları kavisli çizgi olarak kalır
   - **Bütçe:** planlanan bütçe ve kategorili harcama kalemleri; TL, USD ve EUR karışık girilebilir, toplamlar seçilen para biriminde
     güncel kurla gösterilir (Frankfurter: Avrupa Merkez Bankası/TCMB kurları, anahtarsız; kurlar 12 saat önbellekte tutulur)
   - **Liste:** bavul listesi ve yapılacaklar, önerilen maddelerle
@@ -29,7 +41,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - **Hayalimdeki seyahatler:** gitmek istediğin seyahatler ayrı listede (planlanan tarih, bütçe, gidilecek yerler);
   gidince "Bu seyahate gittim" ile gerçekleşmiş seyahate çevrilir, bağlı yerler "Gittim" olur
 - **Yaklaşan seyahatte gidilecek yerler:** henüz yapılmamış (yaklaşan ya da hayal) seyahate yalnızca "gidilecek" yer eklenir,
-  gidilmemiş yer "Gittim" pini olup istatistiğe girmez. Gidilmiş bir pin bağlanırsa anısı yerinde kalır, seyahate gidilecek kopyası eklenir.
+  gidilmemiş yer "Gittim" pini olup istatistiğe girmez. Henüz pini olmayan yer, seyahatin Bilgi bölümündeki "+ Gidilecek yer ara ve ekle"
+  kutusundan doğrudan seyahate eklenir (aynı yerde seyahatsiz bir "gidilecek" pini varsa yenisi açılmaz, o bağlanır). Gidilmiş bir pin bağlanırsa anısı yerinde kalır, seyahate gidilecek kopyası eklenir.
   Seyahatin tarihi geçince bağlı yerler kendiliğinden "Gittim" pinlerine geçer; kaç yere ilk kez gidildiği bildirilir
 - **Hazır rotalar:** 10 hazır seyahat kartı (İstanbul, Kapadokya, Ege, Roma, Paris, Barselona, Amsterdam, Prag, Londra, Tokyo–Kyoto);
   gün gün duraklar haritada önizlenir, tek dokunuşla hayallere eklenir (`lib/readyTrips.ts`)
@@ -43,7 +56,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   `recommendationContext()` ile yapay zeka planlayıcıya da bağlam olarak gönderilir
 - **Yapay zeka rota planlayıcı (şimdilik kapalı, `PLAN_API_URL` ile açılır):** Rota planla sekmesinde hedef, gün sayısı, tempo ve ilgi alanı seçilir; Claude gün gün duraklı bir rota hazırlar,
   rota haritada çizilir, kaydedilir ve durakları tek dokunuşla pine dönüşür. İstek profille zenginleşir: ilgi alanları, bütçe, yol arkadaşı,
-  konuşulan diller (yerel dili bilmiyorsan işe yarar kelimeler ve rehberli tur önerisi), hayalindeki yer, gidilen yerler (tekrar önerilmez)
+  konuşulan diller (yerel dili bilmiyorsan işe yarar kelimeler ve rehberli tur önerisi), hayalindeki yer, gidilen yerler (tekrar önerilmez: dönen plandan konum ve adla eşleşen duraklar çıkarılır ve kullanıcıya hangilerinin çıkarıldığı yazılır)
   ve istek listesi (rotaya katılır). Giriş zorunludur, kullanıcı başına günlük kota vardır (varsayılan 5). İş `plan-trip` Edge Function'ında yapılır,
   Claude API anahtarı yalnızca Supabase secret'ındadır. [`supabase/migrations/014_ai_usage.sql`](supabase/migrations/014_ai_usage.sql) çalıştırılmalı
 - **Kıta istatistikleri:** kıta → ülke → şehir şeklinde açılır kapanır liste, ülke başına gezilen şehir sayısı; gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),
@@ -75,6 +88,10 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   yalnızca sende / yalnızca onda, onun gitmek isteyip senin gittiğin ülkeler) ve arkadaşın ülkelerini haritada mor boyama.
   Arkadaşlara pinlerin değil yalnızca ülke kodları ve sayılar açılır (`public_profiles`). İstek kabul edilene kadar
   karşı taraf yalnızca adı ve avatarı görür; ülke listesi ve akış kabulden sonra açılır
+- **Hız sınırlama:** kullanıcı başına günlük kota: yapay zeka rota planı 5, arkadaşlık isteği 20, seyahate arkadaş ekleme 30;
+  rota planlayıcıda tüm kullanıcılar için ayrıca günlük üst sınır (varsayılan 200). Kota dolunca uygulama Türkçe mesajla bildirir.
+  Herkesin yazabildiği hata kayıtları dakikada 30 ile sınırlı, aynı hata 10 dakikada bir kez yazılır.
+  Ayrıntılar: [`supabase/migrations/015_rate_limits.sql`](supabase/migrations/015_rate_limits.sql), `supabase/functions/_shared/quota.ts`
 - **Aktivite akışı:** "Ayşe ilk kez yeni bir ülkeye gitti: Japonya" gibi kayıtlar (gittim/gitmek istiyorum pini, yeni ülke,
   tamamlanan seyahat, hazır rotadan hayal seyahati). Yalnızca arkadaşlar görür; "Arkadaşlarım görsün" ile kapatılabilir
 - **Masraf bölüşme:** Bütçe sekmesinde kişiler eklenir (ortak seyahatte sahibi ve ortaklar önerilir), her harcamada ödeyen ve
@@ -101,7 +118,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   Giriş yapılmışsa hesabın kullanıcı verisinde saklanır, ek tablo gerekmez (`lib/goals.ts`)
 - **Yerel ipuçları:** seyahatin İpuçları sekmesinde seyahatteki her ülke için Türk vatandaşına vize durumu, priz tipi ve gerilim
   (Türkiye fişleri uyar mı), anlık saat ve Türkiye ile saat farkı (yaz saati dahil, tarayıcı hesaplar), tıklanınca aranan acil numaralar ve
-  soldan akan trafik uyarısı. 80 ülkelik statik veri (`lib/localTips.ts`); vize kuralları değişebildiği için konsolosluk.gov.tr'ye yönlendirir
+  soldan akan trafik uyarısı. 80 ülkelik statik veri (`lib/localTips.ts`); kimlikle girilen ülkeler (KKTC, Gürcistan, Azerbaycan, Ukrayna, Moldova) ayrıca belirtilir; vize kuralları değişebildiği için konsolosluk.gov.tr'ye yönlendirir
 - **Seyahat anketi:** seyahatin Anket sekmesinde ekip "Hangi otel?", "Hangi tarih?" gibi sorular açar; tek ya da çok seçimli oylama,
   canlı yüzde çubukları, kimin neye oy verdiği ve kimin oy vermediği. Soru seyahatin verisinde, oylar `trip_poll_votes` tablosunda
   (herkes yalnızca kendi oy satırını yazar, aynı anda oy verenler birbirini ezmez). [`supabase/migrations/008_trip_polls.sql`](supabase/migrations/008_trip_polls.sql) çalıştırılmalı
@@ -140,20 +157,37 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 5. GitHub deposunda **Settings → Secrets and variables → Actions → Variables** bölümüne ekle:
    `SUPABASE_URL` ve `SUPABASE_KEY`. Sonraki yayında giriş ekranı açılır.
    Yerelde aynı değerleri `.env.local` dosyasına `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_KEY` olarak yaz.
-6. "Hesabımı sil" için Edge Function'ı yayınla (Supabase CLI ile, depo kökünde):
+6. Edge Function'ların otomatik yayınlanması için bir kez: Supabase'de **Account → Access Tokens** bölümünden bir token oluştur,
+   GitHub deposunda **Settings → Secrets and variables → Actions → Secrets** bölümüne `SUPABASE_ACCESS_TOKEN` adıyla ekle.
+   Bundan sonra `supabase/functions` altında değişiklik main'e birleştiğinde fonksiyonlar
+   ([`deploy-functions.yml`](.github/workflows/deploy-functions.yml) ile) kendiliğinden yüklenir; Actions sekmesinden elle de çalıştırılabilir.
+   Elle yüklemek istersen (Supabase CLI ile, depo kökünde):
    `supabase functions deploy delete-account --project-ref <proje-ref>`.
    `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` Supabase tarafından otomatik verilir; service role anahtarı hiçbir zaman depoya
    ya da `NEXT_PUBLIC_*` değişkenine yazılmaz.
 7. Yapay zeka rota planlayıcı için:
-   - [`supabase/migrations/014_ai_usage.sql`](supabase/migrations/014_ai_usage.sql) dosyasını çalıştır (günlük kota tablosu).
+   - [`supabase/migrations/014_ai_usage.sql`](supabase/migrations/014_ai_usage.sql) ve
+     [`supabase/migrations/015_rate_limits.sql`](supabase/migrations/015_rate_limits.sql) dosyalarını çalıştır (günlük kota tabloları).
+     015 çalıştırılmadan fonksiyonun yeni sürümü yayınlanırsa planlayıcı "kota tablosu yok" der.
    - [console.anthropic.com](https://console.anthropic.com) üzerinden bir Claude API anahtarı al ve Supabase secret'ı olarak kaydet:
      `supabase secrets set ANTHROPIC_API_KEY=<anahtar> --project-ref <proje-ref>`
-     (isteğe bağlı: `PLAN_DAILY_LIMIT` (varsayılan 5), `PLAN_MODEL` (varsayılan `claude-opus-5-5`), `PLAN_EFFORT` (`low`/`medium`/`high`, varsayılan `low`)).
-   - Fonksiyonu yayınla: `supabase functions deploy plan-trip --project-ref <proje-ref>`.
+     (isteğe bağlı: `PLAN_DAILY_LIMIT` (varsayılan 5), `PLAN_GLOBAL_DAILY_LIMIT` (tüm kullanıcılar, varsayılan 200), `PLAN_MODEL` (varsayılan `claude-opus-5-5`), `PLAN_EFFORT` (`low`/`medium`/`high`, varsayılan `low`)).
+   - Fonksiyon 6. adımdaki otomatik yayınla yüklenir (elle: `supabase functions deploy plan-trip --project-ref <proje-ref>`).
    - GitHub deposunun Actions değişkenlerine `PLAN_API_URL` = `https://<proje-ref>.supabase.co/functions/v1/plan-trip` ekle.
+8. Gerçek yol çizgisi için (isteğe bağlı; açılmazsa rota kuş uçuşu çizilir, Google Maps bağlantıları yine çalışır):
+   - OpenRouteService artık HeiGIT hesabıyla çalışıyor: [account.heigit.org/signup](https://account.heigit.org/signup) üzerinden ücretsiz hesap aç,
+     panelde anahtarı **Copy** düğmesiyle kopyala (yıldızlı görünen kısaltmayı değil). Fonksiyon `api.heigit.org` adresini kullanır.
+   - Anahtarı Supabase secret'ı olarak kaydet: `supabase secrets set ORS_API_KEY=<anahtar> --project-ref <proje-ref>`
+     (isteğe bağlı: `ROUTE_DAILY_LIMIT` (kullanıcı başına günlük istek, varsayılan 60), `ROUTE_GLOBAL_DAILY_LIMIT` (tüm kullanıcılar, varsayılan 150)).
+     Kota tabloları 7. adımdaki `014` ve `015` dosyalarıdır; yeni SQL gerekmez.
+   - Fonksiyon 6. adımdaki otomatik yayınla yüklenir (elle: `supabase functions deploy road-route --project-ref <proje-ref>`).
+   - GitHub deposunun Actions değişkenlerine `ROUTE_API_URL` = `https://<proje-ref>.supabase.co/functions/v1/road-route` ekle.
 
 > Supabase'in ücretsiz e-posta gönderimi saatte birkaç e-postayla sınırlıdır. Çok kullanıcı olacaksa
 > **Authentication → Emails → SMTP Settings** ile kendi e-posta servisini bağla ya da e-posta doğrulamasını kapat.
+> Kendi SMTP'ni bağladığında kayıt, doğrulama ve şifre sıfırlama e-postalarının sınırını **Authentication → Rate Limits**
+> bölümünden ayarla (ör. saatte 30 e-posta); aynı adrese 60 saniyeden sık e-posta zaten gönderilmez.
+> Uygulamanın kendi gönderdiği e-postalar (C4) `_shared/quota.ts` ile kullanıcı başına günlük kotaya bağlanır.
 
 ## Geliştirme
 
@@ -174,5 +208,8 @@ pin ekler, seyahat oluşturur ve seyahatin Rota bölümünün açıldığını d
 
 `main` dalına her push'ta GitHub Actions uygulamayı derleyip GitHub Pages'e yayınlar
 (`.github/workflows/deploy-pages.yml`). Adres: `https://<kullanıcı>.github.io/trip-pin-app/`
+
+`supabase/functions` altında değişiklik içeren her birleştirmede Edge Function'lar da Supabase'e yüklenir
+(`.github/workflows/deploy-functions.yml`, `SUPABASE_ACCESS_TOKEN` secret'ı gerekir).
 
 Teknolojiler: Next.js (statik export), React, TypeScript, MapLibre GL.

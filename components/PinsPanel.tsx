@@ -12,6 +12,7 @@ import { useLocalStorage } from "@/lib/storage";
 import SortSelect from "./SortSelect";
 import PinPhotos from "./PinPhotos";
 import PlaceSearch from "./PlaceSearch";
+import { foldText } from "@/lib/cities";
 
 interface Props {
   pins: Pin[];
@@ -51,7 +52,11 @@ export default function PinsPanel({
   onCategoryFilter,
 }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
-  const [newStatus, setNewStatus] = useState<PinStatus>("visited");
+  // Pin listesinde ad, ülke ya da nota göre arama (Türkçe karakterlere duyarsız).
+  const [query, setQuery] = useState("");
+  const q = foldText(query);
+  // Aramada seçilen ama henüz pinlenmemiş yer: kullanıcı onaylayınca eklenir.
+  const [pending, setPending] = useState<GeoResult | null>(null);
   const [sortBy, setSortBy] = useLocalStorage<SortBy>("tripPin.pinSort.v1", "date");
   const tripsById = useMemo(() => new Map(trips.map((t) => [t.id, t])), [trips]);
   // Seçili seyahat henüz yapılmadıysa yeni yer yalnızca "gidilecek" olarak eklenir.
@@ -60,7 +65,7 @@ export default function PinsPanel({
   const stats = useMemo(() => {
     const visited = pins.filter((p) => p.status === "visited");
     const countries = new Set(visited.map((p) => p.countryCode ?? p.country).filter(Boolean));
-    return { visited: visited.length, wishlist: pins.length - visited.length, countries: countries.size };
+    return { visited: visited.length, wishlist: pins.length - visited.length, countries: countries.size, all: pins.length };
   }, [pins]);
 
   // Pinlerde kullanılan kategoriler ve sayıları (süzgeç çipleri yalnızca bunları gösterir).
@@ -76,49 +81,102 @@ export default function PinsPanel({
     pins
       .filter((p) => filter === "all" || p.status === filter)
       .filter((p) => matchesCategory(p, categoryFilter))
-      .filter((p) => !tripFilter || p.tripId === tripFilter),
+      .filter((p) => !tripFilter || p.tripId === tripFilter)
+      .filter((p) => !q || foldText([p.name, p.nameEn, p.country, p.note].filter(Boolean).join(" ")).includes(q)),
     trips,
     sortBy,
   );
 
+  const add = (status: PinStatus) => {
+    if (!pending) return;
+    onAdd(pending, wishOnly ? "wishlist" : status);
+    setPending(null);
+  };
+
   return (
     <div className="panel">
+      {/* Gezilen ve gidilecek kartlarına dokununca liste o duruma süzülür (tekrar dokununca tümü). */}
       <div className="stats">
-        <div>
+        <button
+          type="button"
+          className={`stat-btn${filter === "visited" ? " on" : ""}`}
+          aria-pressed={filter === "visited"}
+          title="Yalnızca gezdiklerimi göster"
+          onClick={() => setFilter(filter === "visited" ? "all" : "visited")}
+        >
           <strong>{stats.visited}</strong>
           <span>gezilen yer</span>
-        </div>
+        </button>
         <div>
           <strong>{stats.countries}</strong>
           <span>ülke</span>
         </div>
-        <div>
+        <button
+          type="button"
+          className={`stat-btn${filter === "wishlist" ? " on" : ""}`}
+          aria-pressed={filter === "wishlist"}
+          title="Yalnızca gidileceklerimi göster"
+          onClick={() => setFilter(filter === "wishlist" ? "all" : "wishlist")}
+        >
           <strong>{stats.wishlist}</strong>
           <span>gidilecek</span>
-        </div>
+        </button>
       </div>
 
       <div className="add-box">
-        {wishOnly ? (
+        {wishOnly && (
           <p className="hint">Bu seyahate henüz gitmedin: eklediğin yerler &quot;gidilecek&quot; olarak kalır, seyahat bitince kendiliğinden &quot;Gittim&quot; pinlerine geçer.</p>
-        ) : (
-          <div className="segmented" role="radiogroup" aria-label="Yeni pin türü">
-            <button type="button" className={newStatus === "visited" ? "on" : ""} onClick={() => setNewStatus("visited")}>
-              Gittim
-            </button>
-            <button type="button" className={newStatus === "wishlist" ? "on" : ""} onClick={() => setNewStatus("wishlist")}>
-              Gitmek istiyorum
+        )}
+        <PlaceSearch onSelect={setPending} />
+        {pending && (
+          <div className="map-search-card pin-confirm" role="dialog" aria-label={`${pending.name} pin olarak eklensin mi?`}>
+            <div className="msc-head">
+              <div className="msc-title">
+                <span className="pin-confirm-q">Pin eklensin mi?</span>
+                <strong>
+                  {pending.category && CATEGORY_BY_ID.get(pending.category) && (
+                    <span aria-hidden>{CATEGORY_BY_ID.get(pending.category)!.emoji} </span>
+                  )}
+                  {pending.name}
+                </strong>
+                <small className="muted">{pending.displayName}</small>
+              </div>
+              <button type="button" className="msc-close" onClick={() => setPending(null)} aria-label="Vazgeç">
+                ✕
+              </button>
+            </div>
+            <div className="msc-actions">
+              {wishOnly ? (
+                <button type="button" className="msc-pin wishlist" onClick={() => add("wishlist")}>
+                  ⭐ Gidilecek yer olarak ekle
+                </button>
+              ) : (
+                <>
+                  <button type="button" className="msc-pin visited" onClick={() => add("visited")}>
+                    📍 Gittim
+                  </button>
+                  <button type="button" className="msc-pin wishlist" onClick={() => add("wishlist")}>
+                    ⭐ Gitmek istiyorum
+                  </button>
+                </>
+              )}
+            </div>
+            <button type="button" className="link pin-confirm-cancel" onClick={() => setPending(null)}>
+              Vazgeç
             </button>
           </div>
         )}
-        <PlaceSearch onSelect={(r) => onAdd(r, wishOnly ? "wishlist" : newStatus)} />
-        <p className="hint">İpucu: Haritanın üstündeki arama kutusunu da kullanabilir ya da haritada bir yere dokunup çıkan karttan pin ekleyebilirsin.</p>
+        {/* İlk pinlerden sonra ipucu yer kaplamasın. */}
+        {pins.length < 3 && (
+          <p className="hint">İpucu: Haritanın üstündeki arama kutusunu da kullanabilir ya da haritada bir yere dokunup çıkan karttan pin ekleyebilirsin.</p>
+        )}
       </div>
 
       <div className="filter">
         {(["all", "visited", "wishlist"] as Filter[]).map((f) => (
           <button key={f} type="button" className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
             {f === "all" ? "Tümü" : f === "visited" ? "Gezdiklerim" : "Gidilecekler"}
+            {pins.length > 0 && <small className="filter-count">{f === "all" ? stats.all : f === "visited" ? stats.visited : stats.wishlist}</small>}
           </button>
         ))}
       </div>
@@ -165,15 +223,39 @@ export default function PinsPanel({
         </label>
       )}
 
+      {pins.length > 5 && (
+        <div className="pin-find">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+            placeholder="🔎 Pinlerimde ara: ad, ülke, not…"
+            aria-label="Pinlerimde ara"
+          />
+        </div>
+      )}
+
       {shown.length > 1 && (
         <SortSelect value={sortBy} onChange={setSortBy} hint="En yeni tarih üstte, tarihsizler sonda" />
       )}
 
       {shown.length === 0 ? (
         <p className="empty">
-          {pins.length > 0 && categoryFilter.length > 0
-            ? "Bu türde pin yok. Süzgeci değiştir."
-            : "Henüz pin yok. Bir yer ara ya da haritada bir yere dokun."}
+          {q ? (
+            <>
+              &quot;{query.trim()}&quot; ile eşleşen pin yok.{" "}
+              <button type="button" className="link" onClick={() => setQuery("")}>
+                Aramayı temizle
+              </button>
+            </>
+          ) : pins.length > 0 && categoryFilter.length > 0 ? (
+            "Bu türde pin yok. Süzgeci değiştir."
+          ) : pins.length > 0 && filter !== "all" ? (
+            filter === "visited" ? "Henüz gezdiğin yer yok." : "Henüz gidilecek yer eklemedin."
+          ) : (
+            "Henüz pin yok. Bir yer ara ya da haritada bir yere dokun."
+          )}
         </p>
       ) : (
         <ul className="pin-list">

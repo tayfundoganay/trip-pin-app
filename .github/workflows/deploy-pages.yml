@@ -36,6 +36,8 @@ jobs:
           NEXT_PUBLIC_APP_VERSION: ${{ github.sha }}
           # Yapay zeka rota planlayıcı: değişken tanımlanınca "Rota planla" sekmesi görünür (ör. https://<proje-ref>.supabase.co/functions/v1/plan-trip).
           NEXT_PUBLIC_PLAN_API_URL: ${{ vars.PLAN_API_URL }}
+          # Gerçek yol çizgisi (E1): tanımlanınca araba ve yürüyüş bacakları gerçek yoldan çizilir (ör. https://<proje-ref>.supabase.co/functions/v1/road-route).
+          NEXT_PUBLIC_ROUTE_API_URL: ${{ vars.ROUTE_API_URL }}
           # Publishable anahtar herkese açık olacak şekilde tasarlanmıştır; veriler RLS ile korunur.
           # Depo değişkenleri (SUPABASE_URL / SUPABASE_KEY) tanımlanırsa onlar kullanılır.
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://lvzivogiugpgwrthrvpu.supabase.co' }}
