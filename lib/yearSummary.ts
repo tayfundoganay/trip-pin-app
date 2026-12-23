@@ -1,5 +1,6 @@
 import { COUNTRIES } from "./countries";
 import { dayTripBases, orderTripPins, routeSummary } from "./route";
+import { cityKey, statCity } from "./stats";
 import { tripStays } from "./stays";
 import type { Pin, Trip } from "./types";
 
@@ -102,7 +103,8 @@ export function yearSummary(year: number, pins: Pin[], trips: Trip[]): YearSumma
   for (const p of inYear) {
     if (!p.countryCode || !COUNTRIES[p.countryCode]) continue;
     const s = perCountry.get(p.countryCode) ?? new Set<string>();
-    s.add(p.name.trim().toLocaleLowerCase("tr"));
+    const city = statCity(p);
+    if (city) s.add(cityKey(city));
     perCountry.set(p.countryCode, s);
   }
   const countries = [...perCountry.keys()].sort((a, b) => perCountry.get(b)!.size - perCountry.get(a)!.size);

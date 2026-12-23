@@ -160,7 +160,7 @@ export default function ProfilePanel({
         </div>
         <div>
           <strong>{stats.places}</strong>
-          <span>şehir/yer</span>
+          <span>şehir</span>
         </div>
         <div>
           <strong>{stats.trips}</strong>
@@ -226,7 +226,7 @@ export default function ProfilePanel({
           <h3>🔎 Gezilerinden çıkardıklarımız</h3>
           {stats.topContinent && stats.topContinent.placeCount > 0 && (
             <p className="hint">
-              En çok {stats.topContinent.name} gezmişsin ({stats.topContinent.placeCount} yer). {stats.wish > 0 && `İstek listende ${stats.wish} yer var.`}
+              En çok {stats.topContinent.name} gezmişsin ({stats.topContinent.placeCount} şehir). {stats.wish > 0 && `İstek listende ${stats.wish} yer var.`}
             </p>
           )}
           {inferred.length > 0 && (

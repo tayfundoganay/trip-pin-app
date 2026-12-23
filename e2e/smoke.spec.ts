@@ -82,3 +82,29 @@ test("silinen pin geri alınır, sayaç listeyi süzer, / kısayolu", async ({ p
   await page.keyboard.press("/");
   await expect(page.getByRole("searchbox", { name: /Haritada ara/ })).toBeFocused();
 });
+
+// Aynı yer ikinci kez eklenirken uyarı çıkar; müze ayrı şehir sayılmaz.
+test("zaten listede olan yer için uyarı ve şehir sayısı", async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await page.addInitScript(() => {
+    const at = new Date().toISOString();
+    const base = { status: "visited", country: "İtalya", countryCode: "IT", createdAt: at };
+    localStorage.setItem(
+      "tripPin.pins.v1",
+      JSON.stringify([
+        { ...base, id: "a", name: "Roma", category: "city", lat: 41.8919, lng: 12.5113 },
+        { ...base, id: "b", name: "Kolezyum", category: "landmark", lat: 41.8902, lng: 12.4922 },
+      ]),
+    );
+  });
+  await page.goto("./");
+  await page.getByRole("searchbox", { name: /Şehir, ülke veya yer ara/ }).fill("Roma");
+  await page.locator(".search-results button", { hasText: "Roma" }).first().click();
+  const dup = page.locator(".pin-confirm .msc-dup");
+  await expect(dup).toContainText("zaten listende");
+  await dup.getByRole("button", { name: "Pini aç" }).click();
+  await expect(page.locator(".pin-list li.selected")).toContainText("Roma");
+
+  await page.locator("nav.tabs").getByRole("button", { name: /İstatistik/ }).click();
+  await expect(page.locator(".panel > .stats > div", { hasText: "şehir" }).locator("strong")).toHaveText("1");
+});

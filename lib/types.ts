@@ -26,6 +26,8 @@ export interface Pin {
   category?: PinCategory;
   country?: string;
   countryCode?: string;
+  /** Bulunduğu şehir (elle yazıldıysa). Boşsa konumdan bulunur (bkz. lib/pinCity.ts). */
+  city?: string;
   note?: string;
   visitedOn?: string; // YYYY-MM-DD
   /** Bağlı olduğu seyahat (Trip.id). */

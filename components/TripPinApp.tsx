@@ -17,6 +17,8 @@ import { useDueReminders } from "@/lib/reminders";
 import { logActivity } from "@/lib/social";
 import { cleanupTripSharing, useUrlParam } from "@/lib/sharing";
 import { visitedCountryCodes } from "@/lib/stats";
+import { usePinCities } from "@/lib/pinCity";
+import { findDuplicatePin } from "@/lib/duplicatePin";
 import { isDoneTrip, todayStr } from "@/lib/tripStatus";
 import { completeDueTrips, finishedNotice, isPlannedTrip } from "@/lib/tripComplete";
 import { addPlaceIn, dreamTripRecords, linkPinIn, newTripFor, readyTripRecords, tripRouteLine } from "@/lib/tripActions";
@@ -27,7 +29,7 @@ import type { Pin, PinStatus, Trip, TripPlan } from "@/lib/types";
 import LayerControl from "./LayerControl";
 import MapSearch from "./MapSearch";
 import SidebarResizer, { SIDEBAR_DEFAULT } from "./SidebarResizer";
-import { DEFAULT_LAYERS, type FocusTarget, type MapLayers } from "@/lib/mapConfig";
+import { DEFAULT_LAYERS, type FocusTarget, type MapLayers, type MapTap } from "@/lib/mapConfig";
 import PinsPanel from "./PinsPanel";
 import { deleteAccount } from "@/lib/account";
 import type { FriendOnMap } from "./FriendsPanel";
@@ -133,14 +135,18 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     [pins],
   );
 
+  // İstatistikler için pinler, bulundukları şehirle birlikte (bkz. lib/pinCity.ts).
+  const { pins: cityPins, ready: citiesReady } = usePinCities(pins);
+  const cityById = useMemo(() => new Map(cityPins.map((p) => [p.id, p.city])), [cityPins]);
+
   const snapshot = useProfileSync({
     userId: user?.id ?? null,
     displayName,
     profile,
-    pins,
+    pins: cityPins,
     visitedCountries,
     wishCountries,
-    ready: data.pinsLoaded && profileStore.loaded && online,
+    ready: data.pinsLoaded && profileStore.loaded && citiesReady && online,
   });
 
   // Akış: yeni ülke ilk kez gezildiğinde ayrı kayıt.
@@ -338,15 +344,23 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   // bir kartla gösterilir; pin yalnızca karttaki "Gittim" / "Gitmek istiyorum" ile eklenir.
   const mapTapRef = useRef(0);
   const handleMapClick = useCallback(
-    async (lat: number, lng: number) => {
+    async (tapLat: number, tapLng: number, at: MapTap) => {
       if (tab !== "pins" && !(tab === "trips" && tripId)) return;
       const tap = ++mapTapRef.current;
-      setSearchHit({ name: "Yeni yer", displayName: "Konum bilgisi alınıyor…", lat, lng });
-      const info = await reverseGeocode(lat, lng);
+      // Haritada adı yazan bir yere (müze, restoran…) dokunulduysa o yer seçilir; şehir ve ülke yine konumdan gelir.
+      const poi = at.poi;
+      const { lat, lng } = poi ?? { lat: tapLat, lng: tapLng };
+      const fallback = { name: poi?.name ?? "Yeni yer", nameEn: poi?.nameEn, category: poi?.category, lat, lng };
+      setSearchHit({ ...fallback, displayName: "Konum bilgisi alınıyor…" });
+      const found = await reverseGeocode(lat, lng, at.zoom);
+      const info = found && poi ? { ...found, name: poi.name, nameEn: poi.nameEn, category: poi.category } : found;
       if (tap !== mapTapRef.current) return;
       setSearchHit((cur) =>
         cur && cur.lat === lat && cur.lng === lng
-          ? info ?? { name: "Yeni yer", displayName: "Yer adı bulunamadı; pini ekledikten sonra adını yazabilirsin.", lat, lng }
+          ? info ?? {
+              ...fallback,
+              displayName: poi ? "Ülke bilgisi alınamadı." : "Yer adı bulunamadı; pini ekledikten sonra adını yazabilirsin.",
+            }
           : cur,
       );
     },
@@ -510,6 +524,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onDelete={deletePin}
               categoryFilter={layers.categories ?? []}
               onCategoryFilter={(categories) => setLayers((l) => ({ ...l, categories }))}
+              cityOf={(p) => cityById.get(p.id)}
             />
           )}
           {tab === "trips" && (
@@ -560,7 +575,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               displayName={displayName}
               email={user?.email}
               onSave={profileStore.save}
-              pins={pins}
+              pins={cityPins}
               trips={trips}
               history={history}
               recommendations={recommendations}
@@ -599,7 +614,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           )}
           {tab === "stats" && (
             <StatsPanel
-              pins={pins}
+              pins={cityPins}
               trips={trips.filter((t) => isDoneTrip(t))}
               userId={user?.id ?? null}
               dream={profile.dream}
@@ -634,6 +649,13 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               if (r) setFocus({ lat: r.lat, lng: r.lng, bbox: r.bbox, zoom: r.placeType === "country" ? 6 : 14, key: Date.now() });
             }}
             wishOnly={isPlannedTrip(activeTrip)}
+            duplicate={searchHit ? findDuplicatePin(searchHit, visiblePins) : undefined}
+            onOpenPin={(id) => {
+              setSearchHit(null);
+              setTab("pins");
+              setSheetOpen(true);
+              selectPin(id);
+            }}
             onPin={(r, status) => {
               addPin(r, status, false);
               setSearchHit(null);

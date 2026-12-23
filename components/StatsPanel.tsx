@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Continent } from "@/lib/countries";
-import { continentStats, WORLD_COUNTRY_COUNT, type CountryStat } from "@/lib/stats";
+import { cityKey, continentStats, statCity, WORLD_COUNTRY_COUNT, type CountryStat } from "@/lib/stats";
 import type { Pin, Trip } from "@/lib/types";
 import type { DreamPlace } from "@/lib/profile";
 import TravelExtras from "./TravelExtras";
@@ -37,13 +37,15 @@ export default function StatsPanel({ pins, trips, userId, onShowPin, onShowCount
   const stats = useMemo(() => continentStats(pins), [pins]);
   const cityCount = stats.reduce((s, c) => s + c.placeCount, 0);
   const countryCount = stats.reduce((s, c) => s + c.countries.length, 0);
-  // Ülke + şehir adı → o şehirdeki ilk "Gittim" pini (istatistik şehirleri aynı ölçüyle tekilleştirir).
+  // Ülke + şehir adı → o şehrin "Gittim" pini; şehrin kendi pini yoksa o şehirdeki ilk yer.
   const pinByPlace = useMemo(() => {
     const m = new Map<string, string>();
     for (const p of pins) {
       if (p.status !== "visited" || !p.countryCode) continue;
-      const key = `${p.countryCode}|${p.name.trim().toLocaleLowerCase("tr")}`;
-      if (!m.has(key)) m.set(key, p.id);
+      const city = cityKey(statCity(p));
+      if (!city) continue;
+      const key = `${p.countryCode}|${city}`;
+      if (!m.has(key) || cityKey(p.name) === city) m.set(key, p.id);
     }
     return m;
   }, [pins]);
@@ -102,7 +104,7 @@ export default function StatsPanel({ pins, trips, userId, onShowPin, onShowCount
                     >
                       <span className="caret">{cOpen ? "▾" : "▸"}</span>
                       <span className="country-name">{x.name}</span>
-                      <span className="muted">{x.places.length} şehir</span>
+                      <span className="muted">{x.places.length ? `${x.places.length} şehir` : ""}</span>
                     </button>
                     <button
                       type="button"
@@ -116,8 +118,9 @@ export default function StatsPanel({ pins, trips, userId, onShowPin, onShowCount
                   </div>
                   {cOpen && (
                     <div className="country-chips">
+                      {x.places.length === 0 && <small className="muted">Bu ülkedeki yerlerin bir şehirde değil.</small>}
                       {x.places.map((n) => {
-                        const pinId = pinByPlace.get(`${x.code}|${n.toLocaleLowerCase("tr")}`);
+                        const pinId = pinByPlace.get(`${x.code}|${cityKey(n)}`);
                         return pinId ? (
                           <button
                             key={n}
@@ -178,7 +181,7 @@ export default function StatsPanel({ pins, trips, userId, onShowPin, onShowCount
       />
       <p className="hint">
         Gezdiğin ülkeler haritada boyanır. Yüzdeler bağımsız ülkelere göre hesaplanır (dünyada {WORLD_COUNTRY_COUNT});
-        Grönland gibi bağlı bölgeler ayrıca listelenir. Şehir sayısı, o ülkedeki farklı adlı “Gittim” pinlerinden gelir. Türkiye Avrupa&apos;da sayılır. Bir şehre ya da ülkenin yanındaki 🗺️ simgesine dokunarak haritada görebilirsin.
+        Grönland gibi bağlı bölgeler ayrıca listelenir. Müze, restoran gibi yerler ayrı şehir sayılmaz, bulundukları şehre yazılır; şehri pinin düzenleme alanından değiştirebilirsin. Türkiye Avrupa&apos;da sayılır. Bir şehre ya da ülkenin yanındaki 🗺️ simgesine dokunarak haritada görebilirsin.
       </p>
     </div>
   );
