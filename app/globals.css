@@ -1022,9 +1022,9 @@ body.resizing .map-wrap { pointer-events: none; }
 .pin-card-note {
   margin: 0; font-size: .88rem; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4;
 }
-.pin-card-actions { display: flex; gap: 6px; }
+.pin-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .pin-card-actions > * {
-  flex: 1; text-align: center; text-decoration: none; white-space: nowrap; font-size: .84rem; font-weight: 600; padding: 8px 6px;
+  flex: 1 1 auto; text-align: center; text-decoration: none; white-space: nowrap; font-size: .84rem; font-weight: 600; padding: 8px 6px;
   border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
 }
 .pin-card-actions > *:hover { border-color: var(--wishlist); }
@@ -1553,3 +1553,11 @@ select.daytrip-pick.on { color: var(--tint-blue-ink); border-color: var(--tint-b
 @media (prefers-reduced-motion: reduce) { .undo-toast { animation: none; } }
 .trip-add-place { margin-top: 4px; }
 .import-preview { margin: 0; padding-left: 18px; font-size: .85rem; }
+.modal select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 1rem; }
+.suggestion-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.suggestion-list li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.suggestion-list p { margin: 0; font-size: .88rem; overflow-wrap: anywhere; }
+.tab-badge {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 5px; padding: 0 5px; border-radius: 9px;
+  background: var(--visited); color: #fff; font-size: .7rem; font-weight: 800;
+}
