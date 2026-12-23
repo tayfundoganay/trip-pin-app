@@ -65,6 +65,9 @@ interface Props {
   plan: TripPlan | null;
   focus: FocusTarget | null;
   selectedPinId: string | null;
+  /** Yeri değiştirilen pin: sürüklenebilir ve yeni konumunda gösterilir. */
+  moving?: { id: string; lat: number; lng: number } | null;
+  onPinDrag?: (lat: number, lng: number) => void;
   /** Arama sonucunun geçici işaretçisi. */
   preview?: MapPreview | null;
   /** Gece teması. */
@@ -86,6 +89,8 @@ export default function MapView({
   plan,
   focus,
   selectedPinId,
+  moving = null,
+  onPinDrag,
   preview = null,
   dark = false,
   onMapClick,
@@ -104,6 +109,8 @@ export default function MapView({
   planRef.current = plan;
   const clickRef = useRef(onMapClick);
   const pinClickRef = useRef(onPinClick);
+  const pinDragRef = useRef(onPinDrag);
+  pinDragRef.current = onPinDrag;
   const countriesRef = useRef(visitedCountries);
   countriesRef.current = visitedCountries;
   const wishRef = useRef(wishCountries);
@@ -156,10 +163,10 @@ export default function MapView({
     if (!map) return;
     pinMarkersRef.current.forEach((m) => m.remove());
     const shown = pins.filter(
-      (p) => p.id === selectedPinId || ((layers.pins === "all" || p.status === layers.pins) && matchesCategory(p, layers.categories)),
+      (p) => p.id === moving?.id || p.id === selectedPinId || ((layers.pins === "all" || p.status === layers.pins) && matchesCategory(p, layers.categories)),
     );
     // Açık seyahatte durak numaraları görünsün diye gruplama yapılmaz.
-    const clusters = clusterPins(shown, routeOrder ? CLUSTER_MAX_ZOOM : zoomStep, selectedPinId);
+    const clusters = clusterPins(shown, routeOrder ? CLUSTER_MAX_ZOOM : zoomStep, moving?.id ?? selectedPinId);
     pinMarkersRef.current = clusters.map((c) => {
       if (c.pins.length > 1) return clusterMarker(map, c);
       const pin = c.pins[0];
@@ -182,9 +189,18 @@ export default function MapView({
         ev.stopPropagation();
         pinClickRef.current(pin.id);
       });
-      return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([pin.lng, pin.lat]).addTo(map);
+      const isMoving = moving?.id === pin.id;
+      if (isMoving) el.classList.add("moving");
+      const at = isMoving ? moving : pin;
+      const marker = new maplibregl.Marker({ element: el, anchor: "bottom", draggable: isMoving }).setLngLat([at.lng, at.lat]).addTo(map);
+      if (isMoving)
+        marker.on("dragend", () => {
+          const { lat, lng } = marker.getLngLat();
+          pinDragRef.current?.(lat, lng);
+        });
+      return marker;
     });
-  }, [pins, selectedPinId, layers.pins, layers.categories, routeOrder, zoomStep]);
+  }, [pins, moving, selectedPinId, layers.pins, layers.categories, routeOrder, zoomStep]);
 
   // Arama sonucunun geçici işaretçisi.
   useEffect(() => {
