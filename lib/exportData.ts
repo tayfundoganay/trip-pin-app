@@ -2,6 +2,7 @@
 
 import { CATEGORY_BY_ID } from "./categories";
 import type { UserProfile } from "./profile";
+import { PRIORITY_LABELS } from "./sorting";
 import { supabase } from "./supabase";
 import type { Pin, SavedPlan, Trip } from "./types";
 
@@ -66,7 +67,7 @@ function csvCell(v: unknown) {
 /** Pinleri Excel/Google E-Tablolar'da açılabilen CSV olarak indirir. */
 export function downloadPinsCsv(pins: Pin[], trips: Trip[]) {
   const tripName = new Map(trips.map((t) => [t.id, t.title]));
-  const head = ["Ad", "İngilizce ad", "Durum", "Tür", "Ülke", "Ülke kodu", "Enlem", "Boylam", "Tarih", "Seyahat", "Not", "Fotoğraf sayısı", "Eklenme"];
+  const head = ["Ad", "İngilizce ad", "Durum", "Tür", "Ülke", "Ülke kodu", "Enlem", "Boylam", "Tarih", "Seyahat", "Puan", "Tekrar giderim", "Öncelik", "Not", "Fotoğraf sayısı", "Eklenme"];
   const rows = pins.map((p) => [
     p.name,
     p.nameEn,
@@ -78,6 +79,9 @@ export function downloadPinsCsv(pins: Pin[], trips: Trip[]) {
     p.lng.toFixed(6),
     p.visitedOn,
     p.tripId ? tripName.get(p.tripId) : "",
+    p.status === "visited" ? p.rating : "",
+    p.status === "visited" && p.again ? "Evet" : "",
+    p.status === "wishlist" && p.priority ? PRIORITY_LABELS[p.priority] : "",
     p.note,
     p.photos?.length ?? 0,
     p.createdAt,

@@ -9,6 +9,8 @@ import { tripStatus } from "@/lib/tripStatus";
 import { isPlannedTrip } from "@/lib/tripComplete";
 import { pinDate, sortPins, type SortBy } from "@/lib/sorting";
 import { useLocalStorage } from "@/lib/storage";
+import PhotoPinsModal from "./PhotoPinsModal";
+import PinScore, { PinScoreBadge } from "./PinScore";
 import SortSelect from "./SortSelect";
 import PinPhotos from "./PinPhotos";
 import DuplicateNotice from "./DuplicateNotice";
@@ -34,6 +36,10 @@ interface Props {
   /** Kategori süzgeci (haritayla ortak). */
   categoryFilter: CategoryFilter;
   onCategoryFilter: (f: CategoryFilter) => void;
+  /** Fotoğraflardan oluşturulan pinleri topluca ekler. */
+  onAddMany: (pins: Pin[]) => void;
+  /** Yeni pinin fotoğraf klasörünün sahibi (giriş yoksa null). */
+  newPhotoOwner: string | null;
   /** Pinin konumundan bulunan şehri (istatistikte sayılan). */
   cityOf: (pin: Pin) => string | undefined;
 }
@@ -55,6 +61,8 @@ export default function PinsPanel({
   categoryFilter,
   onCategoryFilter,
   cityOf,
+  onAddMany,
+  newPhotoOwner,
 }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   // Pin listesinde ad, ülke ya da nota göre arama (Türkçe karakterlere duyarsız).
@@ -62,6 +70,7 @@ export default function PinsPanel({
   const q = foldText(query);
   // Aramada seçilen ama henüz pinlenmemiş yer: kullanıcı onaylayınca eklenir.
   const [pending, setPending] = useState<GeoResult | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [sortBy, setSortBy] = useLocalStorage<SortBy>("tripPin.pinSort.v1", "date");
   const tripsById = useMemo(() => new Map(trips.map((t) => [t.id, t])), [trips]);
   // Seçili seyahat henüz yapılmadıysa yeni yer yalnızca "gidilecek" olarak eklenir.
@@ -204,6 +213,20 @@ export default function PinsPanel({
             </button>
           </div>
         )}
+        {!wishOnly && !pending && (
+          <button type="button" className="link photo-pins-open" onClick={() => setPhotoOpen(true)}>
+            📷 Fotoğrafların konumundan pin ekle
+          </button>
+        )}
+        {photoOpen && (
+          <PhotoPinsModal
+            existing={tripFilter ? pins.filter((p) => p.tripId === tripFilter) : pins}
+            tripId={tripFilter ?? undefined}
+            photoOwner={newPhotoOwner}
+            onAdd={onAddMany}
+            onClose={() => setPhotoOpen(false)}
+          />
+        )}
         {/* İlk pinlerden sonra ipucu yer kaplamasın. */}
         {pins.length < 3 && (
           <p className="hint">İpucu: Haritanın üstündeki arama kutusunu da kullanabilir ya da haritada bir yere dokunup çıkan karttan pin ekleyebilirsin.</p>
@@ -275,7 +298,7 @@ export default function PinsPanel({
       )}
 
       {shown.length > 1 && (
-        <SortSelect value={sortBy} onChange={setSortBy} hint="En yeni tarih üstte, tarihsizler sonda" />
+        <SortSelect value={sortBy} onChange={setSortBy} options={["date", "added", "name", "score"]} hint="En yeni tarih üstte, tarihsizler sonda" />
       )}
 
       {shown.length === 0 ? (
@@ -311,6 +334,7 @@ export default function PinsPanel({
                   {p.nameEn && <small className="name-en"> ({p.nameEn})</small>}
                   {p.country && <small className="muted"> · {p.country}</small>}
                 </span>
+                <PinScoreBadge pin={p} />
                 {(() => {
                   const d = pinDate(p, tripsById);
                   if (!d) return null;
@@ -345,6 +369,7 @@ export default function PinsPanel({
                       <small className="muted">Seyahat bitince kendiliğinden &quot;Gittim&quot; olur.</small>
                     )}
                   </label>
+                  <PinScore pin={p} onUpdate={(patch) => onUpdate(p.id, patch)} />
                   <div className="field">
                     <span className="label">Tür</span>
                     <div className="chips cat-chips">

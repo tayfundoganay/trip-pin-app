@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { exifJpeg } from "../lib/__tests__/exifJpeg";
 
 // Duman testi: giriş yapmadan (Supabase ayarsız, yerel mod) temel akış çalışıyor mu?
 // pin ekle → seyahat oluştur → seyahatin Rota bölümü açılır.
@@ -134,4 +135,33 @@ test("pin kartı ve kümeleme", async ({ page }) => {
   await card.getByRole("button", { name: /Düzenle/ }).click();
   await expect(card).toHaveCount(0);
   await expect(page.locator(".pin-list li.selected")).toContainText("Atina");
+});
+
+// Fotoğrafın konumundan pin önerilir, onaylanınca eklenir; pine puan verilir.
+test("fotoğraf konumundan pin ve puan", async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await page.route(/nominatim.*reverse/, (route) =>
+    route.fulfill({
+      json: {
+        name: "Ayasofya", display_name: "Ayasofya, Fatih, İstanbul", category: "tourism", type: "museum", lat: "41", lon: "28.9",
+        address: { country: "Türkiye", country_code: "tr" },
+      },
+    }),
+  );
+  await page.goto("./");
+  await page.getByRole("button", { name: /Fotoğrafların konumundan/ }).click();
+  const modal = page.getByRole("dialog", { name: "Fotoğraflardan pin ekle" });
+  await modal.locator('input[type="file"]').setInputFiles([
+    { name: "a.jpg", mimeType: "image/jpeg", buffer: Buffer.from(exifJpeg(41.0086, 28.9802, "2026:09:12 10:00:00")) },
+    { name: "b.jpg", mimeType: "image/jpeg", buffer: Buffer.from(exifJpeg(null, null)) },
+  ]);
+  await expect(modal).toContainText("1 fotoğrafta konum bilgisi yok");
+  await expect(modal.getByLabel("Yer adı")).toHaveValue("Ayasofya");
+  await modal.getByRole("button", { name: "1 pin ekle" }).click();
+  await expect(modal).toHaveCount(0);
+  const row = page.locator(".pin-row", { hasText: "Ayasofya" });
+  await expect(row).toContainText("12 Eyl 2026");
+  await row.click();
+  await page.getByRole("button", { name: "4 yıldız" }).click();
+  await expect(row).toContainText("★ 4");
 });

@@ -3,13 +3,23 @@
 import { SORT_LABELS, type SortBy } from "@/lib/sorting";
 
 /** Listelerin üstündeki küçük sıralama seçimi. */
-export default function SortSelect({ value, onChange, hint }: { value: SortBy; onChange: (v: SortBy) => void; hint?: string }) {
+export default function SortSelect({
+  value,
+  onChange,
+  hint,
+  options = ["date", "added", "name"],
+}: {
+  value: SortBy;
+  onChange: (v: SortBy) => void;
+  hint?: string;
+  options?: SortBy[];
+}) {
   return (
     <div className="sort-row">
       <label>
         <span className="muted">Sırala</span>
         <select value={value} onChange={(e) => onChange(e.target.value as SortBy)} aria-label="Sıralama">
-          {(Object.keys(SORT_LABELS) as SortBy[]).map((k) => (
+          {options.map((k) => (
             <option key={k} value={k}>
               {SORT_LABELS[k]}
             </option>

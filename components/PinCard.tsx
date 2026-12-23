@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { CATEGORY_BY_ID } from "@/lib/categories";
 import { googlePlaceDirectionsUrl } from "@/lib/googleMaps";
 import { usePhotoUrls } from "@/lib/photos";
+import { PinScoreBadge } from "./PinScore";
 import type { Pin } from "@/lib/types";
 
 interface Props {
@@ -55,6 +56,7 @@ export default function PinCard({ pin, tripTitle, city, onEdit, onVisited, onClo
       </div>
       <div className="pin-card-meta">
         <span className={`pin-card-status ${pin.status}`}>{pin.status === "visited" ? "Gittim" : "Gitmek istiyorum"}</span>
+        <PinScoreBadge pin={pin} />
         {date && <span>{date}</span>}
         {tripTitle && <span>🧳 {tripTitle}</span>}
       </div>

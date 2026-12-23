@@ -534,6 +534,12 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onDelete={deletePin}
               categoryFilter={layers.categories ?? []}
               onCategoryFilter={(categories) => setLayers((l) => ({ ...l, categories }))}
+              newPhotoOwner={user ? (shared.ownerOf.get(tripId ?? "") ?? user.id) : null}
+              onAddMany={(list) => {
+                setPinsOf(tripId)((ps) => [...ps, ...list]);
+                list.forEach((p) => logPin(p.name, p.status, p.countryCode, p.country));
+                setFitKey(Date.now());
+              }}
               cityOf={(p) => cityById.get(p.id)}
             />
           )}
