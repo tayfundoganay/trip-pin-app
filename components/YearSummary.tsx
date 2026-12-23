@@ -120,7 +120,7 @@ async function drawCard(s: Summary): Promise<HTMLCanvasElement> {
   ctx.font = `600 36px ${FONT}`;
   const lines: string[] = [];
   if (s.newCountries.length) lines.push(`🆕 ${s.newCountries.length} yeni ülke: ${s.newCountries.map((c) => COUNTRIES[c][0]).join(", ")}`);
-  if (s.topCountry) lines.push(`⭐ En çok gezilen: ${COUNTRIES[s.topCountry][0]}`);
+  if (s.topCountry) lines.push(`⭐ En çok gezilen: ${COUNTRIES[s.topCountry][0]}${s.topCountryDays ? ` (${s.topCountryDays} gün)` : ""}`);
   if (s.photos) lines.push(`📷 ${s.photos} fotoğraf`);
   for (const line of lines) {
     if (fy > H - 130) break;

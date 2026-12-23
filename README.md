@@ -37,7 +37,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   360 px önizleme ayrıca saklanır; EXIF (konum) bilgisi atılır. Supabase Storage'da özel kovada tutulur
 - **Harita katmanları:** gezilen ülkeler, yalnızca "gitmek istiyorum" pini olan ülkeler (mavi, kesikli), gezilen yerlerin ısı haritası
   ve pin süzme (tümü / gittiklerim / gitmek istediklerim / gizle); seçim tarayıcıda hatırlanır
-- **Yıllık özet:** İstatistik sekmesinde yıl yıl ülke, şehir, km, seyahat ve gün sayısı; paylaşılabilir 1080×1350 kart (PNG)
+- **Yıllık özet:** İstatistik sekmesinde yıl yıl ülke, şehir, km, seyahat ve gün sayısı, en çok gün geçirilen ülke; paylaşılabilir 1080×1350 kart (PNG)
 - **Hayalimdeki seyahatler:** gitmek istediğin seyahatler ayrı listede (planlanan tarih, bütçe, gidilecek yerler);
   gidince "Bu seyahate gittim" ile gerçekleşmiş seyahate çevrilir, bağlı yerler "Gittim" olur
 - **Yaklaşan seyahatte gidilecek yerler:** henüz yapılmamış (yaklaşan ya da hayal) seyahate yalnızca "gidilecek" yer eklenir,
