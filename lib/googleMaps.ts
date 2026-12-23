@@ -35,6 +35,11 @@ export function googleDirectionsUrl(points: Point[], mode: GoogleTravelMode): st
   return `https://www.google.com/maps/dir/?${q.toString()}`;
 }
 
+/** Bulunulan yerden verilen noktaya yol tarifi: başlangıcı ve ulaşım şeklini Google Maps seçtirir. */
+export function googlePlaceDirectionsUrl(p: Point): string {
+  return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", destination: coord(p) }).toString()}`;
+}
+
 /** Tek bacağın yol tarifi bağlantısı; uçakta null. */
 export function legDirectionsUrl(leg: RouteLeg): string | null {
   const mode = googleTravelMode(leg.mode);

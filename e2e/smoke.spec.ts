@@ -108,3 +108,30 @@ test("zaten listede olan yer için uyarı ve şehir sayısı", async ({ page }) 
   await page.locator("nav.tabs").getByRole("button", { name: /İstatistik/ }).click();
   await expect(page.locator(".panel > .stats > div", { hasText: "şehir" }).locator("strong")).toHaveText("1");
 });
+
+// Haritada yakın pinler tek işarette toplanır; tek pine dokununca kart açılır, "Düzenle" listedeki formu açar.
+test("pin kartı ve kümeleme", async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await page.addInitScript(() => {
+    const base = { status: "wishlist", createdAt: new Date().toISOString() };
+    localStorage.setItem(
+      "tripPin.pins.v1",
+      JSON.stringify([
+        { ...base, id: "a", name: "Galata Kulesi", lat: 41.0256, lng: 28.9742, country: "Türkiye", countryCode: "TR" },
+        { ...base, id: "b", name: "Ayasofya", lat: 41.0086, lng: 28.9802, country: "Türkiye", countryCode: "TR" },
+        { ...base, id: "c", name: "Atina", lat: 37.98, lng: 23.73, note: "Akropolis", country: "Yunanistan", countryCode: "GR" },
+      ]),
+    );
+  });
+  await page.goto("./");
+  await expect(page.locator(".pin-cluster")).toHaveText("2");
+  await page.locator('.pin-marker[aria-label="Atina"]').click();
+  const card = page.locator(".pin-card");
+  await expect(card).toContainText("Akropolis");
+  await expect(card.getByRole("link", { name: /Yol tarifi/ })).toHaveAttribute("href", /destination=37\.98/);
+  await card.getByRole("button", { name: "✓ Gittim" }).click();
+  await expect(card.locator(".pin-card-status")).toHaveText("Gittim");
+  await card.getByRole("button", { name: /Düzenle/ }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator(".pin-list li.selected")).toContainText("Atina");
+});

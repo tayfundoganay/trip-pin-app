@@ -971,6 +971,36 @@ body.resizing .map-wrap { pointer-events: none; }
 .msc-pin.wishlist { background: var(--wishlist); }
 .msc-actions:has(> :only-child) { grid-template-columns: 1fr; }
 .pin-list .pin-row { scroll-margin-top: 52px; }
+/* Haritada dokunulan pinin kartı */
+.pin-card {
+  position: absolute; z-index: 3; left: 50%; bottom: 34px; transform: translateX(-50%); width: min(360px, calc(100% - 24px));
+  background: var(--surface); color: var(--ink); border: 1px solid var(--card-line); border-radius: var(--radius); padding: 12px 14px;
+  box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 8px;
+}
+.pin-card-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: .8rem; color: var(--muted); }
+.pin-card-status { color: #fff; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
+.pin-card-status.visited { background: var(--visited); }
+.pin-card-status.wishlist { background: var(--wishlist); }
+.pin-card-photos { display: flex; gap: 6px; align-items: center; border: 0; background: none; padding: 0; color: var(--muted); }
+.pin-card-photos img, .pin-card-photos .photo-ph { width: 68px; height: 68px; object-fit: cover; border-radius: 10px; flex: 0 1 68px; min-width: 0; }
+.pin-card-note {
+  margin: 0; font-size: .88rem; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4;
+}
+.pin-card-actions { display: flex; gap: 6px; }
+.pin-card-actions > * {
+  flex: 1; text-align: center; text-decoration: none; white-space: nowrap; font-size: .84rem; font-weight: 600; padding: 8px 6px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.pin-card-actions > *:hover { border-color: var(--wishlist); }
+@media (max-width: 760px) { .pin-card { bottom: 76px; } }
+/* Üst üste binen pinlerin sayılı işareti */
+.pin-cluster {
+  min-width: 34px; height: 34px; padding: 0 8px; border-radius: 17px; border: 3px solid #fff; color: #fff; font-weight: 800; font-size: 13px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .32);
+}
+.pin-cluster.visited { background: var(--visited); }
+.pin-cluster.wishlist { background: var(--wishlist); }
+.pin-cluster.mixed { background: linear-gradient(135deg, var(--visited) 50%, var(--wishlist) 50%); text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
 .msc-dup {
   display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; padding: 7px 10px; border-radius: 10px; font-size: .84rem;
   border: 1px solid var(--card-line); border-left: 3px solid var(--visited);
