@@ -205,3 +205,27 @@ test("toplu düzenleme ve pini taşıma", async ({ page }) => {
   await page.locator(".pin-move").getByRole("button", { name: /Kaydet/ }).click();
   await expect.poll(async () => (await pins())[1].lat).toBeGreaterThan(41);
 });
+
+// KML dosyasındaki yerler pin olur; "Yakınımdakiler" en yakını üste alır.
+test("dosyadan içe aktarma ve yakınımdakiler", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 48.85, longitude: 2.35 });
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await page.goto("./");
+  await page.getByRole("button", { name: /Profil/ }).first().click();
+  await page.getByRole("button", { name: /Dosyadan içe aktar/ }).click();
+  const modal = page.getByRole("dialog", { name: "Dosyadan içe aktar" });
+  const mark = (name: string, at: string) => `<Placemark><name>${name}</name><description><![CDATA[Not<br>iki]]></description><Point><coordinates>${at},0</coordinates></Point></Placemark>`;
+  const kml = `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Harita</name>${mark("Roma", "12.5,41.9")}${mark("Lyon", "4.83,45.76")}<Placemark><name>Yol</name><LineString><coordinates>1,2 3,4</coordinates></LineString></Placemark></Document></kml>`;
+  await modal.locator('input[type="file"]').setInputFiles({ name: "harita.kml", mimeType: "application/xml", buffer: Buffer.from(kml) });
+  await expect(modal).toContainText("2 yer bulundu, konumu olmayan 1 kayıt atlanacak");
+  await modal.getByRole("button", { name: /Gitmek istiyorum/ }).click();
+  await modal.getByRole("button", { name: "Pinleri ekle" }).click();
+  await expect(modal).toContainText("2 pin eklendi");
+  await modal.getByRole("button", { name: "Kapat" }).last().click();
+
+  await page.locator("nav.tabs").getByRole("button", { name: /Pinlerim/ }).click();
+  await expect(page.locator(".pin-row", { hasText: "Roma" })).toContainText("İtalya");
+  await page.getByRole("button", { name: /Yakınımdakiler/ }).click();
+  await expect(page.locator(".pin-row").first()).toContainText(/Lyon.*39\d km/);
+});

@@ -32,6 +32,28 @@ function writeJson(key: string, value: unknown) {
   }
 }
 
+/** Supabase bir istekte en fazla 1000 satır verir; daha uzun listeler sayfa sayfa okunur. */
+const PAGE = 1000;
+
+async function loadRows<T>(db: NonNullable<typeof supabase>, table: string, userId: string): Promise<{ data: Row<T>[] | null; error: unknown }> {
+  const all: Row<T>[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db
+      .from(table)
+      .select("id, data")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) return { data: null, error };
+    all.push(...((data ?? []) as Row<T>[]));
+    if ((data ?? []).length < PAGE) return { data: all, error: null };
+  }
+}
+
+/** Bir silme isteğindeki en fazla id: hepsi adrese yazıldığı için uzun liste reddedilir. */
+const DELETE_CHUNK = 100;
+
 const RETRY_MS = 20_000;
 
 /**
@@ -114,10 +136,11 @@ export function useCloudList<T extends { id: string }>(table: "pins" | "plans" |
             if (error) failed = true;
             else ups.forEach((i) => (base.current.set(i.id, i), done.push(i.id)));
           }
-          if (dels.length) {
-            const { error } = await db.from(table).delete().eq("user_id", userId).in("id", dels);
+          for (let i = 0; i < dels.length; i += DELETE_CHUNK) {
+            const part = dels.slice(i, i + DELETE_CHUNK);
+            const { error } = await db.from(table).delete().eq("user_id", userId).in("id", part);
             if (error) failed = true;
-            else dels.forEach((id) => (base.current.delete(id), done.push(id)));
+            else part.forEach((id) => (base.current.delete(id), done.push(id)));
           }
         }
 
@@ -167,7 +190,7 @@ export function useCloudList<T extends { id: string }>(table: "pins" | "plans" |
     // Bekleyen yazmalar bittikten sonra oku; yalnızca kullanıcının kendi satırları
     // (birlikte düzenlenen seyahatlerin satırları ayrı yüklenir, bkz. sharing.ts).
     queue.current
-      .then(() => db.from(table).select("id, data").eq("user_id", userId).order("created_at", { ascending: true }))
+      .then(() => loadRows<T>(db, table, userId))
       .then(({ data, error: err }) => {
         if (cancelled) return;
         const cached = readJson<T[]>(cacheKey(table, userId));
@@ -185,7 +208,7 @@ export function useCloudList<T extends { id: string }>(table: "pins" | "plans" |
           setLoadError("Verilerin yüklenemedi. Sayfayı yenilemeyi dene.");
           return;
         }
-        let list = ((data ?? []) as Row<T>[]).map((r) => ({ ...r.data, id: r.id }));
+        let list = (data ?? []).map((r) => ({ ...r.data, id: r.id }));
         base.current = new Map(list.map((i) => [i.id, i]));
         // Sunucuya yazılamamış değişiklikler: bu cihazdaki sürüm gösterilir ve yeniden gönderilir.
         const dirty = Object.keys(pending.current);

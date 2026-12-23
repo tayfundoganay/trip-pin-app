@@ -17,6 +17,7 @@ import { useDueReminders } from "@/lib/reminders";
 import { logActivity } from "@/lib/social";
 import { cleanupTripSharing, useUrlParam } from "@/lib/sharing";
 import { visitedCountryCodes } from "@/lib/stats";
+import { missingById } from "@/lib/importPins";
 import { usePinCities } from "@/lib/pinCity";
 import { findDuplicatePin } from "@/lib/duplicatePin";
 import { isDoneTrip, todayStr } from "@/lib/tripStatus";
@@ -54,6 +55,7 @@ const StatsPanel = dynamic(() => import("./StatsPanel"), { ssr: false, loading: 
 const FriendsPanel = dynamic(() => import("./FriendsPanel"), { ssr: false, loading: panelLoading });
 const PlanPanel = dynamic(() => import("./PlanPanel"), { ssr: false, loading: panelLoading });
 const GamesPanel = dynamic(() => import("./games/GamesPanel"), { ssr: false, loading: panelLoading });
+const ImportModal = dynamic(() => import("./ImportModal"), { ssr: false });
 const ProfilePanel = dynamic(() => import("./ProfilePanel"), { ssr: false, loading: panelLoading });
 
 export interface AppUser {
@@ -88,6 +90,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     if (inviteCode) setTab("games");
   }, [inviteCode]);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   /** Haritada yeri değiştirilen pin; "Kaydet" denene kadar pin değişmez. */
   const [moving, setMoving] = useState<{ id: string; lat: number; lng: number } | null>(null);
   /** Haritada dokunulan pinin kartı. */
@@ -634,6 +637,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               themeMode={theme.mode}
               onThemeMode={theme.setMode}
               onExportJson={() => downloadAllJson({ email: user?.email, displayName, profile, pins, trips, plans: savedPlans })}
+              onImport={() => setImportOpen(true)}
               onExportCsv={() => downloadPinsCsv(pins, trips)}
               onCreateDreamTrip={createDreamTrip}
               onOpenTrip={(id) => openTrip(id)}
@@ -780,6 +784,24 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           />
         </section>
       </main>
+      {importOpen && (
+        <ImportModal
+          userId={user?.id ?? null}
+          pins={pins}
+          trips={trips}
+          plans={savedPlans}
+          onAdd={(add) => {
+            if (add.trips?.length) setTrips((ts) => [...ts, ...missingById(ts, add.trips!)]);
+            if (add.plans?.length) setSavedPlans((ps) => [...ps, ...missingById(ps, add.plans!)]);
+            if (add.pins.length) {
+              setPins((ps) => [...ps, ...missingById(ps, add.pins)]);
+              setTripFilterState(null);
+              setFitKey(Date.now());
+            }
+          }}
+          onClose={() => setImportOpen(false)}
+        />
+      )}
       {undoPin && (
         <div className="undo-toast" role="status">
           <span>

@@ -15,6 +15,7 @@ import SortSelect from "./SortSelect";
 import PinPhotos from "./PinPhotos";
 import DuplicateNotice from "./DuplicateNotice";
 import PlaceSearch from "./PlaceSearch";
+import { formatKm, haversineKm } from "@/lib/route";
 import { foldText } from "@/lib/cities";
 import { findDuplicatePin } from "@/lib/duplicatePin";
 
@@ -77,6 +78,23 @@ export default function PinsPanel({
   const q = foldText(query);
   // Aramada seçilen ama henüz pinlenmemiş yer: kullanıcı onaylayınca eklenir.
   const [pending, setPending] = useState<GeoResult | null>(null);
+  // Yakınımdakiler: konum yalnızca bu cihazda, uzaklığı hesaplamak için kullanılır; saklanmaz.
+  const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
+  const [nearState, setNearState] = useState<"idle" | "asking" | "error">("idle");
+  const toggleNear = () => {
+    if (near) return setNear(null);
+    if (!navigator.geolocation) return setNearState("error");
+    setNearState("asking");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setNear({ lat: coords.latitude, lng: coords.longitude });
+        setNearState("idle");
+        if (pins.some((p) => p.status === "wishlist")) setFilter("wishlist");
+      },
+      () => setNearState("error"),
+      { timeout: 15_000, maximumAge: 300_000 },
+    );
+  };
   // Toplu düzenleme: null ise kapalı.
   const [picked, setPicked] = useState<Set<string> | null>(null);
   useEffect(() => setPicked(null), [tripFilter]);
@@ -102,7 +120,7 @@ export default function PinsPanel({
   const toggleCategory = (c: CategoryFilter[number]) =>
     onCategoryFilter(categoryFilter.includes(c) ? categoryFilter.filter((x) => x !== c) : [...categoryFilter, c]);
 
-  const shown = sortPins(
+  const sorted = sortPins(
     pins
       .filter((p) => filter === "all" || p.status === filter)
       .filter((p) => matchesCategory(p, categoryFilter))
@@ -111,6 +129,7 @@ export default function PinsPanel({
     trips,
     sortBy,
   );
+  const shown = near ? [...sorted].sort((a, b) => haversineKm(near, a) - haversineKm(near, b)) : sorted;
 
   // Süzgeç değişince görünmeyen pin seçili kalıp yanlışlıkla silinmesin.
   const pickedIds = picked ? shown.filter((p) => picked.has(p.id)).map((p) => p.id) : [];
@@ -318,7 +337,17 @@ export default function PinsPanel({
         </div>
       )}
 
-      {shown.length > 1 && (
+      {pins.length > 1 && (
+        <div className="near-row">
+          <button type="button" className={`chip${near ? " on" : ""}`} aria-pressed={!!near} disabled={nearState === "asking"} onClick={toggleNear}>
+            🧭 {nearState === "asking" ? "Konumun alınıyor…" : "Yakınımdakiler"}
+          </button>
+          {near && <small className="muted">Bulunduğun yere en yakın olan üstte</small>}
+          {nearState === "error" && <small className="error">Konumun alınamadı. Tarayıcıda konum iznini kontrol et.</small>}
+        </div>
+      )}
+
+      {shown.length > 1 && !near && (
         <SortSelect value={sortBy} onChange={setSortBy} options={["date", "added", "name", "score"]} hint="En yeni tarih üstte, tarihsizler sonda" />
       )}
 
@@ -427,7 +456,8 @@ export default function PinsPanel({
                   {p.country && <small className="muted"> · {p.country}</small>}
                 </span>
                 <PinScoreBadge pin={p} />
-                {(() => {
+                {near && <small className="pin-km">{formatKm(haversineKm(near, p))}</small>}
+                {!near && (() => {
                   const d = pinDate(p, tripsById);
                   if (!d) return null;
                   const text = new Date(`${d}T00:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });

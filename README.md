@@ -20,6 +20,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   ad yer servisinden gelir ve değiştirilebilir, onaylanmadan pin eklenmez. Girişliyken fotoğraflar da pine yüklenir (`lib/photoPins.ts`, `lib/exif.ts`)
 - **Pini taşıma:** düzenleme alanındaki "Haritada yerini değiştir" ile pin sürüklenir ya da doğru yere dokunulur, "Kaydet" denince ülke de güncellenir
 - **Toplu düzenleme:** "Birden çok pin seç" ile pinler birlikte seyahate bağlanır, seyahatten çıkarılır ya da silinir ("Geri al" hepsini geri getirir)
+- **Yakınımdakiler:** bulunduğun konuma göre gidilecek yerler en yakından uzağa sıralanır ve uzaklığı yazılır; konum cihazda kalır, saklanmaz
 - **Klavye kısayolları:** masaüstünde `/` haritadaki arama kutusuna odaklanır, `Esc` açık yer kartını ya da pin aramasını kapatır
 - **Seyahat günlüğü:** her seyahat ayrı kayıt (başlık, tarih aralığı, günlük notu, harcama). Pinler seyahate bağlanır;
   bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir.
@@ -93,6 +94,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - **Telefona yüklenebilir uygulama (PWA):** ana ekrana eklenir, tam ekran açılır. Service worker (`public/sw.js`) uygulama dosyalarını
   ve gezilen harita parçalarını önbelleğe alır; hesaptaki pin, seyahat ve planların son kopyası tarayıcıda tutulur, internet yokken de görünür
 - **Verilerimi indir:** Profil → Verilerim: tüm veriler JSON (tam yedek), pinler CSV (Excel/Google E-Tablolar) olarak iner
+- **Dosyadan içe aktar:** Profil → Verilerim: Trip Pin yedeği (JSON) geri yüklenir (yalnızca eksik pin, seyahat ve planlar eklenir, var olanın üzerine yazılmaz);
+  CSV, KML (Google My Maps) ve GPX dosyalarındaki yerler pin olur. Listede olanlar atlanır, ülke sınır dosyasından çevrimdışı bulunur (`lib/importPins.ts`)
 - **Hesabımı sil (KVKK):** Profil → Verilerim: "SİL" yazarak onaylanan kalıcı silme; tüm tablolar, fotoğraf/belge dosyaları ve giriş kaydı `delete-account` Edge Function ile silinir
 - **Arkadaşlar:** Arkadaşlar sekmesinde herkesin bir arkadaş kodu ve davet bağlantısı (`?friend=KOD`) var; istek kabul edilince
   arkadaşların gezdiği ülkeler görünür. "Kim daha çok ülke gezdi?" sıralaması, seçilen arkadaşla karşılaştırma (ortak ülkeler,
