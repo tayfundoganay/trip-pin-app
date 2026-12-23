@@ -165,3 +165,43 @@ test("fotoğraf konumundan pin ve puan", async ({ page }) => {
   await page.getByRole("button", { name: "4 yıldız" }).click();
   await expect(row).toContainText("★ 4");
 });
+
+// Birden çok pin birlikte seyahate bağlanır, silinir ve geri alınır; pin haritada taşınır.
+test("toplu düzenleme ve pini taşıma", async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await page.addInitScript(() => {
+    if (localStorage.getItem("e2e.seeded")) return;
+    const at = new Date().toISOString();
+    const pin = (id: string, name: string, lng: number) => ({ id, name, lat: 41, lng, status: "visited", createdAt: at });
+    localStorage.setItem("tripPin.pins.v1", JSON.stringify([pin("a", "Bursa", 29), pin("b", "Mardin", 40), pin("c", "Sinop", 35)]));
+    localStorage.setItem("tripPin.trips.v1", JSON.stringify([{ id: "t", title: "Anadolu", createdAt: at }]));
+    localStorage.setItem("e2e.seeded", "1");
+  });
+  const pins = () => page.evaluate(() => JSON.parse(localStorage.getItem("tripPin.pins.v1")!) as { id: string; tripId?: string; lat: number }[]);
+  await page.goto("./");
+  await page.getByRole("button", { name: /Birden çok pin seç/ }).click();
+  await page.locator(".pin-row", { hasText: "Bursa" }).click();
+  await page.locator(".pin-row", { hasText: "Sinop" }).click();
+  await page.getByLabel("Seçilenleri seyahate bağla").selectOption({ label: "Anadolu" });
+  await expect.poll(async () => (await pins()).map((p) => p.tripId ?? "-")).toEqual(["t", "-", "t"]);
+
+  page.on("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: /Birden çok pin seç/ }).click();
+  await page.getByRole("button", { name: "Hepsini seç" }).click();
+  await page.locator(".pick-bar").getByRole("button", { name: "Sil" }).click();
+  await expect(page.locator(".pin-row")).toHaveCount(0);
+  await page.locator(".undo-toast").getByRole("button", { name: "Geri al" }).click();
+  await expect.poll(async () => (await pins()).map((p) => p.id)).toEqual(["a", "b", "c"]);
+
+  await page.locator(".pin-row", { hasText: "Mardin" }).click();
+  await page.getByRole("button", { name: /Haritada yerini değiştir/ }).click();
+  const marker = page.locator(".pin-marker.moving");
+  await page.waitForTimeout(1200); // harita pine uçar
+  const box = (await marker.boundingBox())!;
+  await page.mouse.move(box.x + 15, box.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 95, box.y - 65, { steps: 6 });
+  await page.mouse.up();
+  await page.locator(".pin-move").getByRole("button", { name: /Kaydet/ }).click();
+  await expect.poll(async () => (await pins())[1].lat).toBeGreaterThan(41);
+});

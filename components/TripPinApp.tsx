@@ -88,6 +88,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     if (inviteCode) setTab("games");
   }, [inviteCode]);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+  /** Haritada yeri değiştirilen pin; "Kaydet" denene kadar pin değişmez. */
+  const [moving, setMoving] = useState<{ id: string; lat: number; lng: number } | null>(null);
   /** Haritada dokunulan pinin kartı. */
   const [cardPinId, setCardPinId] = useState<string | null>(null);
   const [activePlan, setActivePlan] = useState<TripPlan | null>(null);
@@ -351,6 +353,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const mapTapRef = useRef(0);
   const handleMapClick = useCallback(
     async (tapLat: number, tapLng: number, at: MapTap) => {
+      if (moving) return setMoving({ ...moving, lat: tapLat, lng: tapLng });
       // Açık kart varken boş yere dokunmak yalnızca kartı kapatır.
       if (cardPinId) return setCardPinId(null);
       if (tab !== "pins" && !(tab === "trips" && tripId)) return;
@@ -372,7 +375,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           : cur,
       );
     },
-    [tab, tripId, cardPinId],
+    [tab, tripId, cardPinId, moving],
   );
 
   const pinSetterFor = (id: string) => (shared.pins.some((p) => p.id === id) ? shared.setPins : setPins);
@@ -389,25 +392,53 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     pinSetterFor(id)((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   };
 
+  const startMove = (id: string) => {
+    const p = allPins.find((x) => x.id === id);
+    if (!p) return;
+    setSearchHit(null);
+    setMoving({ id, lat: p.lat, lng: p.lng });
+    revealMap();
+    setFocus({ lat: p.lat, lng: p.lng, zoom: 14, key: Date.now() });
+  };
+  /** Yeni konumu kaydeder; ülke değiştiyse o da güncellenir (ad ve not aynen kalır). */
+  const saveMove = async () => {
+    if (!moving) return;
+    const { id, lat, lng } = moving;
+    setMoving(null);
+    const before = allPins.find((p) => p.id === id);
+    if (!before || (before.lat === lat && before.lng === lng)) return;
+    const write = pinSetterFor(id);
+    write((ps) => ps.map((p) => (p.id === id ? { ...p, lat, lng } : p)));
+    const info = await reverseGeocode(lat, lng);
+    if (info?.countryCode && info.countryCode !== before.countryCode)
+      write((ps) => ps.map((p) => (p.id === id ? { ...p, country: info.country, countryCode: info.countryCode, city: undefined } : p)));
+  };
+
+  /** Seçilen pinleri seyahate bağlar (undefined: seyahatten çıkarır). */
+  const linkPins = (ids: string[], tid: string | undefined) =>
+    setPins((ps) => ids.reduce((acc, id) => (acc.find((p) => p.id === id)?.tripId === tid ? acc : linkPinIn(acc, id, tid, allTrips)), ps));
+
   // Silinen pin birkaç saniye "Geri al" ile geri getirilebilir; fotoğrafları süre dolunca silinir.
-  const [undoPin, setUndoPin] = useState<{ pin: Pin; index: number; shared: boolean } | null>(null);
+  const [undoPin, setUndoPin] = useState<{ pins: { pin: Pin; index: number }[]; shared: boolean } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const finishUndo = useCallback((u: { pin: Pin } | null) => {
+  const finishUndo = useCallback((u: { pins: { pin: Pin }[] } | null) => {
     if (undoTimer.current) clearTimeout(undoTimer.current);
     undoTimer.current = null;
-    if (u?.pin.photos?.length) removePhotos(u.pin.photos).catch(() => {});
+    const photos = u?.pins.flatMap((x) => x.pin.photos ?? []) ?? [];
+    if (photos.length) removePhotos(photos).catch(() => {});
     setUndoPin(null);
   }, []);
-  const deletePin = (id: string) => {
-    const pin = allPins.find((p) => p.id === id);
-    const isShared = shared.pins.some((p) => p.id === id);
+  /** Pinleri siler; hepsi aynı listeden (kendi pinlerim ya da ortak seyahat) olmalı. */
+  const deletePins = (ids: string[]) => {
+    const isShared = shared.pins.some((p) => ids.includes(p.id));
     const list = isShared ? shared.pins : pins;
-    pinSetterFor(id)((ps) => ps.filter((p) => p.id !== id));
+    const removed = list.map((pin, index) => ({ pin, index })).filter((x) => ids.includes(x.pin.id));
+    (isShared ? shared.setPins : setPins)((ps) => ps.filter((p) => !ids.includes(p.id)));
     setSelectedPinId(null);
-    if (!pin) return;
+    if (!removed.length) return;
     // Önceki geri alma süresi bitmeden yeni pin silinirse öncekinin silinmesi kesinleşir.
     finishUndo(undoPin);
-    const u = { pin, index: list.findIndex((p) => p.id === id), shared: isShared };
+    const u = { pins: removed, shared: isShared };
     setUndoPin(u);
     undoTimer.current = setTimeout(() => finishUndo(u), 7000);
   };
@@ -420,14 +451,15 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   }, [undoPin, finishUndo]);
   const restorePin = () => {
     if (!undoPin) return;
-    const { pin, index, shared: isShared } = undoPin;
+    const { pins: removed, shared: isShared } = undoPin;
     if (undoTimer.current) clearTimeout(undoTimer.current);
     undoTimer.current = null;
+    // Küçük sıradan başlayarak eski yerlerine konur.
     (isShared ? shared.setPins : setPins)((ps) =>
-      ps.some((p) => p.id === pin.id) ? ps : [...ps.slice(0, Math.max(index, 0)), pin, ...ps.slice(Math.max(index, 0))],
+      removed.reduce((acc, { pin, index }) => (acc.some((p) => p.id === pin.id) ? acc : [...acc.slice(0, index), pin, ...acc.slice(index)]), ps),
     );
     setUndoPin(null);
-    setSelectedPinId(pin.id);
+    if (removed.length === 1) setSelectedPinId(removed[0].pin.id);
   };
 
   const selectPin = (id: string | null) => {
@@ -483,6 +515,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         onTab={(t) => {
           setTab(t);
           setCardPinId(null);
+          setMoving(null);
           setSheetOpen(true);
         }}
         profile={profile}
@@ -531,7 +564,10 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               onAdd={addPin}
               onSelect={selectPin}
               onUpdate={updatePin}
-              onDelete={deletePin}
+              onDelete={(id) => deletePins([id])}
+              onDeleteMany={deletePins}
+              onLinkMany={linkPins}
+              onMove={startMove}
               categoryFilter={layers.categories ?? []}
               onCategoryFilter={(categories) => setLayers((l) => ({ ...l, categories }))}
               newPhotoOwner={user ? (shared.ownerOf.get(tripId ?? "") ?? user.id) : null}
@@ -678,7 +714,22 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               setSearchHit(null);
             }}
           />
-          {cardPin && (
+          {moving && (
+            <div className="pin-card pin-move" role="dialog" aria-label="Pini taşı">
+              <span>
+                <strong>{allPins.find((p) => p.id === moving.id)?.name}</strong> pinini sürükle ya da doğru yere dokun.
+              </span>
+              <div className="pin-card-actions">
+                <button type="button" onClick={() => setMoving(null)}>
+                  Vazgeç
+                </button>
+                <button type="button" onClick={saveMove}>
+                  ✓ Kaydet
+                </button>
+              </div>
+            </div>
+          )}
+          {cardPin && !moving && (
             <PinCard
               pin={cardPin}
               tripTitle={cardPin.tripId ? allTrips.find((t) => t.id === cardPin.tripId)?.title : undefined}
@@ -712,12 +763,14 @@ export default function TripPinApp({ user, onSignOut }: Props) {
             plan={tab === "plan" ? activePlan : tab === "trips" && tripView === "ready" ? readyPreview : null}
             focus={focus}
             selectedPinId={cardPinId ?? selectedPinId}
+            moving={moving}
+            onPinDrag={(lat, lng) => setMoving((m) => m && { ...m, lat, lng })}
             preview={searchHit}
             dark={theme.dark}
             onMapClick={handleMapClick}
             onPinClick={(id) => {
               const p = allPins.find((x) => x.id === id);
-              if (!p) return;
+              if (!p || moving) return;
               setSearchHit(null);
               setSelectedPinId(null);
               setCardPinId(id);
@@ -730,7 +783,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
       {undoPin && (
         <div className="undo-toast" role="status">
           <span>
-            <strong>{undoPin.pin.name}</strong> silindi
+            <strong>{undoPin.pins.length === 1 ? undoPin.pins[0].pin.name : `${undoPin.pins.length} pin`}</strong> silindi
           </span>
           <button type="button" onClick={restorePin}>
             Geri al

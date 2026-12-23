@@ -29,6 +29,10 @@ interface Props {
   onSelect: (id: string | null) => void;
   onUpdate: (id: string, patch: Partial<Pin>) => void;
   onDelete: (id: string) => void;
+  onDeleteMany: (ids: string[]) => void;
+  onLinkMany: (ids: string[], tripId: string | undefined) => void;
+  /** Pinin yerini haritada değiştirmeyi başlatır. */
+  onMove: (id: string) => void;
   /** Fotoğraf klasörünün sahibi (giriş yapılmamışsa null: fotoğraf eklenemez). */
   photoOwner: (pin: Pin) => string | null;
   /** Başkasının benimle paylaştığı seyahatler: onların pinlerinin seyahati değiştirilemez, kendi pinlerim onlara taşınmaz. */
@@ -56,6 +60,9 @@ export default function PinsPanel({
   onSelect,
   onUpdate,
   onDelete,
+  onDeleteMany,
+  onLinkMany,
+  onMove,
   photoOwner,
   sharedTripIds,
   categoryFilter,
@@ -70,9 +77,13 @@ export default function PinsPanel({
   const q = foldText(query);
   // Aramada seçilen ama henüz pinlenmemiş yer: kullanıcı onaylayınca eklenir.
   const [pending, setPending] = useState<GeoResult | null>(null);
+  // Toplu düzenleme: null ise kapalı.
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  useEffect(() => setPicked(null), [tripFilter]);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [sortBy, setSortBy] = useLocalStorage<SortBy>("tripPin.pinSort.v1", "date");
   const tripsById = useMemo(() => new Map(trips.map((t) => [t.id, t])), [trips]);
+  const ownTrips = trips.filter((t) => !sharedTripIds.has(t.id));
   // Seçili seyahat henüz yapılmadıysa yeni yer yalnızca "gidilecek" olarak eklenir.
   const wishOnly = isPlannedTrip(tripFilter ? tripsById.get(tripFilter) : null);
 
@@ -100,6 +111,16 @@ export default function PinsPanel({
     trips,
     sortBy,
   );
+
+  // Süzgeç değişince görünmeyen pin seçili kalıp yanlışlıkla silinmesin.
+  const pickedIds = picked ? shown.filter((p) => picked.has(p.id)).map((p) => p.id) : [];
+  const pickedPhotos = shown.filter((p) => picked?.has(p.id)).reduce((n, p) => n + (p.photos?.length ?? 0), 0);
+  const togglePick = (id: string) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
 
   // Pin haritadan seçildiyse listede görünür yap: süzgeç gizliyorsa kaldır, ekran dışındaysa oraya kaydır.
   const listRef = useRef<HTMLUListElement>(null);
@@ -301,6 +322,73 @@ export default function PinsPanel({
         <SortSelect value={sortBy} onChange={setSortBy} options={["date", "added", "name", "score"]} hint="En yeni tarih üstte, tarihsizler sonda" />
       )}
 
+      {shown.length > 1 && !picked && (
+        <button
+          type="button"
+          className="link pick-open"
+          onClick={() => {
+            onSelect(null);
+            setPicked(new Set());
+          }}
+        >
+          ☑️ Birden çok pin seç
+        </button>
+      )}
+      {picked && (
+        <div className="pick-bar" role="group" aria-label="Toplu düzenleme">
+          <div className="pick-head">
+            <strong>{pickedIds.length} pin seçili</strong>
+            <button
+              type="button"
+              className="link"
+              onClick={() => setPicked(pickedIds.length === shown.length ? new Set() : new Set(shown.map((p) => p.id)))}
+            >
+              {pickedIds.length === shown.length ? "Seçimi kaldır" : "Hepsini seç"}
+            </button>
+            <button type="button" className="link" onClick={() => setPicked(null)}>
+              Bitti
+            </button>
+          </div>
+          <div className="pick-actions">
+            {ownTrips.length > 0 && !sharedTripIds.has(tripFilter ?? "") && (
+              <select
+                value=""
+                disabled={!pickedIds.length}
+                aria-label="Seçilenleri seyahate bağla"
+                onChange={(e) => {
+                  onLinkMany(pickedIds, e.target.value === "none" ? undefined : e.target.value);
+                  setPicked(null);
+                }}
+              >
+                <option value="" disabled>
+                  Seyahate bağla…
+                </option>
+                {ownTrips.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {tripIcon(t)}
+                    {t.title || "Adsız seyahat"}
+                  </option>
+                ))}
+                <option value="none">Seyahatten çıkar</option>
+              </select>
+            )}
+            <button
+              type="button"
+              className="danger"
+              disabled={!pickedIds.length}
+              onClick={() => {
+                const what = `${pickedIds.length} pin${pickedPhotos ? ` ve ${pickedPhotos} fotoğraf` : ""}`;
+                if (!window.confirm(`${what} silinsin mi?`)) return;
+                onDeleteMany(pickedIds);
+                setPicked(null);
+              }}
+            >
+              Sil
+            </button>
+          </div>
+        </div>
+      )}
+
       {shown.length === 0 ? (
         <p className="empty">
           {q ? (
@@ -322,7 +410,11 @@ export default function PinsPanel({
         <ul className="pin-list" ref={listRef}>
           {shown.map((p) => (
             <li key={p.id} className={p.id === selectedId ? "selected" : ""}>
-              <button type="button" className="pin-row" onClick={() => onSelect(p.id === selectedId ? null : p.id)}>
+              <button type="button" className="pin-row"
+                aria-pressed={picked ? picked.has(p.id) : undefined}
+                onClick={() => (picked ? togglePick(p.id) : onSelect(p.id === selectedId ? null : p.id))}
+              >
+                {picked && <span className={`pick-box${picked.has(p.id) ? " on" : ""}`}>{picked.has(p.id) ? "✓" : ""}</span>}
                 <span className={`dot ${p.status}`} />
                 {p.category && (
                   <span className="pin-cat" title={CATEGORY_BY_ID.get(p.category)?.label}>
@@ -348,7 +440,7 @@ export default function PinsPanel({
                   );
                 })()}
               </button>
-              {p.id === selectedId && (
+              {p.id === selectedId && !picked && (
                 <div className="pin-edit">
                   <label>
                     Ad
@@ -438,6 +530,9 @@ export default function PinsPanel({
                       <small className="muted">Fotoğraf eklemek için hesabınla giriş yapmalısın.</small>
                     )}
                   </div>
+                  <button type="button" className="small pin-move-btn" onClick={() => onMove(p.id)}>
+                    📍 Haritada yerini değiştir
+                  </button>
                   <button
                     type="button"
                     className="danger"

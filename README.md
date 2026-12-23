@@ -18,6 +18,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - **Puan ve öncelik:** gezilen yere 1–5 yıldız ve "Tekrar giderim", gidilecek yere öncelik (çok istiyorum / orta / bir gün) verilir; liste "Puan / öncelik"e göre sıralanır
 - **Fotoğraf konumundan pin:** seçilen fotoğraflardaki GPS konumu ve çekim tarihi cihazda okunur, aynı yerde çekilenler tek pin önerisi olur;
   ad yer servisinden gelir ve değiştirilebilir, onaylanmadan pin eklenmez. Girişliyken fotoğraflar da pine yüklenir (`lib/photoPins.ts`, `lib/exif.ts`)
+- **Pini taşıma:** düzenleme alanındaki "Haritada yerini değiştir" ile pin sürüklenir ya da doğru yere dokunulur, "Kaydet" denince ülke de güncellenir
+- **Toplu düzenleme:** "Birden çok pin seç" ile pinler birlikte seyahate bağlanır, seyahatten çıkarılır ya da silinir ("Geri al" hepsini geri getirir)
 - **Klavye kısayolları:** masaüstünde `/` haritadaki arama kutusuna odaklanır, `Esc` açık yer kartını ya da pin aramasını kapatır
 - **Seyahat günlüğü:** her seyahat ayrı kayıt (başlık, tarih aralığı, günlük notu, harcama). Pinler seyahate bağlanır;
   bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir.
