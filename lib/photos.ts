@@ -86,6 +86,29 @@ export async function removePhotos(photos: PinPhoto[]) {
 const urlCache = new Map<string, { url: string; until: number }>();
 const SIGN_SECONDS = 3600;
 
+/** Verilen Storage yolları için imzalı adresler (hook dışında, ör. tuvale çizim için). Alınamayanlar sonuçta yer almaz. */
+export async function signedPhotoUrls(paths: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (!supabase || !paths.length) return out;
+  const now = Date.now();
+  const missing: string[] = [];
+  for (const p of paths) {
+    const c = urlCache.get(p);
+    if (c && c.until > now) out[p] = c.url;
+    else missing.push(p);
+  }
+  if (!missing.length) return out;
+  const { data } = await supabase.storage.from(PHOTO_BUCKET).createSignedUrls(missing, SIGN_SECONDS);
+  const until = Date.now() + (SIGN_SECONDS - 120) * 1000;
+  for (const d of data ?? []) {
+    if (d.signedUrl && d.path) {
+      urlCache.set(d.path, { url: d.signedUrl, until });
+      out[d.path] = d.signedUrl;
+    }
+  }
+  return out;
+}
+
 /** Verilen Storage yolları için görüntülenebilir (imzalı) adresler. */
 export function usePhotoUrls(paths: string[]) {
   const key = paths.join("|");

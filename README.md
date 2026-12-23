@@ -29,6 +29,10 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   - **Liste:** bavul listesi ve yapılacaklar, önerilen maddelerle
   - **Paylaş:** giriş gerektirmeyen salt okunur bağlantı (bütçe ve listeler paylaşılmaz) ve birlikte düzenleme daveti
     (açan kişi giriş yapınca seyahate ortak olur; sahibi ortakları çıkarabilir, bağlantıyı kapatabilir)
+  - **Seyahat hikâyesi:** Paylaş sekmesinde dikey (9:16, 1080×1920) kareler: fotoğraflı kapak, ülke sınırlarıyla rota haritası,
+    fotoğraflar (her yerden sırayla en fazla 6) ve özet (gün, yer, ülke, km, fotoğraf, rota, bayraklar). Kareler kaydırılarak önizlenir,
+    tek tek ya da hep birlikte PNG olarak paylaşılır/indirilir; "Video yap" kareleri geçişli bir videoya (MP4/WebM) çevirir.
+    Tarayıcıda çizilir, giriş gerektirmez (`components/share/TripStory.tsx`, `lib/tripStory.ts`)
 - **Fotoğraflar:** pinlere fotoğraf eklenir (pin başına 8). Yüklemeden önce tarayıcıda 1600 px / ~250 KB'a küçültülür,
   360 px önizleme ayrıca saklanır; EXIF (konum) bilgisi atılır. Supabase Storage'da özel kovada tutulur
 - **Harita katmanları:** gezilen ülkeler, yalnızca "gitmek istiyorum" pini olan ülkeler (mavi, kesikli), gezilen yerlerin ısı haritası

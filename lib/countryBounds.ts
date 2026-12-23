@@ -10,7 +10,7 @@ type Polys = Position[][][];
 let cache: Promise<Map<string, Polys>> | null = null;
 
 /** Ülke sınırlarını (haritanın da kullandığı public/data/countries.geojson) bir kez yükler. */
-function loadCountries() {
+export function loadCountries() {
   cache ??= fetch(new URL(`${BASE_PATH}/data/countries.geojson`, window.location.href).href)
     .then((r) => {
       if (!r.ok) throw new Error(String(r.status));
