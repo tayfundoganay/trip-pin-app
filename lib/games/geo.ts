@@ -1,6 +1,9 @@
 "use client";
 
-// Ülke sınırları (public/data/countries.geojson, Natural Earth): silüet bilmece ve haritada bul için.
+// Ülke sınırları (public/data/countries.geojson, Natural Earth): silüet bilmece, haritada bul ve içe aktarılan pinlerin ülkesi için.
+
+import { COUNTRIES } from "../countries";
+import { fixCyprus } from "../cyprus";
 
 type Ring = [number, number][];
 interface Feature {
@@ -77,4 +80,38 @@ export async function countryShape(code: string, size = 240): Promise<ShapePath 
     .flatMap((p) => p.map((r) => `M${r.map(pt).join("L")}Z`))
     .join("");
   return { d, width, height };
+}
+
+/** Kıyıda sadeleştirilmiş sınırın biraz dışında kalan nokta en yakın ülkeye yazılır (derece). */
+const COAST_SLOP = 0.25;
+
+/** Noktanın ülkesi (çevrimdışı, sınır dosyasından); açık denizde boş. */
+export async function countryAt(lat: number, lng: number): Promise<{ country?: string; countryCode?: string }> {
+  const at = (code: string) => {
+    const { countryCode } = fixCyprus({ lat, lng, countryCode: code });
+    return { countryCode, country: COUNTRIES[countryCode]?.[0] };
+  };
+  const k = Math.cos((lat * Math.PI) / 180);
+  let near: string | undefined;
+  let best = COAST_SLOP ** 2;
+  for (const [code, polys] of await loadShapes()) {
+    for (const rings of polys) {
+      let inside = false;
+      // Bütün halkalar birlikte sayılır: delikteki (ör. Lesotho) nokta dışarıda kalır.
+      for (const ring of rings) {
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [xi, yi] = ring[i];
+          const [xj, yj] = ring[j];
+          if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+          const d = ((xi - lng) * k) ** 2 + (yi - lat) ** 2;
+          if (d < best) {
+            best = d;
+            near = code;
+          }
+        }
+      }
+      if (inside) return at(code);
+    }
+  }
+  return near ? at(near) : {};
 }

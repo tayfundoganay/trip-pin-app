@@ -51,6 +51,8 @@ interface Props {
   onThemeMode: (m: ThemeMode) => void;
   onExportJson: () => Promise<void>;
   onExportCsv: () => void;
+  /** Yedekten geri yükleme ve CSV, KML, GPX dosyasından pin ekleme penceresini açar. */
+  onImport: () => void;
   /** Hayalindeki yer için hayal seyahati oluşturur. */
   onCreateDreamTrip: (d: DreamPlace) => void;
   onOpenTrip: (id: string) => void;
@@ -87,6 +89,7 @@ export default function ProfilePanel({
   onThemeMode,
   onExportJson,
   onExportCsv,
+  onImport,
   onCreateDreamTrip,
   onOpenTrip,
   onDeleteAccount,
@@ -517,6 +520,9 @@ export default function ProfilePanel({
           </button>
           <button type="button" onClick={onExportCsv}>
             📄 Pinlerimi indir (CSV)
+          </button>
+          <button type="button" onClick={onImport}>
+            ⬆️ Dosyadan içe aktar
           </button>
         </div>
         {onDeleteAccount && (

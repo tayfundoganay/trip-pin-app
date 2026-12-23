@@ -971,6 +971,8 @@ body.resizing .map-wrap { pointer-events: none; }
 .msc-pin.wishlist { background: var(--wishlist); }
 .msc-actions:has(> :only-child) { grid-template-columns: 1fr; }
 .pin-list .pin-row { scroll-margin-top: 52px; }
+.near-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: .82rem; }
+.pin-km { flex: none; font-weight: 700; white-space: nowrap; }
 /* Pini taşıma ve toplu düzenleme */
 .pin-move { font-size: .9rem; }
 .pin-marker.moving { cursor: grab; z-index: 3; }
@@ -1550,3 +1552,4 @@ select.daytrip-pick.on { color: var(--tint-blue-ink); border-color: var(--tint-b
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .undo-toast { animation: none; } }
 .trip-add-place { margin-top: 4px; }
+.import-preview { margin: 0; padding-left: 18px; font-size: .85rem; }
