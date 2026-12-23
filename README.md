@@ -11,7 +11,10 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   Silinen pin 7 saniye boyunca alttaki bildirimden "Geri al" ile geri getirilir (fotoğrafları süre dolunca silinir)
 - **Haritada dokunulan yer:** yakından bakarken adı yazan bir yere (müze, restoran, park…) dokununca o yerin adı ve türü gelir; uzaktan dokununca şehir gelir.
   Eklenmek istenen yer listede zaten varsa "zaten listende" uyarısı ve "Pini aç" çıkar, yine de ikinci kez eklenebilir (`lib/duplicatePin.ts`).
-  Haritada bir pine dokununca harita uzaklaşmaz, liste o pine kayar
+  Listeden bir pin seçilince harita uzaklaşmaz, liste seçilen pine kayar
+- **Pin kartı:** haritada bir pine dokununca fotoğrafları, notu, tarihi ve seyahatiyle küçük bir kart açılır; "Yol tarifi" Google Maps'i açar,
+  gidilecek yer karttan "Gittim" yapılır, "Düzenle" listedeki formu açar (`components/PinCard.tsx`)
+- **Kümeleme:** uzaktan bakınca üst üste binen pinler sayılı tek işarette toplanır, dokununca yaklaşır (açık seyahatin rotasında kapalı; `lib/clusterPins.ts`)
 - **Klavye kısayolları:** masaüstünde `/` haritadaki arama kutusuna odaklanır, `Esc` açık yer kartını ya da pin aramasını kapatır
 - **Seyahat günlüğü:** her seyahat ayrı kayıt (başlık, tarih aralığı, günlük notu, harcama). Pinler seyahate bağlanır;
   bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir.

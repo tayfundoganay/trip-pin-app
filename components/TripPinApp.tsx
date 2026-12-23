@@ -27,6 +27,7 @@ import { viewOf, type TripView } from "@/lib/tripView";
 import { countryBounds } from "@/lib/countryBounds";
 import type { Pin, PinStatus, Trip, TripPlan } from "@/lib/types";
 import LayerControl from "./LayerControl";
+import PinCard from "./PinCard";
 import MapSearch from "./MapSearch";
 import SidebarResizer, { SIDEBAR_DEFAULT } from "./SidebarResizer";
 import { DEFAULT_LAYERS, type FocusTarget, type MapLayers, type MapTap } from "@/lib/mapConfig";
@@ -87,6 +88,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     if (inviteCode) setTab("games");
   }, [inviteCode]);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+  /** Haritada dokunulan pinin kartı. */
+  const [cardPinId, setCardPinId] = useState<string | null>(null);
   const [activePlan, setActivePlan] = useState<TripPlan | null>(null);
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const [sheetOpen, setSheetOpen] = useState(true);
@@ -127,6 +130,9 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     if (t) setTripView(viewOf(t));
     if (id && allPins.some((p) => p.tripId === id)) setFitKey(Date.now());
   };
+
+  const cardPin = cardPinId ? (allPins.find((p) => p.id === cardPinId) ?? null) : null;
+  const closeCard = useCallback(() => setCardPinId(null), []);
 
   const visiblePins = useMemo(() => (tripId ? allPins.filter((p) => p.tripId === tripId) : pins), [allPins, pins, tripId]);
   const visitedCountries = useMemo(() => [...visitedCountryCodes(pins)], [pins]);
@@ -345,6 +351,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const mapTapRef = useRef(0);
   const handleMapClick = useCallback(
     async (tapLat: number, tapLng: number, at: MapTap) => {
+      // Açık kart varken boş yere dokunmak yalnızca kartı kapatır.
+      if (cardPinId) return setCardPinId(null);
       if (tab !== "pins" && !(tab === "trips" && tripId)) return;
       const tap = ++mapTapRef.current;
       // Haritada adı yazan bir yere (müze, restoran…) dokunulduysa o yer seçilir; şehir ve ülke yine konumdan gelir.
@@ -364,7 +372,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           : cur,
       );
     },
-    [tab, tripId],
+    [tab, tripId, cardPinId],
   );
 
   const pinSetterFor = (id: string) => (shared.pins.some((p) => p.id === id) ? shared.setPins : setPins);
@@ -423,6 +431,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   };
 
   const selectPin = (id: string | null) => {
+    setCardPinId(null);
     setSelectedPinId(id);
     const p = allPins.find((x) => x.id === id);
     if (p) flyTo(p.lat, p.lng);
@@ -473,6 +482,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         tab={tab}
         onTab={(t) => {
           setTab(t);
+          setCardPinId(null);
           setSheetOpen(true);
         }}
         profile={profile}
@@ -646,6 +656,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
             selected={searchHit}
             onSelect={(r) => {
               setSearchHit(r);
+              setCardPinId(null);
               if (r) setFocus({ lat: r.lat, lng: r.lng, bbox: r.bbox, zoom: r.placeType === "country" ? 6 : 14, key: Date.now() });
             }}
             wishOnly={isPlannedTrip(activeTrip)}
@@ -661,6 +672,26 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               setSearchHit(null);
             }}
           />
+          {cardPin && (
+            <PinCard
+              pin={cardPin}
+              tripTitle={cardPin.tripId ? allTrips.find((t) => t.id === cardPin.tripId)?.title : undefined}
+              city={cityById.get(cardPin.id)}
+              onClose={closeCard}
+              onEdit={() => {
+                // Pin açık seyahatin dışındaysa listede görünsün diye seyahat süzgeci kalkar.
+                if (tripId && cardPin.tripId !== tripId) setTripFilterState(null);
+                setTab("pins");
+                setSheetOpen(true);
+                selectPin(cardPin.id);
+              }}
+              onVisited={
+                cardPin.status === "wishlist" && !isPlannedTrip(allTrips.find((t) => t.id === cardPin.tripId))
+                  ? () => updatePin(cardPin.id, { status: "visited" })
+                  : undefined
+              }
+            />
+          )}
           {!online && <div className="offline-pill">Çevrimdışısın · kayıtlı pinlerin gösteriliyor</div>}
           <MapView
             pins={tab === "plan" || tab === "stats" || tab === "friends" || tab === "games" || tab === "profile" ? pins : tab === "trips" && tripView === "ready" ? [] : visiblePins}
@@ -674,14 +705,18 @@ export default function TripPinApp({ user, onSignOut }: Props) {
             fitKey={fitKey}
             plan={tab === "plan" ? activePlan : tab === "trips" && tripView === "ready" ? readyPreview : null}
             focus={focus}
-            selectedPinId={selectedPinId}
+            selectedPinId={cardPinId ?? selectedPinId}
             preview={searchHit}
             dark={theme.dark}
             onMapClick={handleMapClick}
             onPinClick={(id) => {
-              setTab("pins");
-              setSheetOpen(true);
-              selectPin(id);
+              const p = allPins.find((x) => x.id === id);
+              if (!p) return;
+              setSearchHit(null);
+              setSelectedPinId(null);
+              setCardPinId(id);
+              revealMap();
+              setFocus({ lat: p.lat, lng: p.lng, keepZoom: true, key: Date.now() });
             }}
           />
         </section>

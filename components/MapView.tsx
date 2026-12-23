@@ -6,6 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { Feature, FeatureCollection } from "geojson";
 import { CATEGORY_BY_ID, matchesCategory, poiCategory, type CategoryFilter } from "@/lib/categories";
+import { CLUSTER_MAX_ZOOM, clusterPins, type PinCluster } from "@/lib/clusterPins";
 import type { Pin, TripPlan } from "@/lib/types";
 
 import { DARK_STYLE_URL, DAY_COLORS, DEFAULT_LAYERS, STYLE_URL, type FocusTarget, type MapLayers, type MapPreview, type MapTap, type RouteLine } from "@/lib/mapConfig";
@@ -92,6 +93,8 @@ export default function MapView({
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [planRedraw, setPlanRedraw] = useState(0);
+  // Üst üste binen pinler yakınlığa göre gruplanır; yarım adımlık yuvarlama gereksiz yeniden çizimi önler.
+  const [zoomStep, setZoomStep] = useState(3);
   const mapRef = useRef<MLMap | null>(null);
   const pinMarkersRef = useRef<Marker[]>([]);
   const planMarkersRef = useRef<Marker[]>([]);
@@ -139,6 +142,7 @@ export default function MapView({
       tintForTheme(map, darkRef.current);
     });
     map.on("click", (e: MapMouseEvent) => clickRef.current(e.lngLat.lat, e.lngLat.lng, tapAt(map, e)));
+    map.on("zoomend", () => setZoomStep(Math.min(CLUSTER_MAX_ZOOM, Math.floor(map.getZoom() * 2) / 2)));
     mapRef.current = map;
     return () => {
       map.remove();
@@ -154,7 +158,11 @@ export default function MapView({
     const shown = pins.filter(
       (p) => p.id === selectedPinId || ((layers.pins === "all" || p.status === layers.pins) && matchesCategory(p, layers.categories)),
     );
-    pinMarkersRef.current = shown.map((pin) => {
+    // Açık seyahatte durak numaraları görünsün diye gruplama yapılmaz.
+    const clusters = clusterPins(shown, routeOrder ? CLUSTER_MAX_ZOOM : zoomStep, selectedPinId);
+    pinMarkersRef.current = clusters.map((c) => {
+      if (c.pins.length > 1) return clusterMarker(map, c);
+      const pin = c.pins[0];
       const el = document.createElement("button");
       el.type = "button";
       el.className = `pin-marker ${pin.status}${pin.id === selectedPinId ? " selected" : ""}`;
@@ -176,7 +184,7 @@ export default function MapView({
       });
       return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([pin.lng, pin.lat]).addTo(map);
     });
-  }, [pins, selectedPinId, layers.pins, layers.categories, routeOrder]);
+  }, [pins, selectedPinId, layers.pins, layers.categories, routeOrder, zoomStep]);
 
   // Arama sonucunun geçici işaretçisi.
   useEffect(() => {
@@ -319,11 +327,29 @@ export default function MapView({
       return;
     }
     // Yakınlık verilmediyse (pine dokunma) yaklaştırır ama hiçbir zaman uzaklaştırmaz.
-    const zoom = focus.zoom ?? Math.max(10, mapRef.current.getZoom());
+    const zoom = focus.zoom ?? (focus.keepZoom ? mapRef.current.getZoom() : Math.max(10, mapRef.current.getZoom()));
     mapRef.current.flyTo({ center: [focus.lng, focus.lat], zoom, duration: 900 });
   }, [focus]);
 
   return <div ref={containerRef} className="map" />;
+}
+
+/** Birden çok pinin yerine geçen sayılı işaret; dokununca içindeki pinler ekrana sığacak kadar yaklaşır. */
+function clusterMarker(map: MLMap, c: PinCluster): Marker {
+  const visited = c.pins.filter((p) => p.status === "visited").length;
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = `pin-cluster ${visited === c.pins.length ? "visited" : visited === 0 ? "wishlist" : "mixed"}`;
+  el.textContent = String(c.pins.length);
+  el.title = c.pins.slice(0, 8).map((p) => p.name).join(", ") + (c.pins.length > 8 ? "…" : "");
+  el.setAttribute("aria-label", `${c.pins.length} pin, yaklaşmak için dokun`);
+  el.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const bounds = new maplibregl.LngLatBounds();
+    c.pins.forEach((p) => bounds.extend([p.lng, p.lat]));
+    map.fitBounds(bounds, { padding: 80, maxZoom: CLUSTER_MAX_ZOOM, duration: 700 });
+  });
+  return new maplibregl.Marker({ element: el }).setLngLat([c.lng, c.lat]).addTo(map);
 }
 
 /** Parmakla dokunmada etiketi tutturabilmek için pay (piksel). */

@@ -40,6 +40,8 @@ export interface FocusTarget {
   zoom?: number;
   /** Verilirse harita bu alana sığdırılır: [güney, kuzey, batı, doğu]. */
   bbox?: [number, number, number, number];
+  /** Yakınlık değişmeden yalnızca ortalanır. */
+  keepZoom?: boolean;
   key: number;
 }
 
