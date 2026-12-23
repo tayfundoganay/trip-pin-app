@@ -9,6 +9,9 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - **Pin listesi kolaylıkları:** 6 ve üzeri pinde "Pinlerimde ara" kutusu (ad, ülke ve nota göre, Türkçe karakterlere duyarsız);
   Tümü / Gezdiklerim / Gidilecekler düğmelerinde sayılar; "gezilen yer" ve "gidilecek" sayaçlarına dokununca liste o duruma süzülür.
   Silinen pin 7 saniye boyunca alttaki bildirimden "Geri al" ile geri getirilir (fotoğrafları süre dolunca silinir)
+- **Haritada dokunulan yer:** yakından bakarken adı yazan bir yere (müze, restoran, park…) dokununca o yerin adı ve türü gelir; uzaktan dokununca şehir gelir.
+  Eklenmek istenen yer listede zaten varsa "zaten listende" uyarısı ve "Pini aç" çıkar, yine de ikinci kez eklenebilir (`lib/duplicatePin.ts`).
+  Haritada bir pine dokununca harita uzaklaşmaz, liste o pine kayar
 - **Klavye kısayolları:** masaüstünde `/` haritadaki arama kutusuna odaklanır, `Esc` açık yer kartını ya da pin aramasını kapatır
 - **Seyahat günlüğü:** her seyahat ayrı kayıt (başlık, tarih aralığı, günlük notu, harcama). Pinler seyahate bağlanır;
   bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir.
@@ -59,7 +62,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   konuşulan diller (yerel dili bilmiyorsan işe yarar kelimeler ve rehberli tur önerisi), hayalindeki yer, gidilen yerler (tekrar önerilmez: dönen plandan konum ve adla eşleşen duraklar çıkarılır ve kullanıcıya hangilerinin çıkarıldığı yazılır)
   ve istek listesi (rotaya katılır). Giriş zorunludur, kullanıcı başına günlük kota vardır (varsayılan 5). İş `plan-trip` Edge Function'ında yapılır,
   Claude API anahtarı yalnızca Supabase secret'ındadır. [`supabase/migrations/014_ai_usage.sql`](supabase/migrations/014_ai_usage.sql) çalıştırılmalı
-- **Kıta istatistikleri:** kıta → ülke → şehir şeklinde açılır kapanır liste, ülke başına gezilen şehir sayısı; gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),
+- **Kıta istatistikleri:** kıta → ülke → şehir şeklinde açılır kapanır liste, ülke başına gezilen şehir sayısı (müze, restoran gibi yerler ayrı şehir sayılmaz, konumlarına göre bulundukları şehre yazılır; pinin "Şehir" alanından değiştirilebilir, `lib/pinCity.ts`); gezilen ülkeler kıtalara göre gruplanır, kıta ve dünya ilerleme çubukları (bağımsız ülkelere göre),
   gezilen ülkeler haritada boyanır (ülke sınırları: Natural Earth 1:10m, ülke başına ayrı dosya ve yalnızca boyanan ülkeler indirilir; oyunlar için tek dosyada 1:50m; `scripts/build-countries.py`; boyama altlık haritanın su katmanının altında kaldığı için kıyılar haritayla birebir çakışır; kıta eşlemesi: mledoze/countries)
 - **Oyunlar:** bayrak, mutfak, neyle meşhur (ve tersi), simge yapılar, başkentler, para ve dil, silüet, haritada bul (km sapmasına göre puan)
   ve karışık mod. Hepsinde kıta/gezilen ülke filtresi, zorluk, seri bonusu, haftalık ve tüm zamanlar liderlik tablosu (skorlar sunucuda doğrulanır), oda koduyla canlı düello.

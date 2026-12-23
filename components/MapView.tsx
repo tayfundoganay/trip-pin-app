@@ -5,10 +5,10 @@ import type { Map as MLMap, Marker, MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { Feature, FeatureCollection } from "geojson";
-import { CATEGORY_BY_ID, matchesCategory, type CategoryFilter } from "@/lib/categories";
+import { CATEGORY_BY_ID, matchesCategory, poiCategory, type CategoryFilter } from "@/lib/categories";
 import type { Pin, TripPlan } from "@/lib/types";
 
-import { DARK_STYLE_URL, DAY_COLORS, DEFAULT_LAYERS, STYLE_URL, type FocusTarget, type MapLayers, type MapPreview, type RouteLine } from "@/lib/mapConfig";
+import { DARK_STYLE_URL, DAY_COLORS, DEFAULT_LAYERS, STYLE_URL, type FocusTarget, type MapLayers, type MapPreview, type MapTap, type RouteLine } from "@/lib/mapConfig";
 
 export { DARK_STYLE_URL, DAY_COLORS, DEFAULT_LAYERS, STYLE_URL };
 export type { FocusTarget, MapLayers, MapPreview, PinLayer, RouteLine } from "@/lib/mapConfig";
@@ -68,7 +68,7 @@ interface Props {
   preview?: MapPreview | null;
   /** Gece teması. */
   dark?: boolean;
-  onMapClick: (lat: number, lng: number) => void;
+  onMapClick: (lat: number, lng: number, at: MapTap) => void;
   onPinClick: (id: string) => void;
 }
 
@@ -138,7 +138,7 @@ export default function MapView({
       drawRoute(map, routeRef.current);
       tintForTheme(map, darkRef.current);
     });
-    map.on("click", (e: MapMouseEvent) => clickRef.current(e.lngLat.lat, e.lngLat.lng));
+    map.on("click", (e: MapMouseEvent) => clickRef.current(e.lngLat.lat, e.lngLat.lng, tapAt(map, e)));
     mapRef.current = map;
     return () => {
       map.remove();
@@ -318,10 +318,36 @@ export default function MapView({
       mapRef.current.fitBounds([[w, s], [e, n]], { padding: 60, maxZoom: focus.zoom ?? 14, duration: 900 });
       return;
     }
-    mapRef.current.flyTo({ center: [focus.lng, focus.lat], zoom: focus.zoom ?? 10, duration: 900 });
+    // Yakınlık verilmediyse (pine dokunma) yaklaştırır ama hiçbir zaman uzaklaştırmaz.
+    const zoom = focus.zoom ?? Math.max(10, mapRef.current.getZoom());
+    mapRef.current.flyTo({ center: [focus.lng, focus.lat], zoom, duration: 900 });
   }, [focus]);
 
   return <div ref={containerRef} className="map" />;
+}
+
+/** Parmakla dokunmada etiketi tutturabilmek için pay (piksel). */
+const TAP_SLOP = 8;
+
+/** Dokunulan noktanın yakınlığı ve orada etiketi görünen yer (restoran, müze…). */
+function tapAt(map: MLMap, e: MapMouseEvent): MapTap {
+  const zoom = map.getZoom();
+  const { x, y } = e.point;
+  const hits = map
+    .queryRenderedFeatures([
+      [x - TAP_SLOP, y - TAP_SLOP],
+      [x + TAP_SLOP, y + TAP_SLOP],
+    ])
+    .filter((f) => f.sourceLayer === "poi" && f.geometry.type === "Point");
+  for (const f of hits) {
+    const p = f.properties;
+    const en = p["name:en"] || p.name_en;
+    const name = p["name:tr"] || en || p["name:latin"] || p.name;
+    if (!name || f.geometry.type !== "Point") continue;
+    const [lng, lat] = f.geometry.coordinates;
+    return { zoom, poi: { name, nameEn: en && en !== name ? en : undefined, lat, lng, category: poiCategory(p.class, p.subclass) } };
+  }
+  return { zoom };
 }
 
 const COUNTRY_SOURCE = "visited-countries";

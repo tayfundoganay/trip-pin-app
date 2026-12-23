@@ -27,7 +27,7 @@ export interface TravelGoal {
 export const GOAL_METRICS: { id: GoalMetric; label: string; unit: string; emoji: string }[] = [
   { id: "newCountries", label: "Yeni ülke", unit: "yeni ülke", emoji: "🌍" },
   { id: "countries", label: "Ülke", unit: "ülke", emoji: "🗺️" },
-  { id: "cities", label: "Şehir / yer", unit: "şehir", emoji: "🏙️" },
+  { id: "cities", label: "Şehir", unit: "şehir", emoji: "🏙️" },
   { id: "continents", label: "Kıta", unit: "kıta", emoji: "🧭" },
   { id: "trips", label: "Seyahat", unit: "seyahat", emoji: "🧳" },
   { id: "km", label: "Kilometre", unit: "km", emoji: "🛣️" },

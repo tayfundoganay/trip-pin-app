@@ -1,4 +1,5 @@
 import type { CategoryFilter } from "@/lib/categories";
+import type { PinCategory } from "@/lib/types";
 
 // Harita ayarları ve tipleri. maplibre-gl içermez; ilk yüklemede harita paketini çekmeden kullanılabilir.
 
@@ -40,6 +41,12 @@ export interface FocusTarget {
   /** Verilirse harita bu alana sığdırılır: [güney, kuzey, batı, doğu]. */
   bbox?: [number, number, number, number];
   key: number;
+}
+
+/** Haritada dokunulan nokta: yakınlık ve (varsa) dokunulan yer etiketi. */
+export interface MapTap {
+  zoom: number;
+  poi?: { name: string; nameEn?: string; lat: number; lng: number; category?: PinCategory };
 }
 
 /** Aramada seçilen, henüz pin olmayan yer. */

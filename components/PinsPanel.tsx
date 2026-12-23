@@ -1,7 +1,7 @@
 "use client";
 
 import DateInput from "./DateInput";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORY_BY_ID, matchesCategory, PIN_CATEGORIES, type CategoryFilter } from "@/lib/categories";
 import type { GeoResult } from "@/lib/geocode";
 import type { Pin, PinStatus, Trip } from "@/lib/types";
@@ -11,8 +11,10 @@ import { pinDate, sortPins, type SortBy } from "@/lib/sorting";
 import { useLocalStorage } from "@/lib/storage";
 import SortSelect from "./SortSelect";
 import PinPhotos from "./PinPhotos";
+import DuplicateNotice from "./DuplicateNotice";
 import PlaceSearch from "./PlaceSearch";
 import { foldText } from "@/lib/cities";
+import { findDuplicatePin } from "@/lib/duplicatePin";
 
 interface Props {
   pins: Pin[];
@@ -32,6 +34,8 @@ interface Props {
   /** Kategori süzgeci (haritayla ortak). */
   categoryFilter: CategoryFilter;
   onCategoryFilter: (f: CategoryFilter) => void;
+  /** Pinin konumundan bulunan şehri (istatistikte sayılan). */
+  cityOf: (pin: Pin) => string | undefined;
 }
 
 type Filter = "all" | PinStatus;
@@ -50,6 +54,7 @@ export default function PinsPanel({
   sharedTripIds,
   categoryFilter,
   onCategoryFilter,
+  cityOf,
 }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   // Pin listesinde ad, ülke ya da nota göre arama (Türkçe karakterlere duyarsız).
@@ -86,6 +91,30 @@ export default function PinsPanel({
     trips,
     sortBy,
   );
+
+  // Pin haritadan seçildiyse listede görünür yap: süzgeç gizliyorsa kaldır, ekran dışındaysa oraya kaydır.
+  const listRef = useRef<HTMLUListElement>(null);
+  const hidden = !!selectedId && pins.some((p) => p.id === selectedId) && !shown.some((p) => p.id === selectedId);
+  useEffect(() => {
+    if (!selectedId) return;
+    if (hidden) {
+      setFilter("all");
+      setQuery("");
+    }
+    // Süzgeç kalktıktan ve düzenleme alanı açıldıktan sonra ölçülür.
+    const t = window.setTimeout(() => {
+      const row = listRef.current?.querySelector("li.selected .pin-row");
+      const box = row?.closest(".sidebar")?.getBoundingClientRect();
+      if (!row || !box) return;
+      const r = row.getBoundingClientRect();
+      // Üstteki 48 px mobilde panel tutamağının altında kalır.
+      if (r.top < box.top + 48 || r.bottom > box.bottom) row.scrollIntoView({ block: "start", behavior: "smooth" });
+    }, 60);
+    return () => window.clearTimeout(t);
+    // Yalnızca seçim değişince: düzenlerken (ör. durum değişince) süzgeçle oynanmaz.
+  }, [selectedId]);
+
+  const duplicate = pending ? findDuplicatePin(pending, tripFilter ? pins.filter((p) => p.tripId === tripFilter) : pins) : undefined;
 
   const add = (status: PinStatus) => {
     if (!pending) return;
@@ -145,6 +174,15 @@ export default function PinsPanel({
                 ✕
               </button>
             </div>
+            {duplicate && (
+              <DuplicateNotice
+                pin={duplicate}
+                onOpen={(id) => {
+                  setPending(null);
+                  onSelect(id);
+                }}
+              />
+            )}
             <div className="msc-actions">
               {wishOnly ? (
                 <button type="button" className="msc-pin wishlist" onClick={() => add("wishlist")}>
@@ -258,7 +296,7 @@ export default function PinsPanel({
           )}
         </p>
       ) : (
-        <ul className="pin-list">
+        <ul className="pin-list" ref={listRef}>
           {shown.map((p) => (
             <li key={p.id} className={p.id === selectedId ? "selected" : ""}>
               <button type="button" className="pin-row" onClick={() => onSelect(p.id === selectedId ? null : p.id)}>
@@ -322,6 +360,16 @@ export default function PinsPanel({
                       ))}
                     </div>
                   </div>
+                  {p.status === "visited" && p.category !== "city" && (
+                    <label>
+                      Şehir
+                      <input
+                        value={p.city ?? ""}
+                        placeholder={cityOf(p) ?? "Bulunduğu şehir"}
+                        onChange={(e) => onUpdate(p.id, { city: e.target.value || undefined })}
+                      />
+                    </label>
+                  )}
                   {p.status === "visited" && (
                     <label>
                       Tarih

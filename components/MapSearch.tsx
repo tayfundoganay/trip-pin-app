@@ -3,7 +3,8 @@
 import { useEffect, useRef } from "react";
 import { CATEGORY_BY_ID } from "@/lib/categories";
 import type { GeoResult } from "@/lib/geocode";
-import type { PinStatus } from "@/lib/types";
+import type { Pin, PinStatus } from "@/lib/types";
+import DuplicateNotice from "./DuplicateNotice";
 import PlaceSearch from "./PlaceSearch";
 
 interface Props {
@@ -15,10 +16,13 @@ interface Props {
   onActivate?: () => void;
   /** Açık seyahat henüz yapılmadıysa (yaklaşan ya da hayal) yalnızca gidilecek yer eklenir. */
   wishOnly?: boolean;
+  /** Seçilen yer listede zaten varsa o pin. */
+  duplicate?: Pin;
+  onOpenPin: (id: string) => void;
 }
 
 /** Haritanın üstündeki arama: yeri bulur, haritayı oraya götürür, tek dokunuşla pin bırakır. */
-export default function MapSearch({ selected, onSelect, onPin, onActivate, wishOnly = false }: Props) {
+export default function MapSearch({ selected, onSelect, onPin, onActivate, wishOnly = false, duplicate, onOpenPin }: Props) {
   const cat = selected?.category ? CATEGORY_BY_ID.get(selected.category) : undefined;
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -61,6 +65,7 @@ export default function MapSearch({ selected, onSelect, onPin, onActivate, wishO
               ✕
             </button>
           </div>
+          {duplicate && <DuplicateNotice pin={duplicate} onOpen={onOpenPin} />}
           {wishOnly ? (
             <>
               <div className="msc-actions">

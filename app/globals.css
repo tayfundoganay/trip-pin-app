@@ -970,6 +970,12 @@ body.resizing .map-wrap { pointer-events: none; }
 .msc-pin.visited { background: var(--visited); }
 .msc-pin.wishlist { background: var(--wishlist); }
 .msc-actions:has(> :only-child) { grid-template-columns: 1fr; }
+.pin-list .pin-row { scroll-margin-top: 52px; }
+.msc-dup {
+  display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; padding: 7px 10px; border-radius: 10px; font-size: .84rem;
+  border: 1px solid var(--card-line); border-left: 3px solid var(--visited);
+}
+.msc-dup small { flex-basis: 100%; }
 .msc-hint { display: block; margin-top: 6px; font-size: .78rem; }
 /* Pinler panelinde aramadan seçilen yer için onay kartı */
 .pin-confirm { box-shadow: none; margin-top: 8px; }

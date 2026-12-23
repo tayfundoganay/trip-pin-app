@@ -34,7 +34,9 @@ interface NominatimItem {
   type?: string;
   addresstype?: string;
   boundingbox?: [string, string, string, string];
-  address?: { country?: string; country_code?: string; city?: string; town?: string; village?: string };
+  address?: Partial<
+    Record<"country" | "country_code" | "city" | "town" | "village" | "municipality" | "province" | "county" | "state", string>
+  >;
 }
 
 // Önce Türkçe, yoksa İngilizce; yerel dildeki adlar ancak ikisi de yoksa kullanılır.
@@ -102,15 +104,31 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
   return data.map(toResult);
 }
 
-export async function reverseGeocode(lat: number, lng: number): Promise<GeoResult | null> {
-  const url = `${BASE}/reverse?format=jsonv2&addressdetails=1&namedetails=1&zoom=10&accept-language=${LANG}&lat=${lat}&lon=${lng}`;
+/** Bu yakınlıktan sonra dokunulan nokta şehir değil, oradaki yer (müze, restoran…) olarak aranır. */
+const PLACE_ZOOM = 16;
+/** Bu sınıflar bir "yer" adı değildir: yol, kapı numarası, idari sınır… */
+const NOT_A_PLACE = new Set(["highway", "place", "boundary", "building", "landuse", "railway", "waterway"]);
+
+/** Yakından dokunulan noktanın adı: orada adı olan bir yer varsa o, yoksa (yol, ev) bulunduğu yerleşim. */
+export function nameTappedPlace(item: NominatimItem): Pick<GeoResult, "name" | "nameEn" | "category"> {
+  const r = toResult(item);
+  if (item.name && !NOT_A_PLACE.has(item.category ?? "")) return { name: r.name, nameEn: r.nameEn, category: r.category ?? "other" };
+  const a = item.address ?? {};
+  return { name: a.city || a.town || a.village || a.municipality || a.province || a.county || a.state || r.name };
+}
+
+/** Koordinattan yer. `mapZoom` haritanın yakınlığıdır: uzaktan bakarken şehir, yakından bakarken dokunulan yer döner. */
+export async function reverseGeocode(lat: number, lng: number, mapZoom = 0): Promise<GeoResult | null> {
+  const close = mapZoom >= PLACE_ZOOM;
+  const url = `${BASE}/reverse?format=jsonv2&addressdetails=1&namedetails=1&zoom=${close ? 18 : 10}&accept-language=${LANG}&lat=${lat}&lon=${lng}`;
   try {
     const res = await fetch(url);
     if (!res.ok) return null;
     const data = (await res.json()) as NominatimItem & { error?: string };
     if (data.error) return null;
-    // Haritaya tıklanan nokta için kategori/sınır bilgisi anlamlı değil (yakındaki şehir döner).
-    return fixCyprus({ ...toResult(data), lat, lng, category: undefined, bbox: undefined });
+    const base = { ...toResult(data), lat, lng, bbox: undefined };
+    // Uzaktan dokunulan nokta için kategori anlamlı değil (yakındaki şehir döner).
+    return fixCyprus(close ? { ...base, nameEn: undefined, category: undefined, ...nameTappedPlace(data) } : { ...base, category: undefined });
   } catch {
     return null;
   }

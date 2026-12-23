@@ -1,4 +1,5 @@
 import { CONTINENTS, COUNTRIES, type Continent } from "./countries";
+import { foldText } from "./cities";
 import type { Pin } from "./types";
 
 const collator = new Intl.Collator("tr");
@@ -15,17 +16,26 @@ export function visitedCountryCodes(pins: Pin[]) {
   return s;
 }
 
-/** Gezilen ülke kodu → o ülkede gezilen şehir/yer adları (tekil, alfabetik). */
+/**
+ * Pinin istatistikte sayılan şehri. Müze, restoran gibi yerler şehir değildir: bulundukları şehre yazılır
+ * (şehirleri lib/pinCity.ts doldurur), şehri bilinmiyorsa şehir olarak sayılmaz. Kategorisiz pinde pinin adı kullanılır.
+ */
+export function statCity(p: Pin): string {
+  return (p.city || (!p.category || p.category === "city" ? p.name : "")).trim();
+}
+
+/** Şehirleri tekilleştirmek için: "İzmir", "izmir" aynı şehirdir. */
+export const cityKey = foldText;
+
+/** Gezilen ülke kodu → o ülkede gezilen şehirler (tekil, alfabetik; şehri bilinmeyen ülke boş liste). */
 export function visitedPlacesByCountry(pins: Pin[]) {
   const m = new Map<string, Map<string, string>>();
   for (const p of pins) {
     if (p.status !== "visited" || !p.countryCode || !COUNTRIES[p.countryCode]) continue;
-    const name = p.name.trim();
-    if (!name) continue;
-    const key = name.toLocaleLowerCase("tr");
     const names = m.get(p.countryCode) ?? new Map<string, string>();
-    if (!names.has(key)) names.set(key, name);
     m.set(p.countryCode, names);
+    const name = statCity(p);
+    if (name && !names.has(cityKey(name))) names.set(cityKey(name), name);
   }
   return new Map([...m].map(([cc, names]) => [cc, [...names.values()].sort(collator.compare)]));
 }
@@ -33,7 +43,7 @@ export function visitedPlacesByCountry(pins: Pin[]) {
 export interface CountryStat {
   code: string;
   name: string;
-  /** Bu ülkede gezilen şehirler/yerler. */
+  /** Bu ülkede gezilen şehirler. */
   places: string[];
 }
 
@@ -46,7 +56,7 @@ export interface ContinentStat {
   countries: CountryStat[];
   /** Gezilen bağlı bölgeler (Grönland, Porto Riko vb.); yüzdeye katılmaz. */
   territories: CountryStat[];
-  /** Kıtada gezilen toplam şehir/yer sayısı. */
+  /** Kıtada gezilen toplam şehir sayısı. */
   placeCount: number;
 }
 
