@@ -16,13 +16,15 @@ interface Props {
   onEdit: () => void;
   /** Verilirse gidilecek yer karttan "Gittim" yapılabilir. */
   onVisited?: () => void;
+  /** Verilirse pin bir arkadaşa önerilebilir (giriş yapılmışsa). */
+  onSuggest?: () => void;
   onClose: () => void;
 }
 
 const MAX_THUMBS = 4;
 
 /** Haritada dokunulan pinin kartı: fotoğraflar, not ve yol tarifi. Düzenleme listedeki formda yapılır. */
-export default function PinCard({ pin, tripTitle, city, onEdit, onVisited, onClose }: Props) {
+export default function PinCard({ pin, tripTitle, city, onEdit, onVisited, onSuggest, onClose }: Props) {
   const photos = (pin.photos ?? []).slice(0, MAX_THUMBS);
   const urls = usePhotoUrls(photos.map((p) => p.thumb));
   const cat = pin.category ? CATEGORY_BY_ID.get(pin.category) : undefined;
@@ -76,6 +78,11 @@ export default function PinCard({ pin, tripTitle, city, onEdit, onVisited, onClo
         <a className="small" href={googlePlaceDirectionsUrl(pin)} target="_blank" rel="noreferrer">
           Yol tarifi ↗
         </a>
+        {onSuggest && (
+          <button type="button" className="small" onClick={onSuggest}>
+            👋 Öner
+          </button>
+        )}
         <button type="button" className="small" onClick={onEdit}>
           ✏️ Düzenle
         </button>

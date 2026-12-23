@@ -21,6 +21,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - **Pini taşıma:** düzenleme alanındaki "Haritada yerini değiştir" ile pin sürüklenir ya da doğru yere dokunulur, "Kaydet" denince ülke de güncellenir
 - **Toplu düzenleme:** "Birden çok pin seç" ile pinler birlikte seyahate bağlanır, seyahatten çıkarılır ya da silinir ("Geri al" hepsini geri getirir)
 - **Yakınımdakiler:** bulunduğun konuma göre gidilecek yerler en yakından uzağa sıralanır ve uzaklığı yazılır; konum cihazda kalır, saklanmaz
+- **Arkadaşa yer önerme:** haritadaki pin kartında "Öner" ile yer, isteğe bağlı bir mesajla arkadaşa gönderilir; arkadaş Arkadaşlar sekmesinde görür ve
+  tek dokunuşla gidilecek yerlerine ekler. Yalnızca yerin adı ve konumu gider; günde en fazla 30 öneri. [`supabase/migrations/016_place_suggestions.sql`](supabase/migrations/016_place_suggestions.sql) çalıştırılmalı
 - **Klavye kısayolları:** masaüstünde `/` haritadaki arama kutusuna odaklanır, `Esc` açık yer kartını ya da pin aramasını kapatır
 - **Seyahat günlüğü:** her seyahat ayrı kayıt (başlık, tarih aralığı, günlük notu, harcama). Pinler seyahate bağlanır;
   bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir.
