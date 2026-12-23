@@ -15,6 +15,9 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - **Pin kartı:** haritada bir pine dokununca fotoğrafları, notu, tarihi ve seyahatiyle küçük bir kart açılır; "Yol tarifi" Google Maps'i açar,
   gidilecek yer karttan "Gittim" yapılır, "Düzenle" listedeki formu açar (`components/PinCard.tsx`)
 - **Kümeleme:** uzaktan bakınca üst üste binen pinler sayılı tek işarette toplanır, dokununca yaklaşır (açık seyahatin rotasında kapalı; `lib/clusterPins.ts`)
+- **Puan ve öncelik:** gezilen yere 1–5 yıldız ve "Tekrar giderim", gidilecek yere öncelik (çok istiyorum / orta / bir gün) verilir; liste "Puan / öncelik"e göre sıralanır
+- **Fotoğraf konumundan pin:** seçilen fotoğraflardaki GPS konumu ve çekim tarihi cihazda okunur, aynı yerde çekilenler tek pin önerisi olur;
+  ad yer servisinden gelir ve değiştirilebilir, onaylanmadan pin eklenmez. Girişliyken fotoğraflar da pine yüklenir (`lib/photoPins.ts`, `lib/exif.ts`)
 - **Klavye kısayolları:** masaüstünde `/` haritadaki arama kutusuna odaklanır, `Esc` açık yer kartını ya da pin aramasını kapatır
 - **Seyahat günlüğü:** her seyahat ayrı kayıt (başlık, tarih aralığı, günlük notu, harcama). Pinler seyahate bağlanır;
   bir seyahat açıldığında harita yalnızca onun yerlerini gösterir, pin listesi seyahate göre süzülebilir.

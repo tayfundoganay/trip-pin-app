@@ -32,6 +32,12 @@ export interface Pin {
   visitedOn?: string; // YYYY-MM-DD
   /** Bağlı olduğu seyahat (Trip.id). */
   tripId?: string;
+  /** Gezilen yere verilen puan (1–5). */
+  rating?: number;
+  /** "Tekrar giderim". */
+  again?: boolean;
+  /** Gidilecek yerin önceliği: 3 çok istiyorum, 2 orta, 1 bir gün. */
+  priority?: 1 | 2 | 3;
   /** Pine eklenen fotoğraflar (Supabase Storage, sıkıştırılmış JPEG). */
   photos?: PinPhoto[];
   createdAt: string;

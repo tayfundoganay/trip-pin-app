@@ -971,6 +971,19 @@ body.resizing .map-wrap { pointer-events: none; }
 .msc-pin.wishlist { background: var(--wishlist); }
 .msc-actions:has(> :only-child) { grid-template-columns: 1fr; }
 .pin-list .pin-row { scroll-margin-top: 52px; }
+/* Puan, öncelik ve fotoğraftan pin */
+.pin-stars { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.pin-stars button.star { border: 0; background: none; padding: 2px 3px; font-size: 1.35rem; line-height: 1; color: var(--line); }
+.pin-stars button.star.on { color: #f5a524; }
+.pin-stars .chip { margin-left: 8px; }
+.pin-score { flex: none; font-size: .76rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.photo-pins-open { align-self: flex-start; font-size: .85rem; margin-top: 6px; }
+.photo-pin-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 50dvh; overflow: auto; }
+.photo-pin-list li { display: flex; gap: 10px; align-items: center; }
+.photo-pin-list img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; background: var(--line); }
+.photo-pin-list li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.modal .photo-pin-list input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+.modal .photo-pick input { width: auto; border: 0; padding: 0; }
 /* Haritada dokunulan pinin kartı */
 .pin-card {
   position: absolute; z-index: 3; left: 50%; bottom: 34px; transform: translateX(-50%); width: min(360px, calc(100% - 24px));

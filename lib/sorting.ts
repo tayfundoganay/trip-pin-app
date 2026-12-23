@@ -1,9 +1,12 @@
 import type { Pin, Trip } from "./types";
 
 /** Listelerde sıralama: tarih (varsayılan), eklenme zamanı ya da ada göre. */
-export type SortBy = "date" | "added" | "name";
+export type SortBy = "date" | "added" | "name" | "score";
 
-export const SORT_LABELS: Record<SortBy, string> = { date: "📅 Tarih", added: "🆕 Eklenme", name: "🔤 Ad" };
+export const SORT_LABELS: Record<SortBy, string> = { date: "📅 Tarih", added: "🆕 Eklenme", name: "🔤 Ad", score: "⭐ Puan / öncelik" };
+
+/** Puan ve öncelik aynı ölçeğe getirilir; puansız ve önceliksiz pinler sona kalır. */
+const pinScore = (p: Pin) => (p.status === "visited" ? (p.rating ?? 0) + (p.again ? 0.5 : 0) : p.priority ? p.priority * 2 - 1 : 0);
 
 const byName = (a: string, b: string) => a.localeCompare(b, "tr", { sensitivity: "base" });
 
@@ -20,6 +23,7 @@ export function pinDate(p: Pin, tripsById: Map<string, Trip>) {
 export function sortPins(pins: Pin[], trips: Trip[], by: SortBy): Pin[] {
   if (by === "name") return [...pins].sort((a, b) => byName(a.name, b.name));
   if (by === "added") return [...pins].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (by === "score") return [...pins].sort((a, b) => pinScore(b) - pinScore(a) || b.createdAt.localeCompare(a.createdAt));
   const tripsById = new Map(trips.map((t) => [t.id, t]));
   const keyed = pins.map((p) => ({ p, d: pinDate(p, tripsById) }));
   return keyed
@@ -50,3 +54,6 @@ export function sortTrips(trips: Trip[], by: SortBy, upcomingFirst: boolean): Tr
     return b.createdAt.localeCompare(a.createdAt);
   });
 }
+
+/** Gidilecek yerin önceliği. */
+export const PRIORITY_LABELS: Record<1 | 2 | 3, string> = { 3: "Çok istiyorum", 2: "Orta", 1: "Bir gün" };
