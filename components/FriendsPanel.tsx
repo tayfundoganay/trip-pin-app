@@ -22,6 +22,7 @@ import {
   type ProfileSnapshot,
   type PublicProfile,
 } from "@/lib/social";
+import type { PlaceSuggestion } from "@/lib/suggestions";
 import { supabase } from "@/lib/supabase";
 import Avatar from "./Avatar";
 
@@ -38,6 +39,13 @@ interface Props {
   /** Haritada ülkeleri gösterilen arkadaş. */
   shownFriend: FriendOnMap | null;
   onShowFriend: (f: FriendOnMap | null) => void;
+  /** Arkadaşlarımın bana önerdiği yerler. */
+  suggestions: PlaceSuggestion[];
+  suggestionsFailed: boolean;
+  onReloadSuggestions: () => Promise<void>;
+  onAddSuggestion: (s: PlaceSuggestion) => void;
+  onShowSuggestion: (s: PlaceSuggestion) => void;
+  onDismissSuggestion: (id: number) => void;
   /** ?friend=KOD bağlantısından gelen kod. */
   pendingCode?: string | null;
   onPendingCodeHandled?: () => void;
@@ -102,7 +110,20 @@ async function copy(text: string) {
 }
 
 /** Arkadaşlar: arkadaş kodu, istekler, ülke sıralaması ve karşılaştırma, aktivite akışı. */
-export default function FriendsPanel({ userId, snapshot, shownFriend, onShowFriend, pendingCode, onPendingCodeHandled }: Props) {
+export default function FriendsPanel({
+  userId,
+  snapshot,
+  shownFriend,
+  onShowFriend,
+  suggestions,
+  suggestionsFailed,
+  onReloadSuggestions,
+  onAddSuggestion,
+  onShowSuggestion,
+  onDismissSuggestion,
+  pendingCode,
+  onPendingCodeHandled,
+}: Props) {
   const [me, setMe] = useState<PublicProfile | null>(null);
   const [links, setLinks] = useState<Friendship[]>([]);
   const [profiles, setProfiles] = useState<Map<string, PublicProfile>>(new Map());
@@ -145,7 +166,8 @@ export default function FriendsPanel({ userId, snapshot, shownFriend, onShowFrie
 
   useEffect(() => {
     load();
-  }, [load]);
+    onReloadSuggestions().catch(() => {});
+  }, [load, onReloadSuggestions]);
 
   const add = async (raw: string) => {
     const c = raw.trim().toUpperCase();
@@ -315,6 +337,33 @@ export default function FriendsPanel({ userId, snapshot, shownFriend, onShowFrie
       {info && <p className="notice">{info}</p>}
       {error && <p className="error">{error}</p>}
 
+      {suggestions.length > 0 && (
+        <section className="share-box">
+          <strong>📬 Sana önerilen yerler</strong>
+          {suggestionsFailed && <small className="error">Öneri kaldırılamadı, tekrar dene.</small>}
+          <ul className="suggestion-list">
+            {suggestions.map((s) => (
+              <li key={s.id}>
+                <button type="button" className="link" onClick={() => onShowSuggestion(s)} title="Haritada göster">
+                  {[s.place.name, s.place.country].filter(Boolean).join(", ")}
+                </button>
+                <small className="muted">
+                  {nameOf(profiles.get(s.sender))} · {timeAgo(s.created_at)}
+                </small>
+                {s.message && <p>“{s.message}”</p>}
+                <span className="share-actions">
+                  <button type="button" className="small primary-small" onClick={() => onAddSuggestion(s)}>
+                    ⭐ Listeme ekle
+                  </button>
+                  <button type="button" className="small" onClick={() => onDismissSuggestion(s.id)}>
+                    Kaldır
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {incoming.length > 0 && (
         <section className="share-box">
           <strong>📨 Arkadaşlık istekleri</strong>

@@ -18,6 +18,7 @@ import { logActivity } from "@/lib/social";
 import { cleanupTripSharing, useUrlParam } from "@/lib/sharing";
 import { visitedCountryCodes } from "@/lib/stats";
 import { missingById } from "@/lib/importPins";
+import { useSuggestions, type PlaceSuggestion } from "@/lib/suggestions";
 import { usePinCities } from "@/lib/pinCity";
 import { findDuplicatePin } from "@/lib/duplicatePin";
 import { isDoneTrip, todayStr } from "@/lib/tripStatus";
@@ -55,6 +56,7 @@ const StatsPanel = dynamic(() => import("./StatsPanel"), { ssr: false, loading: 
 const FriendsPanel = dynamic(() => import("./FriendsPanel"), { ssr: false, loading: panelLoading });
 const PlanPanel = dynamic(() => import("./PlanPanel"), { ssr: false, loading: panelLoading });
 const GamesPanel = dynamic(() => import("./games/GamesPanel"), { ssr: false, loading: panelLoading });
+const SuggestPlaceModal = dynamic(() => import("./SuggestPlaceModal"), { ssr: false });
 const ImportModal = dynamic(() => import("./ImportModal"), { ssr: false });
 const ProfilePanel = dynamic(() => import("./ProfilePanel"), { ssr: false, loading: panelLoading });
 
@@ -90,6 +92,8 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     if (inviteCode) setTab("games");
   }, [inviteCode]);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+  const suggestions = useSuggestions(user?.id ?? null, online);
+  const [suggestPin, setSuggestPin] = useState<Pin | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   /** Haritada yeri değiştirilen pin; "Kaydet" denene kadar pin değişmez. */
   const [moving, setMoving] = useState<{ id: string; lat: number; lng: number } | null>(null);
@@ -395,6 +399,18 @@ export default function TripPinApp({ user, onSignOut }: Props) {
     pinSetterFor(id)((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   };
 
+  /** Arkadaşın önerdiği yer "gitmek istiyorum" pini olur; zaten listedeyse ikinci kez eklenmez. */
+  const addSuggestion = (s: PlaceSuggestion) => {
+    const dup = findDuplicatePin(s.place, pins);
+    if (!dup) {
+      setPins((ps) => [...ps, { ...s.place, id: newId(), status: "wishlist", createdAt: new Date().toISOString() }]);
+      logPin(s.place.name, "wishlist", s.place.countryCode, s.place.country);
+    }
+    setNotice(dup ? `${s.place.name} zaten listende.` : `${s.place.name} gidilecek yerlerine eklendi.`);
+    flyTo(s.place.lat, s.place.lng);
+    suggestions.dismiss(s.id);
+  };
+
   const startMove = (id: string) => {
     const p = allPins.find((x) => x.id === id);
     if (!p) return;
@@ -525,6 +541,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
         displayName={displayName}
         theme={theme}
         signedIn={!!user}
+        friendBadge={suggestions.items.length}
         onSignOut={onSignOut}
       />
       <AppBanners
@@ -664,6 +681,15 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               snapshot={snapshot}
               shownFriend={friendOnMap}
               onShowFriend={setFriendOnMap}
+              suggestions={suggestions.items}
+              suggestionsFailed={suggestions.failed}
+              onReloadSuggestions={suggestions.reload}
+              onAddSuggestion={addSuggestion}
+              onShowSuggestion={(s) => {
+                revealMap();
+                flyTo(s.place.lat, s.place.lng);
+              }}
+              onDismissSuggestion={suggestions.dismiss}
               pendingCode={friendCode}
               onPendingCodeHandled={clearFriendCode}
             />
@@ -739,6 +765,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
               tripTitle={cardPin.tripId ? allTrips.find((t) => t.id === cardPin.tripId)?.title : undefined}
               city={cityById.get(cardPin.id)}
               onClose={closeCard}
+              onSuggest={user ? () => setSuggestPin(cardPin) : undefined}
               onEdit={() => {
                 // Pin açık seyahatin dışındaysa listede görünsün diye seyahat süzgeci kalkar.
                 if (tripId && cardPin.tripId !== tripId) setTripFilterState(null);
@@ -784,6 +811,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
           />
         </section>
       </main>
+      {suggestPin && user && <SuggestPlaceModal pin={suggestPin} userId={user.id} onClose={() => setSuggestPin(null)} />}
       {importOpen && (
         <ImportModal
           userId={user?.id ?? null}

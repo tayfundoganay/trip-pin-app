@@ -28,11 +28,13 @@ interface Props {
   theme: ReturnType<typeof useTheme>;
   /** Yalnızca giriş yapılmışsa "Çıkış" düğmesi görünür. */
   signedIn: boolean;
+  /** Arkadaşlar sekmesindeki sayı: bekleyen yer önerileri. */
+  friendBadge?: number;
   onSignOut?: () => void;
 }
 
 /** Üst çubuk: marka, sekmeler, profil, tema ve çıkış düğmeleri. */
-export default function AppHeader({ tab, onTab, profile, displayName, theme, signedIn, onSignOut }: Props) {
+export default function AppHeader({ tab, onTab, profile, displayName, theme, signedIn, friendBadge = 0, onSignOut }: Props) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -43,6 +45,11 @@ export default function AppHeader({ tab, onTab, profile, displayName, theme, sig
           <button key={t.id} type="button" className={tab === t.id ? "on" : ""} onClick={() => onTab(t.id)}>
             <span className="tab-long">{t.label}</span>
             <span className="tab-short">{t.short}</span>
+            {t.id === "friends" && friendBadge > 0 && (
+              <span className="tab-badge" aria-label={`${friendBadge} yeni öneri`}>
+                {friendBadge}
+              </span>
+            )}
           </button>
         ))}
       </nav>
