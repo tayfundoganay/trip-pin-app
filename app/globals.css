@@ -1322,6 +1322,12 @@ button.link.danger-link { color: var(--danger); font-size: .8rem; align-self: fl
 .story-dots button { width: 10px; height: 10px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: var(--line); }
 .story-dots button.on { background: var(--accent, #e4572e); }
 .story-actions { justify-content: center; flex-wrap: wrap; }
+.poster-modal { width: min(860px, 100%); }
+.poster-canvas { display: block; width: 100%; height: auto; aspect-ratio: 4200 / 2970; border-radius: 10px; background: #14213d; }
+.poster-options { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.poster-options label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--muted); flex: 1 1 200px; }
+.poster-options input, .poster-options select { padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 16px; }
+.poster-options label.poster-size { flex: 0 1 130px; }
 
 /* Seyahat içinde yerlerin günleri */
 .trip-pin-days li { align-items: center; }

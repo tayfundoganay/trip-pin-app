@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import type { Continent } from "@/lib/countries";
 import { cityKey, continentStats, statCity, WORLD_COUNTRY_COUNT, type CountryStat } from "@/lib/stats";
@@ -8,6 +9,8 @@ import type { DreamPlace } from "@/lib/profile";
 import TravelExtras from "./TravelExtras";
 import TravelGoals from "./TravelGoals";
 import YearSummary from "./YearSummary";
+
+const WorldPoster = dynamic(() => import("./share/WorldPoster"), { ssr: false });
 
 interface Props {
   pins: Pin[];
@@ -34,6 +37,7 @@ const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100)
 export default function StatsPanel({ pins, trips, userId, onShowPin, onShowCountry, dream }: Props) {
   const [open, setOpen] = useState<Set<Continent>>(new Set());
   const [openCountries, setOpenCountries] = useState<Set<string>>(new Set());
+  const [posterOpen, setPosterOpen] = useState(false);
   const stats = useMemo(() => continentStats(pins), [pins]);
   const cityCount = stats.reduce((s, c) => s + c.placeCount, 0);
   const countryCount = stats.reduce((s, c) => s + c.countries.length, 0);
@@ -83,6 +87,19 @@ export default function StatsPanel({ pins, trips, userId, onShowPin, onShowCount
       <TravelGoals pins={pins} trips={trips} userId={userId} dream={dream} />
 
       <YearSummary pins={pins} trips={trips} />
+
+      <section className="extras year-summary">
+        <strong>🪙 Kazı-kazan dünya posteri</strong>
+        <small className="muted">
+          Gezdiğin ülkeler kazınmış gibi renklenir, diğerleri altın kaplı kalır. Duvarına asmak için A4 ya da A3 olarak indir.
+        </small>
+        <div className="year-actions">
+          <button type="button" className="small primary-small" onClick={() => setPosterOpen(true)}>
+            Posteri oluştur
+          </button>
+        </div>
+      </section>
+      {posterOpen && <WorldPoster pins={pins} onClose={() => setPosterOpen(false)} />}
 
       <ul className="continent-list">
         {stats

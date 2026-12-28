@@ -71,7 +71,7 @@ Her iş maddesinin GitHub'da bir issue'su vardır (`roadmap` etiketi + iş kolu 
 | # | İş | Faz | Kabul ölçütü |
 |---|---|---|---|
 | C1 | Seyahat hikâyesi | 3 | 9:16 kaydırmalı hikâye (kapak, harita, fotoğraflar, istatistik); PNG/video olarak iner ve paylaşılır |
-| C2 | Kazı-kazan dünya posteri | 3 | Gezilen ülkeler boyalı, yazdırılabilir A3/A4 PDF ya da yüksek çözünürlüklü PNG |
+| C2 | Kazı-kazan dünya posteri | 3 | Gezilen ülkeler boyalı, yazdırılabilir A3/A4 PDF ya da yüksek çözünürlüklü PNG ✅ bu PR ile |
 | C3 | Rota videosu paylaşımı | 3 | Rota animasyonu müzik/başlık kartıyla tek dokunuşla paylaşılır; dikey (9:16) seçenek |
 | C4 | E-posta (Resend) | 3 | Seyahat daveti, arkadaşlık isteği ve hatırlatma e-postaları Edge Function üzerinden; kullanıcı kapatabilir |
 | C5 | Alan adı ve tanıtım sayfası | 4 | Özel alan adı, giriş yapmamış ziyaretçiye tanıtım sayfası, SEO ve Open Graph |

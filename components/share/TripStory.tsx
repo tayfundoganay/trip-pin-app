@@ -7,6 +7,7 @@ import { loadCountries } from "@/lib/countryBounds";
 import { signedPhotoUrls } from "@/lib/photos";
 import { formatKm } from "@/lib/route";
 import { recordingMime } from "@/lib/routeAnimation";
+import { download, shareFiles } from "@/lib/shareFile";
 import { fileSlug, fitProjection, storyData, wrapText, type StoryData } from "@/lib/tripStory";
 import type { Pin } from "@/lib/types";
 
@@ -419,27 +420,6 @@ async function renderStory(s: StoryData): Promise<{ canvases: HTMLCanvasElement[
 
 function toBlob(c: HTMLCanvasElement) {
   return new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("encode"))), "image/png"));
-}
-
-function download(blob: Blob, name: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
-
-/** Dosyaları paylaşım menüsüyle paylaşır; desteklenmiyorsa ya da iptal edilirse indirir. */
-async function shareFiles(files: File[], title: string) {
-  if (navigator.canShare?.({ files })) {
-    try {
-      await navigator.share({ files, title });
-      return;
-    } catch (e) {
-      if ((e as Error)?.name === "AbortError") return;
-    }
-  }
-  files.forEach((f, i) => setTimeout(() => download(f, f.name), i * 400));
 }
 
 interface Slides {
