@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { exifJpeg } from "../lib/__tests__/exifJpeg";
 
@@ -228,4 +229,39 @@ test("dosyadan içe aktarma ve yakınımdakiler", async ({ page, context }) => {
   await expect(page.locator(".pin-row", { hasText: "Roma" })).toContainText("İtalya");
   await page.getByRole("button", { name: /Yakınımdakiler/ }).click();
   await expect(page.locator(".pin-row").first()).toContainText(/Lyon.*39\d km/);
+});
+
+// İstatistik sekmesinden kazı-kazan dünya posteri açılır ve baskı dosyası olarak iner.
+test("dünya posteri PDF ve PNG olarak iner", async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await page.addInitScript(() => {
+    const base = { status: "visited", createdAt: new Date().toISOString() };
+    localStorage.setItem(
+      "tripPin.pins.v1",
+      JSON.stringify([
+        { ...base, id: "a", name: "Roma", lat: 41.89, lng: 12.51, country: "İtalya", countryCode: "IT" },
+        { ...base, id: "b", name: "Valletta", lat: 35.9, lng: 14.51, country: "Malta", countryCode: "MT" },
+      ]),
+    );
+  });
+  await page.goto("./");
+  await page.locator("nav.tabs").getByRole("button", { name: /İstatistik/ }).click();
+  await page.getByRole("button", { name: "Posteri oluştur" }).click();
+  const modal = page.getByRole("dialog", { name: "Kazı-kazan dünya posteri" });
+  await expect(modal.getByRole("img", { name: /2 ülke, 1 kıta, 2 şehir/ })).toBeVisible();
+
+  const save = async (button: string) => {
+    const [file] = await Promise.all([page.waitForEvent("download"), modal.getByRole("button", { name: button }).click()]);
+    return { name: file.suggestedFilename(), data: readFileSync(await file.path()) };
+  };
+  const pdf = await save("PDF indir");
+  expect(pdf.name).toBe("trip-pin-dunya-posteri-a4.pdf");
+  expect(pdf.data.subarray(0, 5).toString()).toBe("%PDF-");
+  await modal.getByLabel("Kâğıt boyutu").selectOption("A3");
+  const png = await save("PNG indir");
+  expect(png.name).toBe("trip-pin-dunya-posteri-a3.png");
+  expect([png.data.readUInt32BE(16), png.data.readUInt32BE(20)]).toEqual([4800, 3394]);
+
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
 });

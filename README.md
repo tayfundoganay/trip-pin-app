@@ -52,6 +52,8 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - **Harita katmanları:** gezilen ülkeler, yalnızca "gitmek istiyorum" pini olan ülkeler (mavi, kesikli), gezilen yerlerin ısı haritası
   ve pin süzme (tümü / gittiklerim / gitmek istediklerim / gizle); seçim tarayıcıda hatırlanır
 - **Yıllık özet:** İstatistik sekmesinde yıl yıl ülke, şehir, km, seyahat ve gün sayısı, en çok gün geçirilen ülke; paylaşılabilir 1080×1350 kart (PNG)
+- **Kazı-kazan dünya posteri:** İstatistik sekmesinde gezilen ülkelerin kıta rengiyle boyandığı, diğerlerinin altın kaplı kaldığı dünya haritası;
+  başlığı değiştirilebilir, A4 (300 dpi) ya da A3 (yaklaşık 290 dpi) PDF ve PNG olarak iner ya da paylaşılır. Tarayıcıda çizilir, sunucuya veri gitmez (`lib/worldPoster.ts`)
 - **Hayalimdeki seyahatler:** gitmek istediğin seyahatler ayrı listede (planlanan tarih, bütçe, gidilecek yerler);
   gidince "Bu seyahate gittim" ile gerçekleşmiş seyahate çevrilir, bağlı yerler "Gittim" olur
 - **Yaklaşan seyahatte gidilecek yerler:** henüz yapılmamış (yaklaşan ya da hayal) seyahate yalnızca "gidilecek" yer eklenir,
