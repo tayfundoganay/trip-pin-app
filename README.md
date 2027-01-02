@@ -90,6 +90,7 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - Supabase ayarlanmamışsa uygulama giriş istemeden çalışır ve veriler tarayıcıda (localStorage) saklanır
 - Masaüstünde sol panel sağ kenarından sürüklenerek genişletilebilir (genişlik hatırlanır, çift tıklayınca varsayılana döner)
 - Mobil uyumlu: ana menü ekranın altında simgelerle, içerik alttan açılan panelde
+- Harita sunucusu yanıt vermezse harita kendiliğinden yeniden denenir (`lib/mapRetry.ts`)
 - Harita açılışta pinlerin olduğu yere sığar; telefonda seçilen yer panelin altında kalmaz, üstteki görünür alana ortalanır
 - **Haritada arama:** haritanın üstündeki kutuya şehir, ülke ya da yer adı yazınca harita oraya gider (ülke/şehir sınırına sığar);
   açılan kartta tek dokunuşla "Gittim" ya da "Gitmek istiyorum" pini bırakılır (Nominatim)

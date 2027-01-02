@@ -292,11 +292,13 @@ test("telefonda alt menü, açılışta pinlere sığan harita ve süzgeç çipi
 
   // Pinler panelin üstünde kalan harita alanında.
   const marker = page.locator(".map-wrap .pin-marker, .map-wrap .pin-cluster").first();
-  await expect.poll(async () => (await marker.boundingBox())!.y).toBeGreaterThan(nav.height);
-  const box = (await marker.boundingBox())!;
-  expect(box.y + box.height).toBeLessThan(sheet.y);
-  expect(box.x).toBeGreaterThan(0);
-  expect(box.x).toBeLessThan(390);
+  // Yakınlık değişince işaretçi yeniden çizilir; o anda kutusu okunamayabilir, bu yüzden tek seferde yoklanır.
+  await expect
+    .poll(async () => {
+      const b = await marker.boundingBox();
+      return !!b && b.x > 0 && b.x < 390 && b.y > 50 && b.y + b.height < sheet.y;
+    })
+    .toBe(true);
 
   const tools = page.getByRole("button", { name: /Süz ve sırala/ });
   await tools.click();
@@ -318,4 +320,46 @@ test("boş listede başlangıç önerisi", async ({ page }) => {
   await page.locator(".pin-confirm").getByRole("button", { name: /Gittim/ }).click();
   await expect(page.locator(".pin-row", { hasText: "İzmir" })).toContainText("Türkiye");
   await expect(page.locator(".starter")).toHaveCount(0);
+});
+
+// Harita sunucusu ilk isteklere yanıt vermezse stil ve karo kendiliğinden yeniden istenir.
+test.describe("harita sunucusu", () => {
+  // Service worker'ın kendi istekleri page.route'a uğramaz; hatayı taklit edebilmek için kapalı.
+  test.use({ serviceWorkers: "block" });
+
+  test("harita yüklenemezse yeniden denenir", async ({ page }) => {
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+    const calls = { style: 0, source: 0, tile: 0 };
+    const cors = { "access-control-allow-origin": "*" };
+    await page.route("https://tiles.openfreemap.org/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.startsWith("/styles/")) {
+        if (++calls.style === 1) return route.abort();
+        return route.fulfill({
+          headers: cors,
+          json: {
+            version: 8,
+            sources: {
+              base: { type: "vector", url: "https://tiles.openfreemap.org/base.json" },
+              relief: { type: "raster", tiles: ["https://tiles.openfreemap.org/r/{z}/{x}/{y}.png"] },
+            },
+            layers: [{ id: "water", type: "fill", source: "base", "source-layer": "water" }],
+          },
+        });
+      }
+      if (path === "/base.json") {
+        if (++calls.source === 1) return route.abort();
+        return route.fulfill({ headers: cors, json: { tilejson: "3.0.0", tiles: ["https://tiles.openfreemap.org/t/{z}/{x}/{y}.pbf"], minzoom: 0, maxzoom: 0 } });
+      }
+      if (++calls.tile === 1) return route.abort();
+      return route.fulfill({ headers: cors, contentType: "application/x-protobuf", body: "" });
+    });
+    await page.goto("./");
+    const note = page.locator(".map-retry");
+    await expect(note).toBeVisible();
+    // Stil 2 sn, kaynak 4 sn, karo 2 sn sonra yeniden istenir.
+    await expect(note).toHaveCount(0, { timeout: 15_000 });
+    await expect.poll(() => calls.tile, { timeout: 10_000 }).toBeGreaterThan(1);
+    expect(calls).toMatchObject({ style: 3, source: 2 });
+  });
 });

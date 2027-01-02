@@ -1079,6 +1079,10 @@ body.resizing .map-wrap { pointer-events: none; }
 .delete-account input { min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 1rem; }
 
 /* Uygulama yükleme ve çevrimdışı */
+.map-retry {
+  position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 1; pointer-events: none; white-space: nowrap;
+  background: #1f2937; color: #fff; padding: 6px 12px; border-radius: 999px; font-size: .8rem; box-shadow: var(--shadow-md);
+}
 .offline-pill {
   position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none;
   background: #1f2937; color: #fff; padding: 6px 12px; border-radius: 999px; font-size: .8rem; box-shadow: var(--shadow-md);

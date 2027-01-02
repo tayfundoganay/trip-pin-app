@@ -6,6 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { Feature, FeatureCollection } from "geojson";
 import { CATEGORY_BY_ID, matchesCategory, poiCategory, type CategoryFilter } from "@/lib/categories";
+import { retryMapLoads } from "@/lib/mapRetry";
 import { CLUSTER_MAX_ZOOM, clusterPins, type PinCluster } from "@/lib/clusterPins";
 import type { Pin, TripPlan } from "@/lib/types";
 
@@ -101,6 +102,8 @@ export default function MapView({
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [planRedraw, setPlanRedraw] = useState(0);
+  /** Harita sunucusu yanıt vermedi, yeniden deneniyor. */
+  const [failed, setFailed] = useState(false);
   // Üst üste binen pinler yakınlığa göre gruplanır; yarım adımlık yuvarlama gereksiz yeniden çizimi önler.
   const [zoomStep, setZoomStep] = useState(3);
   const mapRef = useRef<MLMap | null>(null);
@@ -169,8 +172,18 @@ export default function MapView({
       if (e.originalEvent) touchedRef.current = true;
     });
     map.on("zoomend", () => setZoomStep(Math.min(CLUSTER_MAX_ZOOM, Math.floor(map.getZoom() * 2) / 2)));
+    const stopRetry = retryMapLoads(
+      map,
+      () => (darkRef.current ? DARK_STYLE_URL : STYLE_URL),
+      (f) => {
+        setFailed(f);
+        // Stil baştan yüklenince plan katmanları silinir: yeniden çiz.
+        if (!f && planRef.current) map.once("idle", () => setPlanRedraw((k) => k + 1));
+      },
+    );
     mapRef.current = map;
     return () => {
+      stopRetry();
       map.remove();
       mapRef.current = null;
     };
@@ -369,7 +382,16 @@ export default function MapView({
     mapRef.current.flyTo({ center: [focus.lng, focus.lat], zoom, offset: [0, -coveredPx(mapRef.current) / 2], duration: 900 });
   }, [focus]);
 
-  return <div ref={containerRef} className="map" />;
+  return (
+    <>
+      <div ref={containerRef} className="map" />
+      {failed && (
+        <div className="map-retry" role="status">
+          Harita yüklenemedi, yeniden deneniyor…
+        </div>
+      )}
+    </>
+  );
 }
 
 /** Birden çok pinin yerine geçen sayılı işaret; dokununca içindeki pinler ekrana sığacak kadar yaklaşır. */
