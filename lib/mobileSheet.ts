@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 
 const MOBILE = "(max-width: 760px)";
 
@@ -89,6 +89,17 @@ export function useSheetKeyboard(ref: RefObject<HTMLElement | null>) {
 /** Mobilde mi (alttan panel düzeni)? Olay anında okunur. */
 export function isMobileLayout() {
   return typeof window !== "undefined" && window.matchMedia(MOBILE).matches;
+}
+
+const subscribeMobile = (cb: () => void) => {
+  const mq = window.matchMedia(MOBILE);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+
+/** Mobil düzen açık mı? Ekran boyutu değişince güncellenir. */
+export function useMobileLayout() {
+  return useSyncExternalStore(subscribeMobile, isMobileLayout, () => false);
 }
 
 export type SheetState = "closed" | "open" | "full";
