@@ -4,11 +4,12 @@ import { PLAN_API_URL } from "@/lib/aiPlan";
 import type { UserProfile } from "@/lib/profile";
 import type { useTheme } from "@/lib/theme";
 import Avatar from "../Avatar";
+import TabIcon from "./TabIcon";
 
 /** "profile" üst menüde değil, sağ üstteki avatar düğmesiyle açılır. */
 export type Tab = "pins" | "trips" | "stats" | "friends" | "plan" | "games" | "profile";
 
-const ALL_TABS: { id: Tab; label: string; short: string }[] = [
+const ALL_TABS: { id: Exclude<Tab, "profile">; label: string; short: string }[] = [
   { id: "pins", label: "Pinlerim", short: "Pinler" },
   { id: "trips", label: "Seyahatlerim", short: "Seyahat" },
   { id: "stats", label: "İstatistik", short: "İstatistik" },
@@ -33,16 +34,17 @@ interface Props {
   onSignOut?: () => void;
 }
 
-/** Üst çubuk: marka, sekmeler, profil, tema ve çıkış düğmeleri. */
+/** Üst çubuk: marka, sekmeler (telefonda ekranın altında, simgeli), profil, tema ve çıkış düğmeleri. */
 export default function AppHeader({ tab, onTab, profile, displayName, theme, signedIn, friendBadge = 0, onSignOut }: Props) {
   return (
     <header className="topbar">
       <div className="brand">
         <span className="logo">📍</span> <span className="brand-text">Trip Pin</span>
       </div>
-      <nav className="tabs">
+      <nav className="tabs" aria-label="Ana menü">
         {TABS.map((t) => (
-          <button key={t.id} type="button" className={tab === t.id ? "on" : ""} onClick={() => onTab(t.id)}>
+          <button key={t.id} type="button" className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => onTab(t.id)}>
+            <TabIcon tab={t.id} />
             <span className="tab-long">{t.label}</span>
             <span className="tab-short">{t.short}</span>
             {t.id === "friends" && friendBadge > 0 && (

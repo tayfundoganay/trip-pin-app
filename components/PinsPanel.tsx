@@ -1,6 +1,7 @@
 "use client";
 
 import DateInput from "./DateInput";
+import Flag from "./Flag";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORY_BY_ID, matchesCategory, PIN_CATEGORIES, type CategoryFilter } from "@/lib/categories";
 import type { GeoResult } from "@/lib/geocode";
@@ -17,6 +18,7 @@ import DuplicateNotice from "./DuplicateNotice";
 import PlaceSearch from "./PlaceSearch";
 import { formatKm, haversineKm } from "@/lib/route";
 import { foldText } from "@/lib/cities";
+import { STARTER_PLACES } from "@/lib/starterPlaces";
 import { findDuplicatePin } from "@/lib/duplicatePin";
 
 interface Props {
@@ -50,6 +52,7 @@ interface Props {
 }
 
 type Filter = "all" | PinStatus;
+const FILTER_LABELS: Record<Filter, string> = { all: "Tümü", visited: "Gezdiklerim", wishlist: "Gidilecekler" };
 
 export default function PinsPanel({
   pins,
@@ -131,6 +134,19 @@ export default function PinsPanel({
   );
   const shown = near ? [...sorted].sort((a, b) => haversineKm(near, a) - haversineKm(near, b)) : sorted;
 
+  // Süzgeç, sıralama ve toplu seçim tek menüde durur; açık süzgeçler menü kapalıyken de çip olarak görünür.
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const activeFilters = [
+    ...(filter !== "all" ? [{ key: "status", label: FILTER_LABELS[filter], clear: () => setFilter("all") }] : []),
+    ...categoryFilter.map((c) => ({
+      key: c,
+      label: c === "none" ? "Kategorisiz" : (CATEGORY_BY_ID.get(c)?.label ?? c),
+      clear: () => toggleCategory(c),
+    })),
+    ...(tripFilter ? [{ key: "trip", label: tripsById.get(tripFilter)?.title || "Adsız seyahat", clear: () => onTripFilter(null) }] : []),
+    ...(near ? [{ key: "near", label: "Yakınımdakiler", clear: () => setNear(null) }] : []),
+  ];
+
   // Süzgeç değişince görünmeyen pin seçili kalıp yanlışlıkla silinmesin.
   const pickedIds = picked ? shown.filter((p) => picked.has(p.id)).map((p) => p.id) : [];
   const pickedPhotos = shown.filter((p) => picked?.has(p.id)).reduce((n, p) => n + (p.photos?.length ?? 0), 0);
@@ -205,7 +221,20 @@ export default function PinsPanel({
         {wishOnly && (
           <p className="hint">Bu seyahate henüz gitmedin: eklediğin yerler &quot;gidilecek&quot; olarak kalır, seyahat bitince kendiliğinden &quot;Gittim&quot; pinlerine geçer.</p>
         )}
-        <PlaceSearch onSelect={setPending} />
+        <div className="add-row">
+          <PlaceSearch onSelect={setPending} />
+          {!wishOnly && (
+            <button
+              type="button"
+              className="photo-pins-open"
+              onClick={() => setPhotoOpen(true)}
+              title="Fotoğrafların konumundan pin ekle"
+              aria-label="Fotoğrafların konumundan pin ekle"
+            >
+              📷
+            </button>
+          )}
+        </div>
         {pending && (
           <div className="map-search-card pin-confirm" role="dialog" aria-label={`${pending.name} pin olarak eklensin mi?`}>
             <div className="msc-head">
@@ -253,11 +282,6 @@ export default function PinsPanel({
             </button>
           </div>
         )}
-        {!wishOnly && !pending && (
-          <button type="button" className="link photo-pins-open" onClick={() => setPhotoOpen(true)}>
-            📷 Fotoğrafların konumundan pin ekle
-          </button>
-        )}
         {photoOpen && (
           <PhotoPinsModal
             existing={tripFilter ? pins.filter((p) => p.tripId === tripFilter) : pins}
@@ -268,101 +292,130 @@ export default function PinsPanel({
           />
         )}
         {/* İlk pinlerden sonra ipucu yer kaplamasın. */}
-        {pins.length < 3 && (
+        {pins.length > 0 && pins.length < 3 && (
           <p className="hint">İpucu: Haritanın üstündeki arama kutusunu da kullanabilir ya da haritada bir yere dokunup çıkan karttan pin ekleyebilirsin.</p>
         )}
       </div>
 
-      <div className="filter">
-        {(["all", "visited", "wishlist"] as Filter[]).map((f) => (
-          <button key={f} type="button" className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
-            {f === "all" ? "Tümü" : f === "visited" ? "Gezdiklerim" : "Gidilecekler"}
-            {pins.length > 0 && <small className="filter-count">{f === "all" ? stats.all : f === "visited" ? stats.visited : stats.wishlist}</small>}
+      {pins.length > 0 && (
+        <div className="list-tools">
+          {pins.length > 5 ? (
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+              placeholder="Pinlerimde ara"
+              aria-label="Pinlerimde ara"
+            />
+          ) : (
+            <strong className="list-count">{shown.length} pin</strong>
+          )}
+          <button
+            type="button"
+            className={`tools-btn${toolsOpen ? " on" : ""}`}
+            aria-expanded={toolsOpen}
+            aria-controls="pin-tools"
+            onClick={() => setToolsOpen((o) => !o)}
+          >
+            Süz ve sırala
+            {activeFilters.length > 0 && <span className="tools-count" aria-label={`${activeFilters.length} süzgeç açık`}>{activeFilters.length}</span>}
           </button>
-        ))}
-      </div>
+        </div>
+      )}
 
-      {[...usedCategories.keys()].some((k) => k !== "none") && (
-        <div className="category-filter" role="group" aria-label="Kategoriye göre süz">
-          <button type="button" className={`chip${categoryFilter.length === 0 ? " on" : ""}`} onClick={() => onCategoryFilter([])}>
-            Tüm türler
-          </button>
-          {PIN_CATEGORIES.filter((c) => usedCategories.has(c.id)).map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={`chip${categoryFilter.includes(c.id) ? " on" : ""}`}
-              onClick={() => toggleCategory(c.id)}
-            >
-              {c.emoji} {c.label} <small>{usedCategories.get(c.id)}</small>
+      {/* Menü kapalıyken de listenin neden kısaldığı görünsün; dokununca o süzgeç kalkar. */}
+      {!toolsOpen && activeFilters.length > 0 && (
+        <div className="active-filters" role="group" aria-label="Açık süzgeçler">
+          {activeFilters.map((a) => (
+            <button key={a.key} type="button" className="chip" onClick={a.clear} aria-label={`${a.label} süzgecini kaldır`}>
+              {a.label} <span aria-hidden>✕</span>
             </button>
           ))}
-          {usedCategories.has("none") && (
-            <button
-              type="button"
-              className={`chip${categoryFilter.includes("none") ? " on" : ""}`}
-              onClick={() => toggleCategory("none")}
-            >
-              Kategorisiz <small>{usedCategories.get("none")}</small>
-            </button>
-          )}
         </div>
       )}
 
-      {trips.length > 0 && (
-        <label className="trip-filter">
-          <span>Seyahat</span>
-          <select value={tripFilter ?? ""} onChange={(e) => onTripFilter(e.target.value || null)}>
-            <option value="">Tüm pinler</option>
-            {trips.map((t) => (
-              <option key={t.id} value={t.id}>
-                {tripIcon(t)}
-                {t.title || "Adsız seyahat"}
-              </option>
+      {toolsOpen && pins.length > 0 && (
+        <div className="pin-tools" id="pin-tools">
+          <div className="filter">
+            {(["all", "visited", "wishlist"] as Filter[]).map((f) => (
+              <button key={f} type="button" className={filter === f ? "on" : ""} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                {FILTER_LABELS[f]}
+                <small className="filter-count">{f === "all" ? stats.all : stats[f]}</small>
+              </button>
             ))}
-          </select>
-        </label>
-      )}
+          </div>
 
-      {pins.length > 5 && (
-        <div className="pin-find">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-            placeholder="🔎 Pinlerimde ara: ad, ülke, not…"
-            aria-label="Pinlerimde ara"
-          />
+          {[...usedCategories.keys()].some((k) => k !== "none") && (
+            <div className="category-filter" role="group" aria-label="Kategoriye göre süz">
+              <button type="button" className={`chip${categoryFilter.length === 0 ? " on" : ""}`} onClick={() => onCategoryFilter([])}>
+                Tüm türler
+              </button>
+              {PIN_CATEGORIES.filter((c) => usedCategories.has(c.id)).map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`chip${categoryFilter.includes(c.id) ? " on" : ""}`}
+                  aria-pressed={categoryFilter.includes(c.id)}
+                  onClick={() => toggleCategory(c.id)}
+                >
+                  {c.emoji} {c.label} <small>{usedCategories.get(c.id)}</small>
+                </button>
+              ))}
+              {usedCategories.has("none") && (
+                <button
+                  type="button"
+                  className={`chip${categoryFilter.includes("none") ? " on" : ""}`}
+                  aria-pressed={categoryFilter.includes("none")}
+                  onClick={() => toggleCategory("none")}
+                >
+                  Kategorisiz <small>{usedCategories.get("none")}</small>
+                </button>
+              )}
+            </div>
+          )}
+
+          {trips.length > 0 && (
+            <label className="trip-filter">
+              <span>Seyahat</span>
+              <select value={tripFilter ?? ""} onChange={(e) => onTripFilter(e.target.value || null)}>
+                <option value="">Tüm pinler</option>
+                {trips.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {tripIcon(t)}
+                    {t.title || "Adsız seyahat"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {!near && <SortSelect value={sortBy} onChange={setSortBy} options={["date", "added", "name", "score"]} />}
+
+          <div className="near-row">
+            {pins.length > 1 && (
+              <button type="button" className={`chip${near ? " on" : ""}`} aria-pressed={!!near} disabled={nearState === "asking"} onClick={toggleNear}>
+                🧭 {nearState === "asking" ? "Konumun alınıyor…" : "Yakınımdakiler"}
+              </button>
+            )}
+            {shown.length > 1 && !picked && (
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  onSelect(null);
+                  setPicked(new Set());
+                  setToolsOpen(false);
+                }}
+              >
+                Birden çok pin seç
+              </button>
+            )}
+            {nearState === "error" && <small className="error">Konumun alınamadı. Tarayıcıda konum iznini kontrol et.</small>}
+          </div>
         </div>
       )}
 
-      {pins.length > 1 && (
-        <div className="near-row">
-          <button type="button" className={`chip${near ? " on" : ""}`} aria-pressed={!!near} disabled={nearState === "asking"} onClick={toggleNear}>
-            🧭 {nearState === "asking" ? "Konumun alınıyor…" : "Yakınımdakiler"}
-          </button>
-          {near && <small className="muted">Bulunduğun yere en yakın olan üstte</small>}
-          {nearState === "error" && <small className="error">Konumun alınamadı. Tarayıcıda konum iznini kontrol et.</small>}
-        </div>
-      )}
-
-      {shown.length > 1 && !near && (
-        <SortSelect value={sortBy} onChange={setSortBy} options={["date", "added", "name", "score"]} hint="En yeni tarih üstte, tarihsizler sonda" />
-      )}
-
-      {shown.length > 1 && !picked && (
-        <button
-          type="button"
-          className="link pick-open"
-          onClick={() => {
-            onSelect(null);
-            setPicked(new Set());
-          }}
-        >
-          ☑️ Birden çok pin seç
-        </button>
-      )}
       {picked && (
         <div className="pick-bar" role="group" aria-label="Toplu düzenleme">
           <div className="pick-head">
@@ -418,7 +471,21 @@ export default function PinsPanel({
         </div>
       )}
 
-      {shown.length === 0 ? (
+      {pins.length === 0 ? (
+        !pending && (
+          <div className="starter">
+            <strong>İlk pinini ekle</strong>
+            <p>Yukarıdan bir yer ara, haritada bir yere dokun ya da buradan başla:</p>
+            <div className="chips">
+              {STARTER_PLACES.map((r) => (
+                <button key={r.name} type="button" className="chip" onClick={() => setPending(r)}>
+                  <Flag code={r.countryCode!} /> {r.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      ) : shown.length === 0 ? (
         <p className="empty">
           {q ? (
             <>
@@ -427,12 +494,12 @@ export default function PinsPanel({
                 Aramayı temizle
               </button>
             </>
-          ) : pins.length > 0 && categoryFilter.length > 0 ? (
+          ) : categoryFilter.length > 0 ? (
             "Bu türde pin yok. Süzgeci değiştir."
-          ) : pins.length > 0 && filter !== "all" ? (
+          ) : filter !== "all" ? (
             filter === "visited" ? "Henüz gezdiğin yer yok." : "Henüz gidilecek yer eklemedin."
           ) : (
-            "Henüz pin yok. Bir yer ara ya da haritada bir yere dokun."
+            "Bu seyahate bağlı pin yok. Yukarıdan bir yer arayıp ekle."
           )}
         </p>
       ) : (
@@ -444,16 +511,19 @@ export default function PinsPanel({
                 onClick={() => (picked ? togglePick(p.id) : onSelect(p.id === selectedId ? null : p.id))}
               >
                 {picked && <span className={`pick-box${picked.has(p.id) ? " on" : ""}`}>{picked.has(p.id) ? "✓" : ""}</span>}
-                <span className={`dot ${p.status}`} />
-                {p.category && (
-                  <span className="pin-cat" title={CATEGORY_BY_ID.get(p.category)?.label}>
-                    {CATEGORY_BY_ID.get(p.category)?.emoji}
-                  </span>
-                )}
+                <span className={`pin-badge ${p.status}`} title={p.status === "visited" ? "Gittim" : "Gitmek istiyorum"}>
+                  {p.category ? CATEGORY_BY_ID.get(p.category)?.emoji : <span className={`dot ${p.status}`} />}
+                </span>
                 <span className="pin-name">
-                  {p.name}
-                  {p.nameEn && <small className="name-en"> ({p.nameEn})</small>}
-                  {p.country && <small className="muted"> · {p.country}</small>}
+                  <span className="pin-title">
+                    {p.name}
+                    {p.nameEn && <small className="name-en"> ({p.nameEn})</small>}
+                  </span>
+                  {p.country && (
+                    <small className="pin-country">
+                      {p.countryCode && <Flag code={p.countryCode} />} {p.country}
+                    </small>
+                  )}
                 </span>
                 <PinScoreBadge pin={p} />
                 {near && <small className="pin-km">{formatKm(haversineKm(near, p))}</small>}

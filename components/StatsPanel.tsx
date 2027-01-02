@@ -6,6 +6,7 @@ import type { Continent } from "@/lib/countries";
 import { cityKey, continentStats, statCity, WORLD_COUNTRY_COUNT, type CountryStat } from "@/lib/stats";
 import type { Pin, Trip } from "@/lib/types";
 import type { DreamPlace } from "@/lib/profile";
+import Flag from "./Flag";
 import TravelExtras from "./TravelExtras";
 import TravelGoals from "./TravelGoals";
 import YearSummary from "./YearSummary";
@@ -120,7 +121,9 @@ export default function StatsPanel({ pins, trips, userId, onShowPin, onShowCount
                       title={territory ? "Bağlı bölge, yüzdeye katılmaz" : undefined}
                     >
                       <span className="caret">{cOpen ? "▾" : "▸"}</span>
-                      <span className="country-name">{x.name}</span>
+                      <span className="country-name">
+                        <Flag code={x.code} /> {x.name}
+                      </span>
                       <span className="muted">{x.places.length ? `${x.places.length} şehir` : ""}</span>
                     </button>
                     <button

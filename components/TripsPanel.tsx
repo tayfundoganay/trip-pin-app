@@ -12,6 +12,7 @@ import type { HomePlace, Pin, Trip, TripPlan } from "@/lib/types";
 import ReadyTrips, { type ReadyPersonalization } from "./ReadyTrips";
 import { useTripPeople } from "@/lib/sharing";
 import { sortTrips, type SortBy } from "@/lib/sorting";
+import Flag from "./Flag";
 import SortSelect from "./SortSelect";
 import { useLocalStorage } from "@/lib/storage";
 import { newTripFor } from "@/lib/tripActions";
@@ -261,7 +262,8 @@ export default function TripsPanel({
         <ul className="trip-list">
           {sorted.map((t) => {
             const tripPins = pinsByTrip.get(t.id) ?? [];
-            const countries = [...new Set(tripPins.map((p) => countryName(p)).filter(Boolean))];
+            // Ülke adı → kodu (bayrak için); aynı ülke bir kez.
+            const countries = new Map(tripPins.map((p) => [countryName(p), p.countryCode] as const).filter(([n]) => !!n));
             const open = t.id === openTripId;
             const sharedBy = sharedWithMe.get(t.id);
             const ordered = open ? orderTripPins(t, pins) : [];
@@ -275,7 +277,10 @@ export default function TripsPanel({
             return (
               <li key={t.id} className={`${open ? "selected" : ""}${dream ? " dream" : ""}${status === "upcoming" ? " upcoming" : ""}${status === "ongoing" ? " ongoing" : ""}`}>
                 <button type="button" className="trip-row" onClick={() => onOpen(open ? null : t.id)}>
-                  <span className="trip-title">{t.title || "Adsız seyahat"}</span>
+                  <span className="trip-head">
+                    <span className="trip-title">{t.title || "Adsız seyahat"}</span>
+                    {countdown && <small className={`trip-countdown ${status}`}>{countdown}</small>}
+                  </span>
                   <small className="muted">
                     {dream && !t.startDate && !t.endDate ? "Tarih belli değil" : formatRange(t)}
                     {tripDays(t) ? ` · ${tripDays(t)} gün` : ""}
@@ -283,8 +288,15 @@ export default function TripsPanel({
                     {km >= 1 ? ` · ${formatKm(km)}` : ""}
                     {spentTotal ? ` · ${formatMoney(spentTotal, displayCurrency)}` : ""}
                   </small>
-                  {countdown && <small className={`trip-countdown ${status}`}>{countdown}</small>}
-                  {countries.length > 0 && <small className="trip-countries">{countries.join(", ")}</small>}
+                  {countries.size > 0 && (
+                    <small className="trip-countries">
+                      {[...countries].map(([name, code]) => (
+                        <span key={name}>
+                          {code && <Flag code={code} />} {name}
+                        </span>
+                      ))}
+                    </small>
+                  )}
                   {sharedBy && <small className="shared-badge">👥 {sharedBy} seninle paylaştı</small>}
                 </button>
                 {open && (

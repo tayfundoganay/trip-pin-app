@@ -6,8 +6,9 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 
 - **Harita:** MapLibre GL + OpenFreeMap (OpenStreetMap verisi, API anahtarı gerekmez)
 - **Pinler:** "Gittim" / "Gitmek istiyorum" pinleri, yer arama (Nominatim; seçilen yer "Pin eklensin mi?" kartında Gittim / Gitmek istiyorum ile onaylanınca eklenir) veya haritada bir yere dokunup çıkan karttan ekleme (dokunmak tek başına pin bırakmaz), tarih ve not
-- **Pin listesi kolaylıkları:** 6 ve üzeri pinde "Pinlerimde ara" kutusu (ad, ülke ve nota göre, Türkçe karakterlere duyarsız);
-  Tümü / Gezdiklerim / Gidilecekler düğmelerinde sayılar; "gezilen yer" ve "gidilecek" sayaçlarına dokununca liste o duruma süzülür.
+- **Pin listesi:** liste panelin başında görünür; süzme (durum, tür, seyahat), sıralama, "Yakınımdakiler" ve toplu seçim "Süz ve sırala" menüsünde durur.
+  Açık süzgeçler menü kapalıyken çip olarak görünür, dokununca kalkar. 6 ve üzeri pinde "Pinlerimde ara" kutusu (ad, ülke ve nota göre, Türkçe karakterlere duyarsız);
+  "gezilen yer" ve "gidilecek" sayaçlarına dokununca liste o duruma süzülür. Hiç pin yokken tek dokunuşluk şehir önerileri çıkar.
   Silinen pin 7 saniye boyunca alttaki bildirimden "Geri al" ile geri getirilir (fotoğrafları süre dolunca silinir)
 - **Haritada dokunulan yer:** yakından bakarken adı yazan bir yere (müze, restoran, park…) dokununca o yerin adı ve türü gelir; uzaktan dokununca şehir gelir.
   Eklenmek istenen yer listede zaten varsa "zaten listende" uyarısı ve "Pini aç" çıkar, yine de ikinci kez eklenebilir (`lib/duplicatePin.ts`).
@@ -88,7 +89,9 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
   (Supabase) saklanır ve her cihazdan erişilir. Giriş öncesi bu tarayıcıda eklenen veriler hesaba aktarılabilir.
 - Supabase ayarlanmamışsa uygulama giriş istemeden çalışır ve veriler tarayıcıda (localStorage) saklanır
 - Masaüstünde sol panel sağ kenarından sürüklenerek genişletilebilir (genişlik hatırlanır, çift tıklayınca varsayılana döner)
-- Mobil uyumlu (alttan açılan panel)
+- Mobil uyumlu: ana menü ekranın altında simgelerle, içerik alttan açılan panelde
+- Harita sunucusu yanıt vermezse harita kendiliğinden yeniden denenir (`lib/mapRetry.ts`)
+- Harita açılışta pinlerin olduğu yere sığar; telefonda seçilen yer panelin altında kalmaz, üstteki görünür alana ortalanır
 - **Haritada arama:** haritanın üstündeki kutuya şehir, ülke ya da yer adı yazınca harita oraya gider (ülke/şehir sınırına sığar);
   açılan kartta tek dokunuşla "Gittim" ya da "Gitmek istiyorum" pini bırakılır (Nominatim)
 - **Pin kategorileri:** şehir, yemek, kafe, müze, simge yapı, doğa, plaj, konaklama, alışveriş, gece hayatı, diğer.
