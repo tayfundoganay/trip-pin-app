@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isNative } from "./native";
+import { nativePermission, syncNativeReminders } from "./nativeReminders";
+import { download } from "./shareFile";
 import { newId } from "./storage";
 import type { Reminder, Trip } from "./types";
 
@@ -40,19 +43,23 @@ export function suggestedReminders(trip: Trip): Reminder[] {
   return list.filter((r) => reminderTime(r) > now);
 }
 
-/** Bildirim izni (tarayıcı destekliyorsa). */
-export function notificationState(): NotificationPermission | "unsupported" {
+/** Bildirim izni: telefon uygulamasında yerel bildirim, web'de tarayıcı bildirimi. */
+export const readNotificationState = async () => (isNative() ? nativePermission() : notificationState());
+
+function notificationState(): NotificationPermission | "unsupported" {
   if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
   return Notification.permission;
 }
 
 export async function askNotificationPermission() {
+  if (isNative()) return nativePermission(true);
   if (!("Notification" in window)) return "unsupported" as const;
   return Notification.requestPermission();
 }
 
 async function showNotification(title: string, body: string, tag: string) {
-  if (notificationState() !== "granted") return;
+  // Uygulamada bildirim zaten zamanında telefondan gelir.
+  if (isNative() || notificationState() !== "granted") return;
   const opts = { body, tag, icon: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/icon-192.png` };
   try {
     // Android'de yalnızca service worker üzerinden bildirim gösterilebilir.
@@ -87,11 +94,18 @@ function readShown(): Set<string> {
 /**
  * Zamanı gelen hatırlatmalar. Uygulama açıkken her dakika kontrol edilir; zamanı gelen hatırlatma
  * bir kez bildirim olarak gösterilir (izin verildiyse) ve "tamam" denene kadar uygulamada şerit olarak kalır.
+ * Telefon uygulamasında hatırlatmalar yerel bildirim olarak önceden kurulur, uygulama kapalıyken de gelir.
  * Statik sitede push sunucusu olmadığı için uygulama tamamen kapalıyken bildirim gelmez (takvime ekle bunun için).
  */
 export function useDueReminders(trips: Trip[]) {
   const [now, setNow] = useState(() => Date.now());
   const shown = useRef<Set<string> | null>(null);
+
+  const plannedKey = JSON.stringify(trips.map((t) => (t.reminders?.length ? [t.title, t.reminders] : 0)));
+  useEffect(() => {
+    void syncNativeReminders(trips);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plannedKey]);
 
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -184,11 +198,5 @@ export function downloadTripIcs(trip: Trip) {
   }
   lines.push("END:VCALENDAR");
   const blob = new Blob([lines.map(fold).join("\r\n")], { type: "text/calendar;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `${(trip.title || "seyahat").replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "seyahat"}.ics`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  download(blob, `${(trip.title || "seyahat").replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "seyahat"}.ics`);
 }

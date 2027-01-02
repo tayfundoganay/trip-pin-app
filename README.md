@@ -100,6 +100,9 @@ Gezdiğin yerleri haritada işaretle, gitmek istediklerini listele ve seyahatler
 - **Karanlık mod:** sağ üstteki düğme ya da Profil → Görünüm (cihaza göre / açık / koyu); harita da OpenFreeMap'in gece temasına geçer
 - **Telefona yüklenebilir uygulama (PWA):** ana ekrana eklenir, tam ekran açılır. Service worker (`public/sw.js`) uygulama dosyalarını
   ve gezilen harita parçalarını önbelleğe alır; hesaptaki pin, seyahat ve planların son kopyası tarayıcıda tutulur, internet yokken de görünür
+- **Android ve iOS uygulaması (hazırlık):** web ile aynı kod Capacitor ile telefon uygulamasına paketlenir; aynı hesap aynı pin ve seyahatleri gösterir.
+  Uygulamada hatırlatmalar yerel bildirimdir (uygulama kapalıyken de gelir), paylaşma ve indirme telefonun paylaşım menüsünü açar
+  (`lib/native.ts`, `lib/nativeReminders.ts`). Henüz mağazada değil
 - **Verilerimi indir:** Profil → Verilerim: tüm veriler JSON (tam yedek), pinler CSV (Excel/Google E-Tablolar) olarak iner
 - **Dosyadan içe aktar:** Profil → Verilerim: Trip Pin yedeği (JSON) geri yüklenir (yalnızca eksik pin, seyahat ve planlar eklenir, var olanın üzerine yazılmaz);
   CSV, KML (Google My Maps) ve GPX dosyalarındaki yerler pin olur. Listede olanlar atlanır, ülke sınır dosyasından çevrimdışı bulunur (`lib/importPins.ts`)
@@ -224,6 +227,21 @@ npm run e2e     # uçtan uca duman testi (Playwright, e2e/): out/ yerel modda su
 
 Duman testi Supabase ayarı olmadan derlenmiş `out/` üzerinde çalışır (giriş yok, veriler localStorage'da):
 pin ekler, seyahat oluşturur ve seyahatin Rota bölümünün açıldığını doğrular. Her PR'da `pr-check.yml` ile de çalışır.
+
+## Android ve iOS uygulaması
+
+`android/` ve `ios/` klasörleri Capacitor projeleridir; uygulama ekranları ayrı yazılmaz, web derlemesi (`out/`) pakete kopyalanır.
+Node 24 gerekir (Capacitor 9).
+
+```bash
+npm run mobile:sync        # web'i derler ve iki projeye kopyalar (NEXT_PUBLIC_SUPABASE_* değerleri .env.local'dan gelir)
+npx cap open android       # Android Studio
+npx cap open ios           # Xcode (yalnızca Mac)
+```
+
+Her PR'da [`mobile.yml`](.github/workflows/mobile.yml) iki uygulamayı da derler, emülatörde ve simülatörde açar. Telefonda denemek için
+GitHub'da çalışmanın **Artifacts** bölümünden `trip-pin-android-apk` indirilip kurulur (her derleme farklı imzalandığı için önce eski sürüm kaldırılır).
+Uygulama kimliği (`com.tayfundoganay.trippin`, `capacitor.config.ts`) mağazaya ilk yüklemeden sonra değiştirilemez.
 
 ## Yayınlama
 

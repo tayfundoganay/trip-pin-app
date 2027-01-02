@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
+import { shareFiles } from "@/lib/shareFile";
 import type { Pin, Trip } from "@/lib/types";
 import { summaryYears, yearSummary, type YearSummary as Summary } from "@/lib/yearSummary";
 
@@ -180,19 +181,7 @@ export default function YearSummary({ pins, trips }: Props) {
       const blob = await makeBlob();
       if (!blob) return;
       const file = new File([blob], `trip-pin-${s.year}.png`, { type: "image/png" });
-      if (navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: `${s.year} seyahat yılım` });
-          return;
-        } catch {
-          // iptal edildi: indir
-        }
-      }
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = file.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      await shareFiles([file], `${s.year} seyahat yılım`);
     } finally {
       setBusy(false);
     }

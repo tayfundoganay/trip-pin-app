@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { isNative } from "./native";
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -15,7 +16,8 @@ const notify = () => listeners.forEach((l) => l());
 
 /** Service worker'ı kaydeder (yalnızca yayındaki derlemede) ve "Ana ekrana ekle" istemini yakalar. */
 export function registerPwa() {
-  if (typeof window === "undefined") return;
+  // Telefon uygulamasında dosyalar zaten paketin içinde: service worker ve "ana ekrana ekle" gerekmez.
+  if (typeof window === "undefined" || isNative()) return;
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferredPrompt = e as InstallPromptEvent;
@@ -42,7 +44,7 @@ export function registerPwa() {
 
 export const isStandalone = () =>
   typeof window !== "undefined" &&
-  (window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true);
+  (isNative() || window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true);
 
 export const isIos = () => typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent);
 

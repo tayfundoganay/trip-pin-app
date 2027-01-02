@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { setNavigationBar } from "./native";
 import { useLocalStorage } from "./storage";
 
 /** "auto": cihazın ayarına uyar. */
@@ -43,6 +44,11 @@ export function useTheme() {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b1220" : "#14213d");
   }, [dark, loaded]);
+
+  useEffect(() => {
+    setNavigationBar(dark);
+    return () => setNavigationBar(true); // çıkışta koyu giriş ekranına dönülür
+  }, [dark]);
 
   /** Açık → koyu → otomatik sırasıyla değiştirir. */
   const cycle = () => setMode((m) => (m === "light" ? "dark" : m === "dark" ? "auto" : "light"));

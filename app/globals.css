@@ -52,7 +52,8 @@ input, select, textarea { font: inherit; }
 
 .topbar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 10px 16px; background: var(--brand); color: #fff; z-index: 3;
+  padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left));
+  background: var(--brand); color: #fff; z-index: 3;
 }
 .brand { font-weight: 700; font-size: 1.15rem; letter-spacing: .2px; }
 .logo { margin-right: 4px; }
@@ -1290,7 +1291,8 @@ button.link.danger-link { color: var(--danger); font-size: .8rem; align-self: fl
    Rota animasyonu
 ------------------------------------------------------------------ */
 .route-play { margin-bottom: 4px; }
-.anim-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(10, 15, 28, .6); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.anim-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(10, 15, 28, .6); display: flex; align-items: center; justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
 .anim-modal { background: var(--panel); color: var(--ink); border-radius: 14px; padding: 12px; width: min(480px, 100%); max-height: 100%; overflow: auto;
   display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-md); }
 .anim-head { display: flex; justify-content: space-between; align-items: center; }

@@ -9,6 +9,7 @@ import { DARK_STYLE_URL, localizeLabels, STYLE_URL } from "../MapView";
 import { formatKm, MODE_ICONS } from "@/lib/route";
 import { fileSlug } from "@/lib/tripStory";
 import { buildAnimPlan, pointOnLeg, recordingMime, stateAt, type AnimPlan, type Vehicle } from "@/lib/routeAnimation";
+import { download as saveFile, shareFiles } from "@/lib/shareFile";
 import type { Pin, Trip } from "@/lib/types";
 
 interface Props {
@@ -368,22 +369,10 @@ export default function RouteAnimation({ trip, pins, dateText = "", onClose }: P
 
   const share = async () => {
     if (!video) return;
-    if (navigator.canShare?.({ files: [video.file] })) {
-      try {
-        await navigator.share({ files: [video.file], title: `${title} rotası` });
-        return;
-      } catch {
-        // iptal edildi ya da paylaşılamadı: indir
-      }
-    }
-    download();
+    await shareFiles([video.file], `${title} rotası`);
   };
   const download = () => {
-    if (!video) return;
-    const a = document.createElement("a");
-    a.href = video.url;
-    a.download = video.file.name;
-    a.click();
+    if (video) saveFile(video.file, video.file.name);
   };
 
   const busy = phase === "loading" || phase === "playing" || phase === "recording";
