@@ -5,10 +5,12 @@ import {
   askNotificationPermission,
   downloadTripIcs,
   formatReminder,
-  notificationState,
+  readNotificationState,
   reminderTime,
   suggestedReminders,
 } from "@/lib/reminders";
+import { isNative } from "@/lib/native";
+import { syncAllReminders } from "@/lib/nativeReminders";
 import { newId } from "@/lib/storage";
 import type { Reminder, Trip } from "@/lib/types";
 
@@ -31,8 +33,8 @@ export default function TripReminders({ trip, onUpdate }: Props) {
   const list = trip.reminders ?? [];
   const [text, setText] = useState("");
   const [at, setAt] = useState(() => defaultAt(trip));
-  const [perm, setPerm] = useState<ReturnType<typeof notificationState>>("default");
-  useEffect(() => setPerm(notificationState()), []);
+  const [perm, setPerm] = useState<Awaited<ReturnType<typeof readNotificationState>>>("default");
+  useEffect(() => void readNotificationState().then(setPerm), []);
 
   const save = (next: Reminder[]) => onUpdate({ reminders: next });
   const sorted = [...list].sort((a, b) => a.at.localeCompare(b.at));
@@ -47,12 +49,19 @@ export default function TripReminders({ trip, onUpdate }: Props) {
         <button
           type="button"
           className="small primary-small"
-          onClick={async () => setPerm((await askNotificationPermission()) as typeof perm)}
+          onClick={async () => {
+            setPerm(await askNotificationPermission());
+            await syncAllReminders();
+          }}
         >
           🔔 Bildirimlere izin ver
         </button>
       )}
-      {perm === "denied" && <small className="muted">Bildirimler tarayıcıda kapalı; hatırlatmalar yalnızca uygulamada şerit olarak görünür.</small>}
+      {perm === "denied" && (
+        <small className="muted">
+          Bildirimler {isNative() ? "telefonun ayarlarında" : "tarayıcıda"} kapalı; hatırlatmalar yalnızca uygulamada şerit olarak görünür.
+        </small>
+      )}
 
       {sorted.length === 0 ? (
         <small className="muted">Henüz hatırlatma yok.</small>
@@ -112,8 +121,9 @@ export default function TripReminders({ trip, onUpdate }: Props) {
         📅 Takvime ekle (.ics)
       </button>
       <small className="muted">
-        Bildirimler uygulama açıkken (ya da arka planda açık sekmedeyken) gelir; zamanı geçen hatırlatmalar uygulamayı açınca üstte görünür.
-        Uygulama tamamen kapalıyken de hatırlatılmak için “Takvime ekle” ile telefonunun takvimine ekle: takvim alarmı zamanında çalar.
+        {isNative()
+          ? "Bildirime izin verdiysen hatırlatmalar uygulama kapalıyken de gelir. Başka cihazda eklenen hatırlatma, bu telefonda uygulamayı açınca kurulur."
+          : "Bildirimler uygulama açıkken (ya da arka planda açık sekmedeyken) gelir; zamanı geçen hatırlatmalar uygulamayı açınca üstte görünür. Uygulama tamamen kapalıyken de hatırlatılmak için “Takvime ekle” ile telefonunun takvimine ekle: takvim alarmı zamanında çalar."}
       </small>
     </div>
   );

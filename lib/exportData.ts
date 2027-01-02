@@ -3,6 +3,7 @@
 import { CATEGORY_BY_ID } from "./categories";
 import type { UserProfile } from "./profile";
 import { PRIORITY_LABELS } from "./sorting";
+import { download as saveFile } from "./shareFile";
 import { supabase } from "./supabase";
 import type { Pin, SavedPlan, Trip } from "./types";
 
@@ -15,17 +16,7 @@ export interface ExportInput {
   plans: SavedPlan[];
 }
 
-function download(name: string, body: string, type: string) {
-  const blob = new Blob([body], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+const download = (name: string, body: string, type: string) => saveFile(new Blob([body], { type }), name);
 
 const today = () => new Date().toISOString().slice(0, 10);
 

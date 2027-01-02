@@ -102,6 +102,21 @@ Her iş maddesinin GitHub'da bir issue'su vardır (`roadmap` etiketi + iş kolu 
 |---|---|---|---|
 | E1 | Gerçek yol tarifi ve yol çizgisi | 2 | Her bacak Google Maps'te açılır (araba, yürüyüş, tren/toplu taşıma); arabalı bölümler tek bağlantıda. `ROUTE_API_URL` tanımlıysa araba ve yürüyüş bacakları OpenRouteService ile gerçek yoldan çizilir, km ve süre gerçek yoldan gelir; anahtar Supabase secret'ında, günlük kota (A4) ✅ bu PR ile |
 
+### F. 📱 Mobil ve senkron (`ws:mobil`)
+
+**Kapsam:** Aynı koddan Android ve iOS uygulaması, cihazlar arası anlık eşitleme, mağaza ve lisans şartları.
+**Dosyalar:** `android/`, `ios/`, `capacitor.config.ts`, `lib/native.ts`, `lib/nativeReminders.ts`, `lib/cloudList.ts`, `lib/geocode.ts`.
+
+| # | İş | Hedef | Kabul ölçütü |
+|---|---|---|---|
+| F1 | Yer aramasını lisansa uydur | Ocak | Nominatim'e yazarken istek gitmez, yalnızca "Ara" ile sorulur; ardından anahtarlı servis (Geoapify) Edge Function üzerinden |
+| F2 | Kaynaklar, lisanslar ve gizlilik | Ocak | GeoNames, OpenStreetMap ve Wikimedia yazar/lisans bilgisi görünür; gizlilik politikası ve KVKK metni uygulamadan açılır |
+| F3 | Android ve iOS kabuğu | Ocak | Capacitor ile iki uygulama derlenir ve açılır; hatırlatma yerel bildirim, paylaşım telefonun menüsü ✅ bu PR ile |
+| F4 | Uygulamada açılan bağlantılar | Şubat | Davet, paylaşım ve şifre bağlantısı uygulamayı açar (alan adı, C5 gerekir) |
+| F5 | Anlık eşitleme | Şubat | Pinlerde de alan alan birleştirme; açık iki cihazda değişiklik 5 saniyede görünür (Supabase Realtime, SQL gerekir) |
+| F6 | Şikayet etme ve engelleme | Mart | Arkadaş ve yer önerisinde şikayet/engelleme ve iletişim adresi (App Store 1.2) |
+| F7 | Mağaza yayını | Mart | Play'de 12 kişiyle 14 günlük kapalı test, TestFlight, iki mağazada onay (C6'nın yerini alır) |
+
 ## Çalışma kuralları (insan ve ajanlar için)
 
 1. **Birleştirme (merge) her zaman Tayfun'un onayıyla.** Ajanlar PR açar, birleştirmez.
