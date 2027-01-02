@@ -7,6 +7,10 @@ const config: CapacitorConfig = {
   appName: "Trip Pin",
   webDir: "out",
   backgroundColor: "#14213d",
+  plugins: {
+    // Üst çubuk ve giriş ekranı hep koyu: saat ve simgeler açık renk olsun. Alt çubuk temaya göre lib/native.ts'te ayarlanır.
+    SystemBars: { style: "DARK", initialViewportFitValueHint: "cover" },
+  },
 };
 
 export default config;

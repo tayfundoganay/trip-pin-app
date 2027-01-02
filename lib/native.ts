@@ -1,6 +1,6 @@
 // Android ve iOS uygulaması (Capacitor): web ile aynı kod çalışır, telefona özgü farklar burada toplanır.
 // Eklentiler yalnızca uygulamada, ihtiyaç anında yüklenir; web paketini büyütmez.
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, SystemBars, SystemBarsStyle, SystemBarType } from "@capacitor/core";
 
 export const isNative = () => Capacitor.isNativePlatform();
 
@@ -65,4 +65,21 @@ export function setupNative(): () => void {
     cancelled = true;
     remove?.();
   };
+}
+
+/**
+ * Android'in alttaki gezinme düğmeleri uygulamanın sekme menüsünün üstünde durur: açık temada koyu, koyu temada açık renk olur.
+ * Eski WebView'larda sayfa çubuğun altına uzanmaz, arkada pencerenin koyu rengi kalır; orada düğmeler hep açık renktir.
+ */
+export function setNavigationBar(darkPage: boolean) {
+  if (Capacitor.getPlatform() !== "android") return;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;visibility:hidden;height:env(safe-area-inset-bottom)";
+  document.body.append(probe);
+  const edgeToEdge = probe.offsetHeight > 0;
+  probe.remove();
+  void SystemBars.setStyle({
+    bar: SystemBarType.NavigationBar,
+    style: darkPage || !edgeToEdge ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+  });
 }
