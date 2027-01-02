@@ -6,7 +6,7 @@ import { reverseGeocode, type GeoResult } from "@/lib/geocode";
 import { newId, useLocalStorage } from "@/lib/storage";
 import { downloadAllJson, downloadPinsCsv } from "@/lib/exportData";
 import { useOnline } from "@/lib/pwa";
-import { isMobileLayout, useSheetDrag, useSheetKeyboard } from "@/lib/mobileSheet";
+import { isMobileLayout, useMobileLayout, useSheetDrag, useSheetKeyboard } from "@/lib/mobileSheet";
 import { useTheme } from "@/lib/theme";
 import { useProfile, type DreamPlace } from "@/lib/profile";
 import type { ReadyTrip } from "@/lib/readyTrips";
@@ -103,6 +103,11 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const [sheetOpen, setSheetOpen] = useState(true);
   const sheetRef = useRef<HTMLElement>(null);
+  const mobile = useMobileLayout();
+  // Yeni sekme en üstten açılır; önceki sekmenin kaydırma konumu taşınmaz.
+  useEffect(() => {
+    sheetRef.current?.scrollTo(0, 0);
+  }, [tab]);
   const typing = useSheetKeyboard(sheetRef);
   // Mobilde panel tutamaktan sürüklenir: kapalı (harita tam), açık ya da tam ekran.
   const [sheetFull, setSheetFull] = useState(false);
@@ -116,6 +121,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   );
   /** Seçili seyahat: haritada ve pin listesinde yalnızca onun pinleri gösterilir. */
   const [tripFilter, setTripFilterState] = useState<string | null>(null);
+  /** Değişince harita pinlere sığar; 1 ilk açılıştır (animasyonsuz). */
   const [fitKey, setFitKey] = useState(0);
   const [tripView, setTripView] = useState<TripView>("done");
   const [readyPreviewId, setReadyPreviewId] = useState<string | null>(null);
@@ -228,6 +234,14 @@ export default function TripPinApp({ user, onSignOut }: Props) {
   // Yaklaşan seyahat bitince bağlı "gidilecek" yerleri kendiliğinden "Gittim" pinlerine geçer (bkz. lib/tripComplete.ts).
   // Ortak seyahatleri sahibinin uygulaması tamamlar; burada yalnızca kendi seyahatlerim ve pinlerim.
   const dataReady = data.dataReady;
+  // İlk açılışta harita pinlerin olduğu yere gelsin; sonradan eklenen ilk pin haritayı oynatmaz.
+  const firstFit = useRef(false);
+  useEffect(() => {
+    if (!dataReady || firstFit.current) return;
+    firstFit.current = true;
+    if (pins.length) setFitKey((k) => k || 1);
+  }, [dataReady, pins]);
+
   useEffect(() => {
     if (!dataReady) return;
     const r = completeDueTrips(trips, pins);
@@ -791,6 +805,7 @@ export default function TripPinApp({ user, onSignOut }: Props) {
             routeOrder={routeOrder}
             visitedCountries={visitedCountries}
             fitKey={fitKey}
+            covered={mobile && sheetOpen ? (tab === "games" ? 0.86 : 0.62) : 0}
             plan={tab === "plan" ? activePlan : tab === "trips" && tripView === "ready" ? readyPreview : null}
             focus={focus}
             selectedPinId={cardPinId ?? selectedPinId}

@@ -977,7 +977,6 @@ body.resizing .map-wrap { pointer-events: none; }
 .pin-move { font-size: .9rem; }
 .pin-marker.moving { cursor: grab; z-index: 3; }
 .pin-marker.moving span { border-color: var(--ink); }
-.pick-open { align-self: flex-start; font-size: .85rem; }
 .pick-bar {
   position: sticky; top: 0; z-index: 2; background: var(--surface); border: 1px solid var(--card-line); border-radius: 12px; padding: 8px 12px;
   box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 8px;
@@ -1000,7 +999,6 @@ body.resizing .map-wrap { pointer-events: none; }
 .pin-stars button.star.on { color: #f5a524; }
 .pin-stars .chip { margin-left: 8px; }
 .pin-score { flex: none; font-size: .76rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
-.photo-pins-open { align-self: flex-start; font-size: .85rem; margin-top: 6px; }
 .photo-pin-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 50dvh; overflow: auto; }
 .photo-pin-list li { display: flex; gap: 10px; align-items: center; }
 .photo-pin-list img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; background: var(--line); }
@@ -1060,7 +1058,6 @@ body.resizing .map-wrap { pointer-events: none; }
 .category-filter { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
 .category-filter .chip { flex: none; white-space: nowrap; }
 .category-filter .chip small { opacity: .7; margin-left: 2px; }
-.pin-cat { flex: none; font-size: 1rem; line-height: 1; }
 .pin-edit .field { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--muted); }
 .cat-chips .chip { font-size: .78rem; padding: 4px 9px; color: var(--ink); }
 .cat-chips .chip.on { color: #fff; }
@@ -1408,11 +1405,25 @@ select.daytrip-pick.on { color: var(--tint-blue-ink); border-color: var(--tint-b
   }
   .brand { order: 1; }
   .account { order: 2; margin-left: auto; gap: 6px; }
-  .tabs { order: 3; flex: 1 0 100%; overflow-x: visible; padding: 3px; gap: 2px; }
-  .tabs button {
-    flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 4px 3px; font-size: .8rem;
-    overflow: hidden; text-overflow: ellipsis;
+  .brand { display: flex; }
+  .brand .brand-text { display: inline; }
+  /* Sekmeler başparmağın eriştiği yerde, ekranın altında; harita ve panel menünün üstünde biter */
+  .tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; overflow: visible; gap: 0; border-radius: 0; backdrop-filter: none;
+    padding: 4px max(6px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    background: var(--surface); border-top: 1px solid var(--line);
   }
+  .tabs button, .tabs button.on {
+    position: relative; flex: 1 1 0; min-width: 0; min-height: 48px; padding: 4px 2px; border-radius: 12px; box-shadow: none; background: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font-size: .72rem; font-weight: 500; color: var(--muted);
+  }
+  .tabs button:hover:not(.on) { background: none; }
+  .tabs button.on { color: var(--nav-on); font-weight: 700; }
+  .tab-icon { display: block; width: 24px; height: 24px; }
+  .tab-badge { position: absolute; top: 2px; left: calc(50% + 4px); margin: 0; }
+  .layout { margin-bottom: calc(57px + env(safe-area-inset-bottom)); }
+  .undo-toast { bottom: calc(69px + env(safe-area-inset-bottom)); }
   .account button { min-height: 34px; }
   .theme-btn { min-width: 38px; }
   .profile-btn { padding: 2px !important; border-radius: 50% !important; }
@@ -1422,7 +1433,7 @@ select.daytrip-pick.on { color: var(--tint-blue-ink); border-color: var(--tint-b
   .map-wrap .maplibregl-ctrl-bottom-left,
   .map-wrap .maplibregl-ctrl-bottom-right { bottom: 44px; }
 
-  .sidebar { padding-bottom: env(safe-area-inset-bottom); overscroll-behavior: contain; }
+  .sidebar { overscroll-behavior: contain; }
   /* Panel yüksekliğiyle açılıp kapanır (tutamaktan sürüklenebilir): kapalıyken yalnızca tutamak şeridi kalır */
   .sidebar { transform: none !important; transition: height .25s ease; }
   .sidebar:not(.open) { height: 44px; overflow: hidden; }
@@ -1542,7 +1553,6 @@ select.daytrip-pick.on { color: var(--tint-blue-ink); border-color: var(--tint-b
 .filter-count { margin-left: 6px; font-size: .75rem; opacity: .65; font-variant-numeric: tabular-nums; }
 .filter button.on .filter-count { opacity: .85; }
 
-.pin-find input { width: 100%; }
 .empty .link { font-size: inherit; }
 
 .undo-toast {
@@ -1566,4 +1576,53 @@ select.daytrip-pick.on { color: var(--tint-blue-ink); border-color: var(--tint-b
 .tab-badge {
   display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 5px; padding: 0 5px; border-radius: 9px;
   background: var(--visited); color: #fff; font-size: .7rem; font-weight: 800;
+}
+
+/* Ana menü simgeleri yalnızca telefondaki alt menüde görünür */
+:root { --nav-on: #c8401a; }
+:root[data-theme="dark"] { --nav-on: #ff8f6b; }
+@media (min-width: 761px) { .tab-icon { display: none; } }
+
+/* Pin paneli: ekleme satırı, süzgeç menüsü ve iki satırlı liste */
+.flag-mini { width: 18px; height: 13px; border-radius: 2px; object-fit: cover; vertical-align: -1px; box-shadow: 0 0 0 1px var(--line); }
+.add-row { display: flex; gap: 8px; }
+.add-row .search { flex: 1; min-width: 0; }
+.photo-pins-open, .tools-btn { flex: none; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
+.photo-pins-open { width: 44px; font-size: 1.1rem; }
+.photo-pins-open:hover, .tools-btn:hover { background: var(--hover); border-color: var(--line-strong); }
+.list-tools { display: flex; align-items: center; gap: 8px; }
+.list-tools input { flex: 1; min-width: 0; }
+.list-count { flex: 1; font-size: .95rem; }
+.tools-btn { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; font-size: .88rem; white-space: nowrap; }
+.tools-btn.on { border-color: var(--wishlist); background: var(--tint-blue); color: var(--tint-blue-ink); }
+.tools-count {
+  display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--tint-blue-ink); color: var(--surface); font-size: .7rem; font-weight: 700;
+}
+.pin-tools { display: flex; flex-direction: column; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.pin-tools .sort-row { margin: 0; }
+.active-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.pin-row { padding: 8px 10px; }
+.pin-badge { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 1.05rem; line-height: 1; }
+.pin-badge.visited { background: var(--tint-orange); }
+.pin-badge.wishlist { background: var(--tint-blue); box-shadow: inset 0 0 0 1px var(--tint-blue-line2); }
+.pin-name { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pin-title { overflow-wrap: anywhere; font-weight: 500; }
+.pin-country { color: var(--muted); font-size: .8rem; }
+.starter { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; }
+.starter strong { font-size: 1.1rem; }
+.starter p { margin: 0; color: var(--muted); font-size: .9rem; }
+
+/* Seyahat satırı: başlıkta geri sayım, altta bayraklı ülkeler */
+.trip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.trip-head .trip-title { min-width: 0; overflow-wrap: anywhere; }
+.trip-head .trip-countdown { flex: none; }
+.trip-countries { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; color: var(--muted); }
+
+/* Telefonda sayaçlar tek satır: liste panel açılır açılmaz görünür */
+@media (max-width: 760px) {
+  .panel { gap: 12px; }
+  .stats > div, .stats .stat-btn { padding: 7px 6px; }
+  .stats strong { font-size: 1.2rem; line-height: 1.25; }
+  .stats strong.money { font-size: .95rem; line-height: 1.58; }
 }

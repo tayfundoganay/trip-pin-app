@@ -12,11 +12,11 @@ import type { Pin, SavedPlan, Trip } from "@/lib/types";
  * (localStorage) okunur. Benimle paylaşılan ortak seyahatler ve pinleri ayrıca `shared` içindedir.
  */
 export function useAppData(userId: string | null, online: boolean) {
-  const [localPins, setLocalPins] = useLocalStorage<Pin[]>("tripPin.pins.v1", []);
+  const [localPins, setLocalPins, localPinsLoaded] = useLocalStorage<Pin[]>("tripPin.pins.v1", []);
   const [localPlans, setLocalPlans] = useLocalStorage<SavedPlan[]>("tripPin.plans.v1", []);
   const cloudPins = useCloudList<Pin>("pins", userId);
   const cloudPlans = useCloudList<SavedPlan>("plans", userId);
-  const [localTrips, setLocalTrips] = useLocalStorage<Trip[]>("tripPin.trips.v1", []);
+  const [localTrips, setLocalTrips, localTripsLoaded] = useLocalStorage<Trip[]>("tripPin.trips.v1", []);
   const cloudTrips = useCloudList<Trip>("trips", userId);
   const signedIn = !!userId;
   const trips = signedIn ? cloudTrips.items : localTrips;
@@ -83,9 +83,9 @@ export function useAppData(userId: string | null, online: boolean) {
     allPins,
     cloudError,
     clearErrors,
-    /** Bulut listeleri yüklendi mi (giriş yoksa hep true). */
-    pinsLoaded: !signedIn || cloudPins.loaded,
-    dataReady: !signedIn || (cloudTrips.loaded && cloudPins.loaded),
+    /** Listeler yüklendi mi (girişliyken buluttan, değilse bu tarayıcıdan). */
+    pinsLoaded: signedIn ? cloudPins.loaded : localPinsLoaded,
+    dataReady: signedIn ? cloudTrips.loaded && cloudPins.loaded : localTripsLoaded && localPinsLoaded,
     localImport: {
       show: canImport,
       pins: localPins.length,

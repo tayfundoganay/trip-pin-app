@@ -180,6 +180,7 @@ test("toplu düzenleme ve pini taşıma", async ({ page }) => {
   });
   const pins = () => page.evaluate(() => JSON.parse(localStorage.getItem("tripPin.pins.v1")!) as { id: string; tripId?: string; lat: number }[]);
   await page.goto("./");
+  await page.getByRole("button", { name: /Süz ve sırala/ }).click();
   await page.getByRole("button", { name: /Birden çok pin seç/ }).click();
   await page.locator(".pin-row", { hasText: "Bursa" }).click();
   await page.locator(".pin-row", { hasText: "Sinop" }).click();
@@ -187,6 +188,7 @@ test("toplu düzenleme ve pini taşıma", async ({ page }) => {
   await expect.poll(async () => (await pins()).map((p) => p.tripId ?? "-")).toEqual(["t", "-", "t"]);
 
   page.on("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: /Süz ve sırala/ }).click();
   await page.getByRole("button", { name: /Birden çok pin seç/ }).click();
   await page.getByRole("button", { name: "Hepsini seç" }).click();
   await page.locator(".pick-bar").getByRole("button", { name: "Sil" }).click();
@@ -227,6 +229,7 @@ test("dosyadan içe aktarma ve yakınımdakiler", async ({ page, context }) => {
 
   await page.locator("nav.tabs").getByRole("button", { name: /Pinlerim/ }).click();
   await expect(page.locator(".pin-row", { hasText: "Roma" })).toContainText("İtalya");
+  await page.getByRole("button", { name: /Süz ve sırala/ }).click();
   await page.getByRole("button", { name: /Yakınımdakiler/ }).click();
   await expect(page.locator(".pin-row").first()).toContainText(/Lyon.*39\d km/);
 });
@@ -264,4 +267,55 @@ test("dünya posteri PDF ve PNG olarak iner", async ({ page }) => {
 
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
+});
+
+// Telefonda menü altta durur ve paneli kapatmaz; harita açılışta pinlere sığar; kapalı menüde açık süzgeç çip olarak görünür.
+test("telefonda alt menü, açılışta pinlere sığan harita ve süzgeç çipi", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await page.addInitScript(() => {
+    const base = { createdAt: new Date().toISOString() };
+    localStorage.setItem(
+      "tripPin.pins.v1",
+      JSON.stringify([
+        { ...base, id: "a", name: "Lima", status: "visited", category: "city", lat: -12.05, lng: -77.04, country: "Peru", countryCode: "PE" },
+        { ...base, id: "b", name: "Machu Picchu", status: "wishlist", category: "landmark", lat: -13.16, lng: -72.55, country: "Peru", countryCode: "PE" },
+      ]),
+    );
+  });
+  await page.goto("./");
+
+  const nav = (await page.locator("nav.tabs").boundingBox())!;
+  const sheet = (await page.locator(".sidebar").boundingBox())!;
+  expect(Math.round(nav.y + nav.height)).toBe(780);
+  expect(sheet.y + sheet.height).toBeLessThanOrEqual(nav.y + 1);
+
+  // Pinler panelin üstünde kalan harita alanında.
+  const marker = page.locator(".map-wrap .pin-marker, .map-wrap .pin-cluster").first();
+  await expect.poll(async () => (await marker.boundingBox())!.y).toBeGreaterThan(nav.height);
+  const box = (await marker.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(sheet.y);
+  expect(box.x).toBeGreaterThan(0);
+  expect(box.x).toBeLessThan(390);
+
+  const tools = page.getByRole("button", { name: /Süz ve sırala/ });
+  await tools.click();
+  await page.locator(".category-filter .chip", { hasText: "Simge yapı" }).click();
+  await tools.click();
+  await expect(page.locator(".pin-row")).toHaveCount(1);
+  await page.getByRole("button", { name: "Simge yapı süzgecini kaldır" }).click();
+  await expect(page.locator(".pin-row")).toHaveCount(2);
+
+  await page.locator("nav.tabs").getByRole("button", { name: /Seyahat/ }).click();
+  await expect(page.locator('nav.tabs [aria-current="page"]')).toContainText("Seyahat");
+});
+
+// Hiç pini olmayan kullanıcı başlangıç önerisine dokunup ilk pinini ekler.
+test("boş listede başlangıç önerisi", async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await page.goto("./");
+  await page.locator(".starter .chip", { hasText: "İzmir" }).click();
+  await page.locator(".pin-confirm").getByRole("button", { name: /Gittim/ }).click();
+  await expect(page.locator(".pin-row", { hasText: "İzmir" })).toContainText("Türkiye");
+  await expect(page.locator(".starter")).toHaveCount(0);
 });

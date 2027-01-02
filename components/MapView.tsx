@@ -62,6 +62,8 @@ interface Props {
   routeOrder?: Map<string, number>;
   /** Değiştiğinde harita görünen pinlere sığdırılır. */
   fitKey: number;
+  /** Haritanın altını kaplayan panelin oranı (telefonda 0–1); odaklanan yer panelin üstünde kalan alana ortalanır. */
+  covered?: number;
   plan: TripPlan | null;
   focus: FocusTarget | null;
   selectedPinId: string | null;
@@ -86,6 +88,7 @@ export default function MapView({
   route = null,
   routeOrder,
   fitKey,
+  covered = 0,
   plan,
   focus,
   selectedPinId,
@@ -124,6 +127,19 @@ export default function MapView({
   heatPinsRef.current = heatSource;
   const routeRef = useRef(route);
   routeRef.current = route;
+  const coveredRef = useRef(covered);
+  coveredRef.current = covered;
+  /** Panelin altında kalan alan (piksel). */
+  const coveredPx = (map: MLMap) => Math.round(map.getContainer().clientHeight * coveredRef.current);
+  /** Görünen alana sığdırma payı; telefonda kısa kalan alanda pay küçülür ki sığdırma iptal olmasın. */
+  const fitPadding = (map: MLMap, pad: number) => {
+    const bottom = coveredPx(map);
+    const side = bottom ? Math.min(pad, 44) : pad;
+    // Telefonda sağdaki yakınlaştırma düğmeleri pinlerin üstüne binmesin.
+    return { top: bottom ? 64 : pad, left: side, right: bottom ? 72 : pad, bottom: bottom + (bottom ? 20 : pad) };
+  };
+  /** Kullanıcı haritayı elle gezdirdiyse açılıştaki sığdırma onu geri çekmez. */
+  const touchedRef = useRef(false);
   clickRef.current = onMapClick;
   pinClickRef.current = onPinClick;
 
@@ -149,6 +165,9 @@ export default function MapView({
       tintForTheme(map, darkRef.current);
     });
     map.on("click", (e: MapMouseEvent) => clickRef.current(e.lngLat.lat, e.lngLat.lng, tapAt(map, e)));
+    map.on("movestart", (e) => {
+      if (e.originalEvent) touchedRef.current = true;
+    });
     map.on("zoomend", () => setZoomStep(Math.min(CLUSTER_MAX_ZOOM, Math.floor(map.getZoom() * 2) / 2)));
     mapRef.current = map;
     return () => {
@@ -168,7 +187,7 @@ export default function MapView({
     // Açık seyahatte durak numaraları görünsün diye gruplama yapılmaz.
     const clusters = clusterPins(shown, routeOrder ? CLUSTER_MAX_ZOOM : zoomStep, moving?.id ?? selectedPinId);
     pinMarkersRef.current = clusters.map((c) => {
-      if (c.pins.length > 1) return clusterMarker(map, c);
+      if (c.pins.length > 1) return clusterMarker(map, c, () => fitPadding(map, 80));
       const pin = c.pins[0];
       const el = document.createElement("button");
       el.type = "button";
@@ -278,7 +297,10 @@ export default function MapView({
     if (!map || !fitKey || pins.length === 0) return;
     const bounds = new maplibregl.LngLatBounds();
     pins.forEach((p) => bounds.extend([p.lng, p.lat]));
-    map.fitBounds(bounds, { padding: 80, maxZoom: 10, duration: 800 });
+    // İlk açılış (fitKey 1): animasyonsuz ve ülke ölçeğinde; tek şehrin içine dalmaz.
+    const first = fitKey === 1;
+    if (first && touchedRef.current) return;
+    map.fitBounds(bounds, { padding: fitPadding(map, 80), maxZoom: first ? 5 : 10, duration: first ? 0 : 800 });
   }, [fitKey]);
 
   // Yapay zeka planının rotası.
@@ -327,7 +349,7 @@ export default function MapView({
           );
         });
       });
-      if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 60, maxZoom: 14, duration: 800 });
+      if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: fitPadding(map, 60), maxZoom: 14, duration: 800 });
     };
 
     if (map.isStyleLoaded()) draw();
@@ -339,19 +361,19 @@ export default function MapView({
     if (!focus || !mapRef.current) return;
     if (focus.bbox) {
       const [s, n, w, e] = focus.bbox;
-      mapRef.current.fitBounds([[w, s], [e, n]], { padding: 60, maxZoom: focus.zoom ?? 14, duration: 900 });
+      mapRef.current.fitBounds([[w, s], [e, n]], { padding: fitPadding(mapRef.current, 60), maxZoom: focus.zoom ?? 14, duration: 900 });
       return;
     }
     // Yakınlık verilmediyse (pine dokunma) yaklaştırır ama hiçbir zaman uzaklaştırmaz.
     const zoom = focus.zoom ?? (focus.keepZoom ? mapRef.current.getZoom() : Math.max(10, mapRef.current.getZoom()));
-    mapRef.current.flyTo({ center: [focus.lng, focus.lat], zoom, duration: 900 });
+    mapRef.current.flyTo({ center: [focus.lng, focus.lat], zoom, offset: [0, -coveredPx(mapRef.current) / 2], duration: 900 });
   }, [focus]);
 
   return <div ref={containerRef} className="map" />;
 }
 
 /** Birden çok pinin yerine geçen sayılı işaret; dokununca içindeki pinler ekrana sığacak kadar yaklaşır. */
-function clusterMarker(map: MLMap, c: PinCluster): Marker {
+function clusterMarker(map: MLMap, c: PinCluster, padding: () => maplibregl.PaddingOptions): Marker {
   const visited = c.pins.filter((p) => p.status === "visited").length;
   const el = document.createElement("button");
   el.type = "button";
@@ -363,7 +385,7 @@ function clusterMarker(map: MLMap, c: PinCluster): Marker {
     ev.stopPropagation();
     const bounds = new maplibregl.LngLatBounds();
     c.pins.forEach((p) => bounds.extend([p.lng, p.lat]));
-    map.fitBounds(bounds, { padding: 80, maxZoom: CLUSTER_MAX_ZOOM, duration: 700 });
+    map.fitBounds(bounds, { padding: padding(), maxZoom: CLUSTER_MAX_ZOOM, duration: 700 });
   });
   return new maplibregl.Marker({ element: el }).setLngLat([c.lng, c.lat]).addTo(map);
 }
